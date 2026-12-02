@@ -16,6 +16,7 @@
 <!-- UI PATCH v97: explicit typhoon store/date closures, batch selection, no-pay protection and safe reopening. -->
 <!-- UI PATCH v96: explicit daily-wage amount editor; base rankings_v94; existing payDetailsVersion 80 / v93 line-api unchanged. -->
 <!-- UI PATCH: 20261007-ranking-four-views-top-three-v94; base: overnight_nextmonth_v93/index.html; v93 API and SQL unchanged. -->
+<!-- UI PATCH v117.1: expose posting-date/month helpers through the existing sales report bridge for isolated overnight and print modules. API/SQL rules remain v117/v93. -->
 <!-- UI PATCH v117: 隔夜帳業績與薪資結算依實際入帳日；沿用 v93 資料庫交易契約。 -->
 <!-- UI PATCH v92: admin LINE users compact list; base v91. No API, SQL, login, payroll, ledger or order contract changes. -->
 <!-- UI PATCH: 20261007-company-in-expense-tabs-v91; base: report_schema_repair_v90/index.html; v90 API/SQL unchanged -->
@@ -13930,6 +13931,8 @@ window.STARRED_SALES_REPORT_BRIDGE_V55={
   recordStatus:salesRecordStatus,
   workHoursNumberText:salesWorkHoursNumberText,
   isOvernight93:salesIsOvernight88,
+  overnightPostingDate117:salesOvernightPostingDate117,
+  overnightMonth117:salesOvernightMonth117,
   overnightInfo93:salesOvernightInfo88,
   proxyRows:salesProxyReportRows,
   averageExportRows:salesAveragePerformanceExportRows,
@@ -18025,7 +18028,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 (function(){
 'use strict';
 var reportBridge=window.STARRED_SALES_REPORT_BRIDGE_V55;
-if(!reportBridge){
+if(!reportBridge||typeof reportBridge.overnightMonth117!=='function'){
   var missingBridge=function(){var message='報表元件未完成載入，請重新整理頁面後再試。';console.error('[v55] '+message);var box=document.getElementById('salesAdminStatus');if(box){box.className='sales-form-status show error';box.textContent=message}else if(typeof window.alert==='function')window.alert(message)};
   window.printCurrentSalesReport=missingBridge;
   window.exportCurrentSalesReportExcel=missingBridge;
@@ -18048,6 +18051,7 @@ var salesRecordStatus=reportBridge.recordStatus;
 var salesWorkHoursNumberText=reportBridge.workHoursNumberText;
 var salesIsOvernight88=reportBridge.isOvernight93;
 var salesOvernightInfo88=reportBridge.overnightInfo93;
+var salesOvernightMonth117=reportBridge.overnightMonth117;
 var salesProxyReportRows=reportBridge.proxyRows;
 var salesAveragePerformanceExportRows=reportBridge.averageExportRows;
 var salesPersonDetailExportRows=reportBridge.comparisonExportRows;
@@ -22543,7 +22547,7 @@ function auth(){return typeof currentUser!=='undefined'&&currentUser?String(curr
 async function api(action,payload){var timer,r;try{r=await Promise.race([window.starredApi(action,Object.assign({policyVersion:117},payload)),new Promise(function(_,reject){timer=setTimeout(function(){reject(new Error(action==='sales_overnight_mutate'?'儲存連線逾時，結果尚未確認；請勿重複新增。':'讀取逾時，請重新讀取。'))},action==='sales_overnight_mutate'?60000:25000)})])}catch(e){if(e&&e.rawMessage93)e.message=e.rawMessage93;throw e}finally{clearTimeout(timer)}if(!r||r.success!==true){var resultError=new Error(r&&r.error||'未取得伺服器回應');resultError.writeNotStarted=!!(r&&r.writeNotStarted);resultError.outcomeUnknown=!!(r&&r.outcomeUnknown)||(!r&&action==='sales_overnight_mutate');throw resultError}if(r.overnightSalesBuild!==BUILD){var versionError=new Error('隔夜帳月份規則與後端版本不一致，請同步更新後端與網頁，再重新整理。');versionError.outcomeUnknown=action==='sales_overnight_mutate';throw versionError}return r}
 function is(r){return !!(r&&(r.isOvernightSale||r.overnightMeta))}
 function label(r){return is(r)?'隔夜帳':r&&r.isProxySale?'代銷售':'業績'}
-function info(r){var m=r&&r.overnightMeta||{},d=salesOvernightPostingDate117(r)||'—';return '原成交日：'+(m.originalDate||'—')+'；門市入帳日：'+d+'；業績／薪資月份：'+(salesOvernightMonth117(r)||'未提供')+'（依入帳月份）'+'；'+({from_original:'已從原成交日回傳移出',from_posting:'已從隔天回傳拆出',additional:'另加門市金額'}[m.amountSource]||(m.mode==='included'?'已從原回傳拆出':'另加門市金額'))+(r.note?'；備註：'+r.note:'')}
+function info(r){var bridge=window.STARRED_SALES_REPORT_BRIDGE_V55;if(!bridge||typeof bridge.overnightPostingDate117!=='function'||typeof bridge.overnightMonth117!=='function')throw new Error('隔夜帳日期元件尚未完整載入，請重新整理網頁。');var m=r&&r.overnightMeta||{},d=bridge.overnightPostingDate117(r)||'—';return '原成交日：'+(m.originalDate||'—')+'；門市入帳日：'+d+'；業績／薪資月份：'+(bridge.overnightMonth117(r)||'未提供')+'（依入帳月份）'+'；'+({from_original:'已從原成交日回傳移出',from_posting:'已從隔天回傳拆出',additional:'另加門市金額'}[m.amountSource]||(m.mode==='included'?'已從原回傳拆出':'另加門市金額'))+(r.note?'；備註：'+r.note:'')}
 function ensure(){var root=el('overnight88Modal');if(root)return root;root=document.createElement('div');root.id='overnight88Modal';root.className='overnight88-modal';root.hidden=true;
 root.innerHTML='<section class="overnight88-dialog" role="dialog" aria-modal="true" aria-labelledby="overnight88Title"><header class="overnight88-head"><div><small>OVERNIGHT SALES</small><h3 id="overnight88Title">新增隔夜帳</h3></div><button type="button" data-o88="close" aria-label="關閉">×</button></header><div class="overnight88-body"><div id="overnight88Content"></div></div><div id="overnight88Message" class="overnight88-message overnight93-message" role="alert" aria-live="polite" tabindex="-1"></div><footer class="overnight88-footer" id="overnight88Footer"></footer></section>';
 root.addEventListener('click',function(e){var b=e.target.closest('[data-o88]');if(!b||b.disabled)return;var a=b.dataset.o88;if(a==='close')close();if(a==='save')save();if(a==='void')voidRecord();if(a==='sources')loadSources()});
@@ -22615,7 +22619,7 @@ function view(id){if(!allowed())return;var r=record(id);if(!is(r)){alert('找不
 }
 async function voidRecord(){var token=state;if(!token||token.mode!=='view'||token.busy||!allowed())return;var reason=el('overnight88VoidReason').value.trim();if(reason.length<2){error('請填寫至少 2 字的原因。',true);return}if(auth()!==token.auth){error('登入已變更，請重新開啟。',true);return}var payload=token.uncertain&&token.voidPayload?token.voidPayload:{operation:'void',operationId:token.operationId,recordId:token.row.id,expectedUpdatedAt:token.row.updatedAt,reason:reason};token.voidPayload=payload;lock(true);error('正在作廢並核對金額…');try{await api('sales_overnight_mutate',payload);if(state!==token)return;token.mode='done';var ok=await refresh();show('作廢完成','<div class="overnight88-success"><h4>✓ 已作廢並保留歷程</h4><p>門市金額與個人業績已同步調整，日薪及工時不變。</p></div><p>'+esc(ok?'報表已更新。':'請重新查詢報表，不用再次作廢。')+'</p>')}catch(e){if(state===token){token.uncertain=!e.writeNotStarted&&(e.outcomeUnknown===true||Number(e.httpStatus||0)>=500||/fetch|network|timeout|逾時|連線|未取得|未確認|回應/i.test(e.message));el('overnight88VoidReason').disabled=token.uncertain;error('未確認作廢完成：'+e.message+(token.uncertain?'；直接重試會使用原識別碼與原因。':''),true)}}finally{if(state===token)lock(false)}}
 document.addEventListener('keydown',function(e){var root=el('overnight88Modal');if(!root||root.hidden)return;if(e.key==='Escape'){e.preventDefault();close()}if(e.key==='Tab'){var controls=Array.from(root.querySelectorAll('button,input,select,textarea')).filter(function(x){return !x.disabled&&x.offsetParent!==null});if(!controls.length)return;var first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});
-window.StarredOvernight88={build:BUILD,open:open,view:view,is:is,label:label,info:info,close:close};window.openSalesAdminOvernightCreate=open;
+window.StarredOvernight88={build:BUILD,uiBuild:'20261202-posting-month-ui-v1171',open:open,view:view,is:is,label:label,info:info,close:close};window.openSalesAdminOvernightCreate=open;
 })();
 
 </script>
