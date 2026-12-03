@@ -25991,7 +25991,7 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
 </style>
 <!-- LINE group reminders and scheduled messages v119 -->
 <style id="line-broadcast-v119-style">
-/* v1191: spacious shared pickers; only the LINE group scheduling page is styled. */
+/* v1192: compact main controls and connected picker lists; LINE group scheduling page only. */
 #lineBroadcastTabBtn{font-size:14px!important}
 #lineBroadcastTab,.lb119-dialog{--lb-ink:#2e485b;--lb-muted:#687d8d;--lb-line:#d8e1e7;--lb-soft:#f4f6f8;--lb-accent:#385b73;color:var(--lb-ink);font-family:inherit;font-size:15px;font-weight:400;line-height:1.55}
 #lineBroadcastTab *,.lb119-dialog *{box-sizing:border-box}
@@ -26010,7 +26010,7 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
 #lineBroadcastTab textarea{resize:vertical;min-height:160px!important}
 #lineBroadcastTab input[type=checkbox],.lb119-dialog input[type=checkbox]{appearance:auto!important;width:20px!important;height:20px!important;min-height:20px!important;flex:0 0 20px;margin:0!important;padding:0!important;accent-color:#456880;cursor:pointer}
 #lineBroadcastTab :focus-visible,.lb119-dialog :focus-visible{outline:3px solid #8eb5cf!important;outline-offset:3px}
-#lineBroadcastTab .lb119-shell{max-width:1380px;margin:0 auto;display:grid;gap:20px}
+#lineBroadcastTab .lb119-shell{max-width:1120px;margin:0 auto;display:grid;gap:20px}
 #lineBroadcastTab .lb119-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:21px 24px;border:1px solid var(--lb-line);border-top:4px solid #7c88a0;border-radius:18px;background:#fff}
 #lineBroadcastTab .lb119-kicker{display:block;letter-spacing:2px;font-size:14px;color:#8093a0;margin-bottom:6px}
 #lineBroadcastTab .lb119-muted,.lb119-dialog .lb119-muted{color:var(--lb-muted)}
@@ -26136,17 +26136,17 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
  .lb119-dialog .lb119-flex-body{padding:17px}
 }
 
-/* Main-page summaries replace the old embedded scrolling checklists. */
-#lineBroadcastTab .lb1191-picker-row{display:grid;grid-template-columns:minmax(0,1fr) 156px;gap:16px;align-items:center;padding:13px 14px;border:1px solid #d7e1e9;border-radius:12px;background:#f8fafb;min-width:0}
-#lineBroadcastTab .lb1191-selection-summary{min-width:0;display:grid;gap:4px;align-content:center}
+/* Compact, unboxed summaries keep the choice button beside its current selection. */
+#lineBroadcastTab .lb1191-picker-row{display:flex;align-items:center;gap:14px;width:fit-content;max-width:min(100%,560px);min-width:0;padding:1px 0;border:0;border-radius:0;background:transparent}
+#lineBroadcastTab .lb1191-selection-summary{flex:0 1 auto;min-width:0;max-width:420px;display:grid;gap:1px;align-content:center}
 #lineBroadcastTab .lb1191-selection-summary strong{font-size:15px;font-weight:600;color:#314e63;line-height:1.5}
 #lineBroadcastTab .lb1191-selection-summary span{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;color:#566d7d;line-height:1.6}
 #lineBroadcastTab .lb1191-selection-summary small{font-size:14px;color:#9d6c40}
-#lineBroadcastTab button.lb1191-pick-button{width:100%;min-height:50px!important;padding:12px 18px!important;font-size:16px!important;background:#fff!important;border-color:#bdcedc!important;color:#365a74!important}
-#lineBroadcastTab .lb1191-input-picker{display:grid;grid-template-columns:minmax(0,1fr) 148px;gap:10px;min-width:0;align-items:stretch}
-#lineBroadcastTab .lb1191-input-picker input{height:50px!important}
-#lineBroadcastTab .lb1191-all-stores{display:flex;align-items:center;gap:9px;font-size:14px!important;font-weight:400!important;padding:3px 0;margin:0;min-height:35px}
-#lineBroadcastTab #lb119AutoSection .lb119-grid{grid-template-columns:minmax(0,1fr);gap:22px}
+#lineBroadcastTab button.lb1191-pick-button{flex:0 0 auto;width:112px;min-width:112px;min-height:44px!important;padding:9px 10px!important;font-size:14px!important;background:#fff!important;border-color:#bdcedc!important;color:#365a74!important}
+#lineBroadcastTab .lb1191-input-picker{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:10px;width:100%;max-width:560px;min-width:0;align-items:stretch}
+#lineBroadcastTab .lb1191-input-picker input{height:44px!important;padding-top:9px!important;padding-bottom:9px!important}
+#lineBroadcastTab .lb1191-all-stores{display:flex;align-items:center;gap:9px;font-size:14px!important;font-weight:400!important;padding:3px 0;margin:0;min-height:44px}
+#lineBroadcastTab #lb119AutoSection .lb119-grid{grid-template-columns:minmax(0,1fr);gap:18px}
 #lineBroadcastTab #lb119AutoSection .lb119-grid>.lb119-field:first-child{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:10px 28px}
 #lineBroadcastTab #lb119AutoSection .lb119-grid>.lb119-field:first-child>.lb119-hint{flex:0 0 100%;margin-top:0}
 #lineBroadcastTab #lb119AutoSection .lb119-actions{margin-top:20px;padding-top:16px;border-top:1px solid #e2e8ed}
@@ -26155,37 +26155,37 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
 /* Large, responsive dialog with fixed controls and a scrolling list only. */
 .lb1191-picker{--lb-muted:#566d7d;width:min(920px,calc(100vw - 32px));max-width:calc(100vw - 32px);overflow:hidden;max-height:94vh;max-height:94dvh}
 .lb1191-picker .lb119-dialog-shell{height:min(820px,90vh);height:min(820px,90dvh);max-height:90vh;max-height:90dvh;min-height:0}
-.lb1191-picker header{flex:0 0 auto;padding:20px 22px 15px}
+.lb1191-picker header{flex:0 0 auto;padding:18px 22px 12px}
 .lb1191-picker footer{flex:0 0 auto;padding:12px 22px 16px}
 .lb1191-picker .lb1191-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:15px}
 .lb1191-picker .lb1191-picker-heading h3{font-size:22px}
 .lb1191-picker .lb1191-close{min-width:44px!important;width:44px;height:44px!important;min-height:44px!important;padding:0!important;display:grid;place-items:center;border:1px solid #d5e0e8;background:#fff;font-size:26px!important;line-height:1!important;color:#526d80}
 .lb1191-picker header p{margin:6px 0 12px;font-size:14px}
 .lb1191-picker .lb1191-search-label{font-size:14px;font-weight:400;display:block;margin:0 0 5px;color:#60788b}
-.lb1191-picker input[type=search]{font-size:16px!important;min-height:48px!important;padding:11px 14px!important;background:#fff!important}
-.lb1191-picker .lb1191-picker-toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:14px;color:#566d7d}
-.lb1191-picker .lb1191-picker-toolbar label{display:flex;gap:8px;align-items:center;min-height:32px;font-size:15px;font-weight:400!important;margin:0}
+.lb1191-picker input[type=search]{font-size:16px!important;min-height:44px!important;padding:9px 12px!important;background:#fff!important}
+.lb1191-picker .lb1191-picker-toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:14px;color:#566d7d}
+.lb1191-picker .lb1191-picker-toolbar label{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px;font-weight:400!important;margin:0}
 .lb1191-picker #lb119PickerCount{color:#355971;font-weight:600;margin-left:auto}
 .lb1191-picker #lb119PickerResult{font-size:14px}
-.lb1191-picker .lb1191-picker-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 22px;overflow:hidden;background:#fff}
+.lb1191-picker .lb1191-picker-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 18px;overflow:hidden;background:#fff}
 .lb1191-picker .lb1191-single-note{font-size:14px;color:#566d7d;margin:0;padding:10px 0 7px;flex:0 0 auto}
-.lb1191-picker .lb1191-picker-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:10px 0 12px;scrollbar-gutter:stable}
-.lb1191-picker .lb1191-picker-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid #dce4ea;border-radius:11px;margin:0 5px 8px 0;min-height:72px;background:#fff;transition:background .12s,border-color .12s}
-.lb1191-picker .lb1191-picker-item:last-child{margin-bottom:0}
-.lb1191-picker .lb1191-picker-item.is-selected{background:#f0f5f9;border-color:#b5c9d9}
-.lb1191-picker .lb1191-picker-item.is-unavailable{background:#f7f7f8;border-color:#e0e3e7}
+.lb1191-picker .lb1191-picker-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 0 6px;scrollbar-gutter:stable}
+.lb1191-picker .lb1191-picker-item{display:flex;align-items:center;gap:10px;padding:5px 6px;border:0;border-bottom:1px solid #e2e9ef;border-radius:0;margin:0;min-height:56px;background:#fff;transition:background .12s,border-color .12s}
+.lb1191-picker .lb1191-picker-item:last-child{border-bottom:0}
+.lb1191-picker .lb1191-picker-item.is-selected{background:#f0f5f9;border-bottom-color:#d4e1eb}
+.lb1191-picker .lb1191-picker-item.is-unavailable{background:#f7f7f8;border-bottom-color:#e0e3e7}
 .lb1191-picker .lb1191-picker-item.is-unavailable .lb1191-picker-choice{color:#64747e;cursor:default}
-.lb1191-picker .lb1191-picker-item.is-dragging{opacity:.6;border:2px dashed #89a8c0}
-.lb1191-picker .lb1191-picker-choice{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:50px;padding:4px 0;margin:0!important;font-size:16px!important;font-weight:400!important;cursor:pointer;color:#34566d}
-.lb1191-picker .lb1191-picker-choice span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;white-space:normal}
-.lb1191-picker .lb1191-picker-choice strong{font-size:16px;line-height:1.5;font-weight:500;white-space:normal;overflow-wrap:anywhere}
+.lb1191-picker .lb1191-picker-item.is-dragging{opacity:.6;outline:2px dashed #89a8c0;outline-offset:-2px}
+.lb1191-picker .lb1191-picker-choice{display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:44px;padding:0;margin:0!important;font-size:15px!important;font-weight:400!important;cursor:pointer;color:#34566d}
+.lb1191-picker .lb1191-picker-choice span{display:grid;gap:1px;min-width:0;overflow-wrap:anywhere;white-space:normal}
+.lb1191-picker .lb1191-picker-choice strong{font-size:15px;line-height:1.5;font-weight:500;white-space:normal;overflow-wrap:anywhere}
 .lb1191-picker .lb1191-picker-choice small{font-size:14px;font-weight:400;line-height:1.45;color:#566d7d}
 .lb1191-picker input[type=checkbox],.lb1191-picker input[type=radio]{appearance:auto!important;width:21px!important;height:21px!important;min-width:21px!important;min-height:21px!important;max-width:21px!important;padding:0!important;margin:0!important;flex:0 0 21px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;accent-color:#456880;cursor:pointer}
 .lb1191-picker input:disabled{cursor:default}
 .lb1191-picker .lb1191-drag,.lb1191-picker .lb1191-drag-space{flex:0 0 30px;width:30px;min-width:30px!important;min-height:44px!important;padding:0!important;border:0!important;background:transparent!important;color:#8ca0af;font-size:23px!important;letter-spacing:-5px;cursor:grab;box-shadow:none!important;touch-action:none}
 .lb1191-picker .lb1191-drag:active{cursor:grabbing}
-.lb1191-picker .lb1191-moves{display:flex;gap:5px;flex:0 0 auto}
-.lb1191-picker .lb1191-moves button{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;font-size:20px!important;line-height:1!important;border:1px solid #d1dde6!important;background:#fff!important;color:#55778f;border-radius:9px!important}
+.lb1191-picker .lb1191-moves{display:flex;gap:4px;flex:0 0 auto}
+.lb1191-picker .lb1191-moves button{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;font-size:20px!important;line-height:1!important;border:1px solid transparent!important;background:transparent!important;color:#55778f;border-radius:8px!important}
 .lb1191-picker .lb1191-moves button:disabled{opacity:.32;background:#f5f7f9!important}
 .lb1191-picker .lb1191-remove{padding:9px 13px!important;min-height:44px!important;min-width:62px;font-size:14px!important;border:1px solid #dec8c0;background:#fff8f4;color:#96694f}
 .lb1191-picker .lb1191-picker-empty{padding:34px 18px;text-align:center;color:#566d7d;line-height:1.8;font-size:15px;background:#f7f9fb;border-radius:11px}
@@ -26196,10 +26196,10 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
 .lb1191-picker .lb119-actions{margin-top:12px}
 .lb1191-picker .lb119-actions button{min-width:140px;min-height:46px!important;font-size:15px!important}
 @media(max-width:640px){
- #lineBroadcastTab .lb1191-picker-row{grid-template-columns:minmax(0,1fr);gap:11px;padding:14px}
- #lineBroadcastTab .lb1191-input-picker{grid-template-columns:minmax(0,1fr);gap:9px}
- #lineBroadcastTab button.lb1191-pick-button{min-height:48px!important;font-size:16px!important}
- #lineBroadcastTab #lb119AutoSection .lb119-grid{gap:20px}
+ #lineBroadcastTab .lb1191-picker-row{gap:12px;padding:1px 0}
+ #lineBroadcastTab .lb1191-input-picker{grid-template-columns:minmax(0,1fr) 112px;gap:10px}
+ #lineBroadcastTab button.lb1191-pick-button{width:112px;min-height:44px!important;font-size:14px!important}
+ #lineBroadcastTab #lb119AutoSection .lb119-grid{gap:17px}
  .lb1191-picker{width:calc(100vw - 20px);max-width:calc(100vw - 20px);border-radius:17px}
  .lb1191-picker .lb119-dialog-shell{height:92vh;height:92dvh;max-height:92vh;max-height:92dvh}
  .lb1191-picker header{padding:15px 15px 12px}
@@ -26207,12 +26207,23 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
  .lb1191-picker .lb1191-picker-heading h3{font-size:20px}
  .lb1191-picker .lb1191-picker-body{padding:0 12px}
  .lb1191-picker .lb1191-picker-toolbar{gap:7px 10px}
- .lb1191-picker .lb1191-picker-item{gap:8px;padding:9px 9px;margin-right:0;min-height:72px}
- .lb1191-picker .lb1191-picker-choice{gap:9px;min-height:52px}
+ .lb1191-picker .lb1191-picker-item{gap:8px;padding:5px 4px;margin:0;min-height:56px}
+ .lb1191-picker .lb1191-picker-choice{gap:8px;min-height:44px}
  .lb1191-picker .lb1191-picker-choice strong{font-size:15px}
  .lb1191-picker .lb1191-drag,.lb1191-picker .lb1191-drag-space{display:none!important}
  .lb1191-picker .lb1191-moves{gap:4px}
  .lb1191-picker .lb119-actions button{min-width:0;width:100%;min-height:46px!important}
+}
+/* Narrow screens wrap only when necessary; selection buttons keep their natural compact size. */
+@media(max-width:440px){
+ #lineBroadcastTab .lb1191-picker-row{flex-wrap:wrap;gap:8px 10px;max-width:100%}
+ #lineBroadcastTab .lb1191-selection-summary{flex:1 1 132px;max-width:100%}
+ #lineBroadcastTab button.lb1191-pick-button{width:104px;min-width:104px}
+ #lineBroadcastTab .lb1191-input-picker{grid-template-columns:minmax(0,1fr) 104px}
+}
+@media(hover:hover){
+ .lb1191-picker .lb1191-picker-item:not(.is-selected):not(.is-unavailable):hover{background:#f6f8fa}
+ .lb1191-picker .lb1191-moves button:not(:disabled):hover{background:#e9f0f5!important;border-color:#cad8e3!important}
 }
 @media(pointer:coarse){.lb1191-picker .lb1191-drag,.lb1191-picker .lb1191-drag-space{display:none!important}}
 
