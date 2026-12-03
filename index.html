@@ -25991,7 +25991,7 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
 </style>
 <!-- LINE group reminders and scheduled messages v119 -->
 <style id="line-broadcast-v119-style">
-/* v119: LINE group scheduling, scoped to the new page and its dialogs. */
+/* v1191: spacious shared pickers; only the LINE group scheduling page is styled. */
 #lineBroadcastTabBtn{font-size:14px!important}
 #lineBroadcastTab,.lb119-dialog{--lb-ink:#2e485b;--lb-muted:#687d8d;--lb-line:#d8e1e7;--lb-soft:#f4f6f8;--lb-accent:#385b73;color:var(--lb-ink);font-family:inherit;font-size:15px;font-weight:400;line-height:1.55}
 #lineBroadcastTab *,.lb119-dialog *{box-sizing:border-box}
@@ -26136,6 +26136,99 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
  .lb119-dialog .lb119-flex-body{padding:17px}
 }
 
+/* Main-page summaries replace the old embedded scrolling checklists. */
+#lineBroadcastTab .lb1191-picker-row{display:grid;grid-template-columns:minmax(0,1fr) 156px;gap:16px;align-items:center;padding:13px 14px;border:1px solid #d7e1e9;border-radius:12px;background:#f8fafb;min-width:0}
+#lineBroadcastTab .lb1191-selection-summary{min-width:0;display:grid;gap:4px;align-content:center}
+#lineBroadcastTab .lb1191-selection-summary strong{font-size:15px;font-weight:600;color:#314e63;line-height:1.5}
+#lineBroadcastTab .lb1191-selection-summary span{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;color:#566d7d;line-height:1.6}
+#lineBroadcastTab .lb1191-selection-summary small{font-size:14px;color:#9d6c40}
+#lineBroadcastTab button.lb1191-pick-button{width:100%;min-height:50px!important;padding:12px 18px!important;font-size:16px!important;background:#fff!important;border-color:#bdcedc!important;color:#365a74!important}
+#lineBroadcastTab .lb1191-input-picker{display:grid;grid-template-columns:minmax(0,1fr) 148px;gap:10px;min-width:0;align-items:stretch}
+#lineBroadcastTab .lb1191-input-picker input{height:50px!important}
+#lineBroadcastTab .lb1191-all-stores{display:flex;align-items:center;gap:9px;font-size:14px!important;font-weight:400!important;padding:3px 0;margin:0;min-height:35px}
+#lineBroadcastTab #lb119AutoSection .lb119-grid{grid-template-columns:minmax(0,1fr);gap:22px}
+#lineBroadcastTab #lb119AutoSection .lb119-grid>.lb119-field:first-child{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:10px 28px}
+#lineBroadcastTab #lb119AutoSection .lb119-grid>.lb119-field:first-child>.lb119-hint{flex:0 0 100%;margin-top:0}
+#lineBroadcastTab #lb119AutoSection .lb119-actions{margin-top:20px;padding-top:16px;border-top:1px solid #e2e8ed}
+#lineBroadcastTab #lb119Composer .lb119-actions{padding-top:18px;border-top:1px solid #e2e8ed;margin-top:21px}
+
+/* Large, responsive dialog with fixed controls and a scrolling list only. */
+.lb1191-picker{--lb-muted:#566d7d;width:min(920px,calc(100vw - 32px));max-width:calc(100vw - 32px);overflow:hidden;max-height:94vh;max-height:94dvh}
+.lb1191-picker .lb119-dialog-shell{height:min(820px,90vh);height:min(820px,90dvh);max-height:90vh;max-height:90dvh;min-height:0}
+.lb1191-picker header{flex:0 0 auto;padding:20px 22px 15px}
+.lb1191-picker footer{flex:0 0 auto;padding:12px 22px 16px}
+.lb1191-picker .lb1191-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:15px}
+.lb1191-picker .lb1191-picker-heading h3{font-size:22px}
+.lb1191-picker .lb1191-close{min-width:44px!important;width:44px;height:44px!important;min-height:44px!important;padding:0!important;display:grid;place-items:center;border:1px solid #d5e0e8;background:#fff;font-size:26px!important;line-height:1!important;color:#526d80}
+.lb1191-picker header p{margin:6px 0 12px;font-size:14px}
+.lb1191-picker .lb1191-search-label{font-size:14px;font-weight:400;display:block;margin:0 0 5px;color:#60788b}
+.lb1191-picker input[type=search]{font-size:16px!important;min-height:48px!important;padding:11px 14px!important;background:#fff!important}
+.lb1191-picker .lb1191-picker-toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:14px;color:#566d7d}
+.lb1191-picker .lb1191-picker-toolbar label{display:flex;gap:8px;align-items:center;min-height:32px;font-size:15px;font-weight:400!important;margin:0}
+.lb1191-picker #lb119PickerCount{color:#355971;font-weight:600;margin-left:auto}
+.lb1191-picker #lb119PickerResult{font-size:14px}
+.lb1191-picker .lb1191-picker-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 22px;overflow:hidden;background:#fff}
+.lb1191-picker .lb1191-single-note{font-size:14px;color:#566d7d;margin:0;padding:10px 0 7px;flex:0 0 auto}
+.lb1191-picker .lb1191-picker-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:10px 0 12px;scrollbar-gutter:stable}
+.lb1191-picker .lb1191-picker-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid #dce4ea;border-radius:11px;margin:0 5px 8px 0;min-height:72px;background:#fff;transition:background .12s,border-color .12s}
+.lb1191-picker .lb1191-picker-item:last-child{margin-bottom:0}
+.lb1191-picker .lb1191-picker-item.is-selected{background:#f0f5f9;border-color:#b5c9d9}
+.lb1191-picker .lb1191-picker-item.is-unavailable{background:#f7f7f8;border-color:#e0e3e7}
+.lb1191-picker .lb1191-picker-item.is-unavailable .lb1191-picker-choice{color:#64747e;cursor:default}
+.lb1191-picker .lb1191-picker-item.is-dragging{opacity:.6;border:2px dashed #89a8c0}
+.lb1191-picker .lb1191-picker-choice{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:50px;padding:4px 0;margin:0!important;font-size:16px!important;font-weight:400!important;cursor:pointer;color:#34566d}
+.lb1191-picker .lb1191-picker-choice span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;white-space:normal}
+.lb1191-picker .lb1191-picker-choice strong{font-size:16px;line-height:1.5;font-weight:500;white-space:normal;overflow-wrap:anywhere}
+.lb1191-picker .lb1191-picker-choice small{font-size:14px;font-weight:400;line-height:1.45;color:#566d7d}
+.lb1191-picker input[type=checkbox],.lb1191-picker input[type=radio]{appearance:auto!important;width:21px!important;height:21px!important;min-width:21px!important;min-height:21px!important;max-width:21px!important;padding:0!important;margin:0!important;flex:0 0 21px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;accent-color:#456880;cursor:pointer}
+.lb1191-picker input:disabled{cursor:default}
+.lb1191-picker .lb1191-drag,.lb1191-picker .lb1191-drag-space{flex:0 0 30px;width:30px;min-width:30px!important;min-height:44px!important;padding:0!important;border:0!important;background:transparent!important;color:#8ca0af;font-size:23px!important;letter-spacing:-5px;cursor:grab;box-shadow:none!important;touch-action:none}
+.lb1191-picker .lb1191-drag:active{cursor:grabbing}
+.lb1191-picker .lb1191-moves{display:flex;gap:5px;flex:0 0 auto}
+.lb1191-picker .lb1191-moves button{width:44px!important;min-width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;font-size:20px!important;line-height:1!important;border:1px solid #d1dde6!important;background:#fff!important;color:#55778f;border-radius:9px!important}
+.lb1191-picker .lb1191-moves button:disabled{opacity:.32;background:#f5f7f9!important}
+.lb1191-picker .lb1191-remove{padding:9px 13px!important;min-height:44px!important;min-width:62px;font-size:14px!important;border:1px solid #dec8c0;background:#fff8f4;color:#96694f}
+.lb1191-picker .lb1191-picker-empty{padding:34px 18px;text-align:center;color:#566d7d;line-height:1.8;font-size:15px;background:#f7f9fb;border-radius:11px}
+.lb1191-picker .lb1191-order-hint{font-size:14px;color:#566d7d;line-height:1.55;margin:0}
+.lb1191-picker .lb1191-order-status{font-size:14px;color:#4d786b;margin:5px 0 0;line-height:1.5}
+.lb1191-picker .lb1191-order-status.is-warning,.lb1191-picker .lb1191-picker-error{color:#85542d;font-size:14px;line-height:1.5;margin:5px 0 0}
+.lb1191-picker .lb1191-order-status:empty,.lb1191-picker .lb1191-picker-error:empty{display:none}
+.lb1191-picker .lb119-actions{margin-top:12px}
+.lb1191-picker .lb119-actions button{min-width:140px;min-height:46px!important;font-size:15px!important}
+@media(max-width:640px){
+ #lineBroadcastTab .lb1191-picker-row{grid-template-columns:minmax(0,1fr);gap:11px;padding:14px}
+ #lineBroadcastTab .lb1191-input-picker{grid-template-columns:minmax(0,1fr);gap:9px}
+ #lineBroadcastTab button.lb1191-pick-button{min-height:48px!important;font-size:16px!important}
+ #lineBroadcastTab #lb119AutoSection .lb119-grid{gap:20px}
+ .lb1191-picker{width:calc(100vw - 20px);max-width:calc(100vw - 20px);border-radius:17px}
+ .lb1191-picker .lb119-dialog-shell{height:92vh;height:92dvh;max-height:92vh;max-height:92dvh}
+ .lb1191-picker header{padding:15px 15px 12px}
+ .lb1191-picker footer{padding:11px 15px 14px}
+ .lb1191-picker .lb1191-picker-heading h3{font-size:20px}
+ .lb1191-picker .lb1191-picker-body{padding:0 12px}
+ .lb1191-picker .lb1191-picker-toolbar{gap:7px 10px}
+ .lb1191-picker .lb1191-picker-item{gap:8px;padding:9px 9px;margin-right:0;min-height:72px}
+ .lb1191-picker .lb1191-picker-choice{gap:9px;min-height:52px}
+ .lb1191-picker .lb1191-picker-choice strong{font-size:15px}
+ .lb1191-picker .lb1191-drag,.lb1191-picker .lb1191-drag-space{display:none!important}
+ .lb1191-picker .lb1191-moves{gap:4px}
+ .lb1191-picker .lb119-actions button{min-width:0;width:100%;min-height:46px!important}
+}
+@media(pointer:coarse){.lb1191-picker .lb1191-drag,.lb1191-picker .lb1191-drag-space{display:none!important}}
+
+/* Very short viewports may scroll the whole dialog so confirmation stays reachable. */
+@media(max-height:650px){
+ .lb1191-picker{overflow:auto!important;overscroll-behavior:contain}
+ .lb1191-picker .lb119-dialog-shell{height:auto!important;max-height:none!important;min-height:0;overflow:visible}
+ .lb1191-picker header{padding-top:11px;padding-bottom:10px}
+ .lb1191-picker header p{margin:4px 0 8px}
+ .lb1191-picker .lb1191-picker-toolbar{margin-top:8px}
+ .lb1191-picker .lb1191-picker-body{flex:0 0 auto;overflow:visible}
+ .lb1191-picker .lb1191-picker-list{flex:0 0 auto;height:40vh;height:40dvh;min-height:160px;max-height:260px}
+ .lb1191-picker footer{padding-top:10px;padding-bottom:11px}
+ .lb1191-picker .lb119-actions{margin-top:9px}
+}
+
 </style>
 <script id="line-broadcast-v119-core">
 /* v119: deterministic validation and Taipei dates for LINE group scheduling. */
@@ -26202,13 +26295,56 @@ root.StarredLineBroadcastCore119=Object.freeze({BUILD,LIMITS,JOB_STATES,esc,vali
 })(typeof window!=='undefined'?window:globalThis);
 
 </script>
+<script id="line-broadcast-picker-v1191-core">
+/* v1191: browser-only list ordering. No recipients, drafts, tokens, or send APIs are persisted. */
+(function(root){
+'use strict';
+const VERSION=1191,MAX_IDS=10000;
+function unique(values){return [...new Set((Array.isArray(values)?values:[]).slice(0,MAX_IDS).filter(v=>typeof v==='string'||typeof v==='number').map(v=>String(v)).filter(v=>v&&v.length<=256))];}
+function mergeOrder(saved,known){const ids=unique(known),valid=new Set(ids),retained=unique(saved).filter(id=>valid.has(id)),present=new Set(retained);return retained.concat(ids.filter(id=>!present.has(id)));}
+function reorderVisible(order,visible,sourceId,targetId,after=false){
+ const full=unique(order),set=new Set(unique(visible)),shown=full.filter(id=>set.has(id)),source=String(sourceId),target=String(targetId);
+ if(source===target||!shown.includes(source)||!shown.includes(target))return full;
+ const next=shown.filter(id=>id!==source),at=next.indexOf(target)+(after?1:0);next.splice(at,0,source);
+ let i=0;return full.map(id=>set.has(id)?next[i++]:id);
+}
+function moveVisible(order,visible,id,direction){
+ const full=unique(order),set=new Set(unique(visible)),shown=full.filter(v=>set.has(v)),i=shown.indexOf(String(id));
+ if(![-1,1].includes(direction)||i<0||i+direction<0||i+direction>=shown.length)return full;
+ return reorderVisible(full,shown,String(id),shown[i+direction],direction===1);
+}
+function scopeKey(adminId,lineUserId=''){
+ const admin=String(adminId||'').trim(),line=String(lineUserId||'').trim();
+ if(!admin||admin.length>256||line.length>256)return '';
+ return 'starred:catalog:line-broadcast:order:v1191:'+encodeURIComponent(admin)+':'+encodeURIComponent(line);
+}
+function readOrder(storage,key){
+ if(!storage||!key)return {groupOrder:[],storeOrder:[],persistent:false};
+ try{const raw=storage.getItem(key);if(!raw)return {groupOrder:[],storeOrder:[],persistent:true};
+  const value=JSON.parse(raw);if(!value||value.version!==VERSION)return {groupOrder:[],storeOrder:[],persistent:true};
+  return {groupOrder:unique(value.groupOrder),storeOrder:unique(value.storeOrder),persistent:typeof storage.isSessionOnly!=='function'||!storage.isSessionOnly(key)};
+ }catch(_){return {groupOrder:[],storeOrder:[],persistent:false};}
+}
+function saveOrder(storage,key,value){
+ const payload={version:VERSION,groupOrder:unique(value.groupOrder),storeOrder:unique(value.storeOrder)};
+ if(!storage||!key)return {saved:false,payload};
+ try{const text=JSON.stringify(payload),result=storage.setItem(key,text);
+  const shadow=typeof storage.isSessionOnly==='function'&&storage.isSessionOnly(key);
+  return {saved:result!==false&&!shadow&&storage.getItem(key)===text,payload};
+ }catch(_){return {saved:false,payload};}
+}
+function orderedRows(rows,order){const map=new Map((rows||[]).map(r=>[String(r.id??r.groupId),r]));return mergeOrder(order,[...map.keys()]).map(id=>map.get(id));}
+function searchRows(rows,query){const q=String(query||'').trim().toLocaleLowerCase('zh-Hant');if(!q)return rows.slice();return rows.filter(r=>[r.name,r.floor,r.groupName].filter(Boolean).join(' ').toLocaleLowerCase('zh-Hant').includes(q));}
+root.StarredLinePickerCore1191=Object.freeze({version:VERSION,unique,mergeOrder,reorderVisible,moveVisible,scopeKey,readOrder,saveOrder,orderedRows,searchRows});
+})(typeof window!=='undefined'?window:globalThis);
+</script>
 <script id="line-broadcast-v119-module">
-/* v119: LINE group reminders and scheduled messages. No delivery occurs in the browser. */
+/* v1191 picker revision. v119 API and send safeguards are unchanged. */
 (function(){
 'use strict';
-const C=window.StarredLineBroadcastCore119,$=id=>document.getElementById(id);
-if(!C)throw Error('LINE 群發核心尚未載入。');
-const state={auth:'',bootstrap:null,settings:null,groups:[],stores:[],jobs:[],page:1,total:0,pageSize:20,filter:'all',loading:false,listSeq:0,bootSeq:0,navSeq:0,configDirty:false,dirty:false,editing:null,images:[],uploading:false,saving:false,review:null,intents:new Map(),uncertain:null,configIntent:null};
+const C=window.StarredLineBroadcastCore119,P=window.StarredLinePickerCore1191,$=id=>document.getElementById(id);
+if(!C||!P)throw Error('LINE 群發核心尚未載入。');
+const state={auth:'',bootstrap:null,settings:null,groups:[],stores:[],jobs:[],page:1,total:0,pageSize:20,filter:'all',loading:false,listSeq:0,bootSeq:0,navSeq:0,configDirty:false,dirty:false,editing:null,images:[],uploading:false,saving:false,review:null,intents:new Map(),uncertain:null,configIntent:null,selections:{lb119AutoGroups:[],lb119ManualGroups:[],lb119Stores:[]},manualStoreId:'',picker:null,orderScope:'',orders:{groupOrder:[],storeOrder:[]},orderNotice:'',drag:null};
 const current=()=>typeof currentUser!=='undefined'?currentUser:null;
 const identity=()=>current()?.adminSessionToken&&typeof isAdminLoginValid==='function'&&isAdminLoginValid()?String(current().id)+'|'+String(current().adminSessionToken):'';
 const access=()=>window.StarredPageAccess112;
@@ -26220,14 +26356,32 @@ const uuid=()=>crypto.randomUUID();
 const say=(id,message='',type='')=>{const box=$(id);if(box){box.textContent=message;box.className='lb119-status'+(type?' '+type:'');}};
 function api(action,body){if(!canWrite()&&!['bootstrap119','list119','preview119'].includes(action))return Promise.reject(Error('目前帳號沒有 LINE 群發操作權限。'));return window.starredApi('line_broadcast_'+action,body||{}).then(C.checkReply);}
 function summaryNames(ids){return C.groupNames(ids,state.groups).join('、');}
-function selectedGroups(container){return Array.from($(container)?.querySelectorAll('input[type=checkbox]:checked')||[]).map(n=>n.value);}
+function selectedGroups(container){return (state.selections[container]||[]).slice();}
 function sessionRead(key){try{return window.StarredStorage89?.session.getItem(key)||'';}catch(_){return '';}}
 function sessionWrite(key,value){try{window.StarredStorage89?.session.setItem(key,value);}catch(_){}}
+function preferenceScope1191(){let lineId='';try{lineId=typeof getCurrentLineUser==='function'?String(getCurrentLineUser()?.id||''):'';}catch(_){}return P.scopeKey(current()?.id,lineId);}
+function orderStorage1191(){try{return window.StarredStorage89?.local||window.localStorage||null;}catch(_){return null;}}
+function ensureOrders1191(){
+ const scope=preferenceScope1191();if(scope!==state.orderScope){closePicker1191(true);const loaded=P.readOrder(orderStorage1191(),scope);state.orders={groupOrder:loaded.groupOrder,storeOrder:loaded.storeOrder};state.orderScope=scope;state.orderNotice=loaded.persistent?'':'此瀏覽器目前無法保存排序；本次調整仍可使用。';}
+ state.orders.groupOrder=P.mergeOrder(state.orders.groupOrder,state.groups.map(g=>g.groupId));state.orders.storeOrder=P.mergeOrder(state.orders.storeOrder,state.stores.map(s=>s.id));
+}
+function ordered1191(kind){return P.orderedRows(kind==='groups'?state.groups:state.stores,kind==='groups'?state.orders.groupOrder:state.orders.storeOrder);}
+function selectionSummary1191(container,ids,kind,all=false){
+ const root=$(container);if(!root)return;const values=P.unique(ids),known=new Map((kind==='groups'?state.groups:state.stores).map(r=>[String(r.groupId??r.id),r]));
+ const sorted=P.mergeOrder(kind==='groups'?state.orders.groupOrder:state.orders.storeOrder,values),missing=values.filter(id=>!known.has(id));
+ const names=sorted.filter(id=>known.has(id)).map(id=>{const r=known.get(id);return kind==='groups'?r.groupName:[r.name,r.floor].filter(Boolean).join('｜');});
+ const unit=kind==='groups'?'個群組':'間門市';
+ const count=all?'全部門市（'+state.stores.length+' 間）':values.length?'已選 '+values.length+' '+unit:'尚未選擇';
+ const detail=all?'自動套用目前及新增門市':names.slice(0,2).join('、')+(names.length>2?' 等 '+values.length+' '+unit:'')||(missing.length?'原選項已無法取得，請重新確認':'請按右側按鈕選擇');
+ root.innerHTML='<strong>'+C.esc(count)+'</strong><span title="'+C.esc(names.join('、'))+'">'+C.esc(detail)+'</span>'+(missing.length&&!all?'<small>'+missing.length+' 個原選項需重新確認</small>':'');
+}
+function refreshSummaries1191(){selectionSummary1191('lb119AutoGroups',state.selections.lb119AutoGroups,'groups');selectionSummary1191('lb119ManualGroups',state.selections.lb119ManualGroups,'groups');selectionSummary1191('lb119Stores',state.selections.lb119Stores,'stores',$('lb119AllStores')?.checked===true);}
 function setBusy(on){state.saving=on;syncControls();}
 function syncControls(){
  const enabled=canWrite()&&!!state.bootstrap;
  const locked=state.saving||state.uploading;
  for(const id of ['lb119ConfigSave','lb119DraftSave','lb119Schedule','lb119Clear'])if($(id))$(id).disabled=!enabled||locked;
+ for(const id of ['lb119PickAutoGroups','lb119PickAutoStores','lb119PickManualGroups','lb119PickManualStore'])if($(id))$(id).disabled=!enabled||locked;
  if($('lb119PhotoInput'))$('lb119PhotoInput').disabled=!enabled||locked||state.images.length>=C.LIMITS.images;
  if($('lb119Refresh'))$('lb119Refresh').disabled=state.loading||locked;
  if($('lb119ReviewAccept'))$('lb119ReviewAccept').disabled=state.saving||!$('lb119ReviewCheck')?.checked;
@@ -26236,15 +26390,10 @@ function syncControls(){
  if($('lb119ConfirmClose'))$('lb119ConfirmClose').disabled=state.saving;
 }
 function renderGroups(container,checked){
- const root=$(container);if(!root)return;
- const wanted=new Set((checked||[]).map(String));
- root.innerHTML=state.groups.length?state.groups.map(g=>'<label class="lb119-choice'+(g.isJoined?'':' unavailable')+'"><input type="checkbox" value="'+C.esc(g.groupId)+'" data-lb119-joined="'+(g.isJoined?'1':'0')+'"'+(wanted.has(String(g.groupId))?' checked':'')+'><span>'+C.esc(g.groupName||'LINE 群組')+(g.isJoined?'':'<small>官方帳號目前不在此群組</small>')+'</span></label>').join(''):'<div class="lb119-empty">目前沒有可選的群組。請先將官方帳號加入指定群組，並在群組傳送一則訊息，再回來重新整理。</div>';
+ state.selections[container]=P.unique(checked);selectionSummary1191(container,state.selections[container],'groups');
 }
 function renderStores(checked){
- const wanted=new Set((checked||[]).map(Number));
- $('lb119Stores').innerHTML=state.stores.length?state.stores.map(s=>'<label class="lb119-choice"><input type="checkbox" value="'+C.esc(s.id)+'"'+(wanted.has(Number(s.id))?' checked':'')+'><span>'+C.esc([s.name,s.floor].filter(Boolean).join('｜'))+'</span></label>').join(''):'<div class="lb119-empty">門市名單尚未讀取。</div>';
- $('lb119Stores').hidden=$('lb119AllStores').checked;
- $('lb119StoreNames').innerHTML=state.stores.map(s=>'<option value="'+C.esc(s.name)+'"></option>').join('');
+ state.selections.lb119Stores=P.unique(checked);selectionSummary1191('lb119Stores',state.selections.lb119Stores,'stores',$('lb119AllStores').checked);
 }
 function applySettings(settings){
  state.settings=settings;state.configDirty=false;
@@ -26273,14 +26422,14 @@ function renderPlanningWarnings(config){
 async function load(){
  if(!allowed()||state.loading)return;
  const auth=identity(),seq=++state.bootSeq;state.loading=true;syncControls();say('lb119Status','正在讀取群組、排程與背景執行狀態…');
- const manualGroups=selectedGroups('lb119ManualGroups'),autoGroups=selectedGroups('lb119AutoGroups'),storeSelection=Array.from($('lb119Stores')?.querySelectorAll('input:checked')||[]).map(n=>Number(n.value));
+ const manualGroups=selectedGroups('lb119ManualGroups'),autoGroups=selectedGroups('lb119AutoGroups'),storeSelection=state.selections.lb119Stores.slice();
  try{
   const r=await api('bootstrap119',{page:1});
   if(seq!==state.bootSeq||auth!==identity())return;
   if(!Array.isArray(r.groups)||!Array.isArray(r.stores)||!r.settings||!Number.isSafeInteger(r.settings.version)||!r.configuration||!Array.isArray(r.jobs))throw Error('群發設定讀取不完整，請重新整理。');
-  r.jobs.forEach(C.validateJob);state.auth=auth;state.bootstrap=r;state.groups=r.groups;state.stores=r.stores;state.jobs=r.jobs;state.total=Number(r.total)||0;state.page=Number(r.page)||1;state.pageSize=Number(r.pageSize)||20;state.filter='all';$('lb119Filter').value='all';
+  r.jobs.forEach(C.validateJob);state.auth=auth;state.bootstrap=r;state.groups=r.groups;state.stores=r.stores;ensureOrders1191();state.jobs=r.jobs;state.total=Number(r.total)||0;state.page=Number(r.page)||1;state.pageSize=Number(r.pageSize)||20;state.filter='all';$('lb119Filter').value='all';
   if(!state.configDirty)applySettings(r.settings);else{renderGroups('lb119AutoGroups',autoGroups);renderStores(storeSelection);if(r.settings.version!==state.settings?.version)say('lb119ConfigStatus','提醒設定已由其他人變更；目前未儲存內容已保留。儲存前請先核對最新設定。','error');}
-  renderGroups('lb119ManualGroups',manualGroups);renderJobs();
+  renderGroups('lb119ManualGroups',manualGroups);renderJobs();if(state.picker)renderPicker1191();
   renderPlanningWarnings(r.configuration);say('lb119Status',healthText(r.configuration),r.ready&&!/未完成|失敗|錯誤|需要核對|未能/.test(String(r.configuration.lastResult||''))?'success':'error');
  }catch(error){if(seq===state.bootSeq&&auth===identity())say('lb119Status','讀取失敗：'+String(error?.message||error),'error');}
  finally{if(seq===state.bootSeq){state.loading=false;syncControls();}}
@@ -26336,6 +26485,113 @@ async function uploadPhotos(files){
  }say('lb119ComposeStatus','照片已加入，會依目前順序放在訊息內容下方。','success');}
  catch(error){if(auth===identity())say('lb119ComposeStatus','照片未全部加入：'+String(error?.message||error),'error');}
  finally{state.uploading=false;if($('lb119PhotoInput'))$('lb119PhotoInput').value='';syncControls();}
+}
+const PICKER_MODES1191={
+ autoGroups:{kind:'groups',target:'lb119AutoGroups',title:'選擇活動提醒群組',single:false},
+ manualGroups:{kind:'groups',target:'lb119ManualGroups',title:'選擇訊息發送群組',single:false},
+ autoStores:{kind:'stores',target:'lb119Stores',title:'選擇適用門市',single:false},
+ manualStore:{kind:'stores',target:'',title:'選擇提醒門市',single:true}
+};
+function pickerRows1191(){
+ const m=state.picker;if(!m)return[];
+ const rows=ordered1191(m.kind).map(r=>({...r,pickerId:String(r.groupId??r.id)})),known=new Set(rows.map(r=>r.pickerId));
+ if(!(m.mode==='autoStores'&&m.all))for(const id of m.values)if(!known.has(id))rows.push({pickerId:id,id,ghost:true,name:m.kind==='stores'?'已無法取得的門市':'已無法取得的群組',groupName:'已無法取得的群組',isJoined:false});
+ return P.searchRows(rows,$('lb119PickerSearch')?.value||'');
+}
+function pickerValid1191(){
+ const m=state.picker;if(!m)return false;
+ if(m.kind==='groups'){const known=new Map(state.groups.map(g=>[String(g.groupId),g]));return m.values.size>0&&m.values.size<=C.LIMITS.groups&&[...m.values].every(id=>known.get(id)?.isJoined===true);}
+ if(m.mode==='autoStores'&&m.all)return true;
+ const known=new Set(state.stores.map(s=>String(s.id)));return m.values.size>0&&(!m.single||m.values.size===1)&&[...m.values].every(id=>known.has(id));
+}
+function updatePickerCount1191(){
+ const m=state.picker;if(!m)return;
+ $('lb119PickerCount').textContent=m.mode==='autoStores'&&m.all?'全部門市（'+state.stores.length+' 間）':'已選 '+m.values.size+' '+(m.kind==='groups'?'個群組':'間門市');
+ $('lb119PickerApply').disabled=!pickerValid1191();
+}
+function renderPicker1191(){
+ const m=state.picker;if(!m||m.auth!==identity()||m.scope!==preferenceScope1191())return closePicker1191(true);
+ const rows=pickerRows1191(),visible=rows.filter(r=>!r.ghost).map(r=>r.pickerId),list=$('lb119PickerList'),scroll=list.scrollTop||0,focused=document.activeElement;
+ const focusKey=focused?.closest?.('#lb119PickerList')===list?{id:focused.dataset.lbp1191Choice||focused.dataset.lbp1191Move||focused.dataset.lbp1191Drag||focused.dataset.lbp1191Remove,direction:focused.dataset.lbp1191Direction,choice:!!focused.dataset.lbp1191Choice}:null;
+ $('lb119PickerAllWrap').hidden=m.mode!=='autoStores';$('lb119PickerAll').checked=m.all===true;
+ $('lb119PickerSingleNote').hidden=!m.single;
+ $('lb119PickerResult').textContent='顯示 '+rows.length+' '+(m.kind==='groups'?'個群組':'間門市');
+ list.innerHTML=rows.length?rows.map(r=>{
+  const id=r.pickerId,missing=r.ghost===true,unavailable=missing||(m.kind==='groups'&&r.isJoined!==true),selected=(m.mode==='autoStores'&&m.all&&!missing)||m.values.has(id),disabled=unavailable||(m.mode==='autoStores'&&m.all),name=m.kind==='groups'?(r.groupName||'LINE 群組'):(r.name||'未命名門市'),position=visible.indexOf(id),part=missing?'原選項已不存在，請移除後重新選擇':m.kind==='groups'?(unavailable?'官方帳號目前不在此群組':''):(r.floor||'');
+  return '<div class="lb1191-picker-item'+(unavailable?' is-unavailable':'')+(selected?' is-selected':'')+'" data-lbp1191-row="'+C.esc(id)+'">'+
+   (missing?'<span class="lb1191-drag-space"></span>':'<button type="button" class="lb1191-drag" draggable="true" data-lbp1191-drag="'+C.esc(id)+'" aria-label="拖曳調整 '+C.esc(name)+' 順序" title="拖曳調整順序">⋮⋮</button>')+
+   '<label class="lb1191-picker-choice"><input type="'+(m.single?'radio':'checkbox')+'" name="lb1191PickerChoice" data-lbp1191-choice="'+C.esc(id)+'" '+(selected?'checked ':'')+(disabled?'disabled ':'')+'><span><strong>'+C.esc(name)+'</strong>'+(part?'<small>'+C.esc(part)+'</small>':'')+'</span></label>'+
+   (unavailable&&m.values.has(id)?'<button type="button" class="lb1191-remove" data-lbp1191-remove="'+C.esc(id)+'">移除</button>':missing?'':'<div class="lb1191-moves"><button type="button" data-lbp1191-move="'+C.esc(id)+'" data-lbp1191-direction="-1" '+(position<=0?'disabled ':'')+'aria-label="將 '+C.esc(name)+' 上移" title="上移">↑</button><button type="button" data-lbp1191-move="'+C.esc(id)+'" data-lbp1191-direction="1" '+(position<0||position>=visible.length-1?'disabled ':'')+'aria-label="將 '+C.esc(name)+' 下移" title="下移">↓</button></div>')+'</div>';
+ }).join(''):'<div class="lb1191-picker-empty">'+(($('lb119PickerSearch').value||'').trim()?'沒有符合搜尋的選項。':m.kind==='groups'?'目前沒有群組。請先將官方帳號加入指定群組，在群組傳送一則訊息後重新整理。':'目前沒有可選的門市。')+'</div>';
+ list.scrollTop=scroll;updatePickerCount1191();
+ if(focusKey?.id){const row=Array.from(list.querySelectorAll('[data-lbp1191-row]')).find(n=>n.dataset.lbp1191Row===focusKey.id);const controls=Array.from(row?.querySelectorAll('input,button')||[]),same=controls.find(n=>!n.disabled&&(focusKey.choice?n.dataset.lbp1191Choice===focusKey.id:n.dataset.lbp1191Move===focusKey.id&&n.dataset.lbp1191Direction===focusKey.direction));(same||controls.find(n=>!n.disabled)||$('lb119PickerSearch'))?.focus({preventScroll:true});}
+ $('lb119PickerOrderStatus').textContent=state.orderNotice;
+ $('lb119PickerOrderStatus').classList.toggle('is-warning',/無法/.test(state.orderNotice));
+}
+function openPicker1191(mode,opener){
+ if(!canWrite()||!state.bootstrap||state.saving||state.uploading)return;
+ const spec=PICKER_MODES1191[mode];if(!spec)return;if(state.picker)closePicker1191(true);ensureOrders1191();
+ let ids=spec.target?state.selections[spec.target].slice():[];
+ if(spec.single){const chosen=state.stores.find(s=>String(s.id)===state.manualStoreId&&String(s.name||'')===$('lb119StoreName').value.trim());const matches=state.stores.filter(s=>String(s.name||'')===$('lb119StoreName').value.trim());ids=chosen?[String(chosen.id)]:matches.length===1?[String(matches[0].id)]:[];}
+ state.picker={mode,...spec,values:new Set(ids),all:mode==='autoStores'&&$('lb119AllStores').checked,auth:identity(),scope:preferenceScope1191(),opener:opener||document.activeElement,bodyOverflow:document.body.style.overflow||''};state.drag=null;document.body.style.overflow='hidden';
+ $('lb119PickerTitle').textContent=spec.title;$('lb119PickerSearch').value='';$('lb119PickerSearch').placeholder=spec.kind==='groups'?'搜尋群組名稱':'搜尋門市名稱或樓層';$('lb119PickerError').textContent='';
+ $('lb119PickerSelectionHint').textContent=spec.single?'請選擇一間門市，再按「套用選擇」。門市名稱仍可在主頁手動修改。':spec.kind==='groups'?'最多選擇 20 個群組。選擇完成後請按「套用選擇」。':'選擇全部門市，或取消勾選後逐店選擇。';
+ renderPicker1191();showDialog($('lb119PickerDialog'));
+ const touchOrNarrow=(typeof window.matchMedia==='function'&&(window.matchMedia('(pointer: coarse)').matches||window.matchMedia('(max-width: 640px)').matches))||Number(window.innerWidth)<=640;
+ (touchOrNarrow?$('lb119PickerClose'):$('lb119PickerSearch')).focus({preventScroll:true});
+}
+function closePicker1191(force=false){
+ const m=state.picker;state.picker=null;state.drag=null;
+ if(m&&document.body.style.overflow==='hidden')document.body.style.overflow=m.bodyOverflow;
+ if($('lb119PickerDialog')?.open)$('lb119PickerDialog').close();
+ if($('lb119PickerSearch'))$('lb119PickerSearch').value='';
+ for(const id of ['lb119PickerList','lb119PickerError','lb119PickerOrderStatus','lb119PickerCount','lb119PickerResult'])$(id)?.replaceChildren();
+ if($('lb119PickerAll'))$('lb119PickerAll').checked=false;
+ if(!force&&m?.opener?.isConnected&&!m.opener.disabled)m.opener.focus({preventScroll:true});
+}
+function applyPicker1191(){
+ const m=state.picker;if(!m)return;
+ if(!canWrite()||m.auth!==identity()||m.scope!==preferenceScope1191()){closePicker1191(true);say('lb119Status','登入資訊已變更，請重新開啟選擇視窗。','error');return;}
+ if(!pickerValid1191()){$('lb119PickerError').textContent='請選擇有效的選項，並移除已無法使用的原選項。';return;}
+ const values=[...m.values];
+ if(m.mode==='autoGroups'){renderGroups('lb119AutoGroups',values);state.configDirty=true;}
+ else if(m.mode==='manualGroups'){renderGroups('lb119ManualGroups',values);state.dirty=true;}
+ else if(m.mode==='autoStores'){$('lb119AllStores').checked=m.all===true;renderStores(m.all?[]:values);state.configDirty=true;}
+ else{const row=state.stores.find(s=>String(s.id)===values[0]);if(!row)return;state.manualStoreId=String(row.id);$('lb119StoreName').value=String(row.name||'');headline();state.dirty=true;}
+ closePicker1191();
+}
+function saveOrder1191(){
+ const m=state.picker;if(!m||m.auth!==identity()||m.scope!==preferenceScope1191())return closePicker1191(true);
+ const result=P.saveOrder(orderStorage1191(),state.orderScope,state.orders);
+ state.orderNotice=result.saved?'順序已記住（此帳號／此瀏覽器）。':'本次排序已套用，但瀏覽器無法保存；重新整理後可能還原。';
+ refreshSummaries1191();renderPicker1191();
+}
+function movePicker1191(id,direction){
+ const m=state.picker;if(!m||m.auth!==identity()||m.scope!==preferenceScope1191())return closePicker1191(true);
+ const field=m.kind==='groups'?'groupOrder':'storeOrder',visible=pickerRows1191().filter(r=>!r.ghost).map(r=>r.pickerId);
+ const next=P.moveVisible(state.orders[field],visible,id,direction);if(JSON.stringify(next)===JSON.stringify(state.orders[field]))return;
+ state.orders[field]=next;saveOrder1191();
+ const buttons=Array.from($('lb119PickerList').querySelectorAll('[data-lbp1191-move]')).filter(b=>b.dataset.lbp1191Move===String(id)&&!b.disabled);(buttons.find(b=>Number(b.dataset.lbp1191Direction)===direction)||buttons[0])?.focus({preventScroll:true});
+}
+function mountPicker1191(){
+ if($('lb119PickerDialog'))return;
+ document.body.insertAdjacentHTML('beforeend','<dialog id="lb119PickerDialog" class="lb119-dialog lb1191-picker" aria-labelledby="lb119PickerTitle"><div class="lb119-dialog-shell"><header><div class="lb1191-picker-heading"><h3 id="lb119PickerTitle">選擇門市</h3><button type="button" class="lb1191-close" id="lb119PickerClose" aria-label="關閉選擇視窗">×</button></div><p id="lb119PickerSelectionHint"></p><label class="lb1191-search-label" for="lb119PickerSearch">搜尋</label><input type="search" id="lb119PickerSearch" autocomplete="off" placeholder="搜尋門市名稱或樓層"><div class="lb1191-picker-toolbar"><label id="lb119PickerAllWrap"><input type="checkbox" id="lb119PickerAll">全部門市</label><span id="lb119PickerCount">尚未選擇</span><span id="lb119PickerResult"></span></div></header><div class="lb1191-picker-body"><p id="lb119PickerSingleNote" class="lb1191-single-note" hidden>也可以取消此視窗，回主頁直接輸入門市名稱。</p><div class="lb1191-picker-list" id="lb119PickerList"></div></div><footer><p class="lb1191-order-hint">拖曳左側把手，或按 ↑ ↓ 調整順序。排序會自動記住；勾選內容需按「套用選擇」。</p><p id="lb119PickerOrderStatus" class="lb1191-order-status" role="status" aria-live="polite"></p><p id="lb119PickerError" class="lb1191-picker-error" role="alert"></p><div class="lb119-actions"><button type="button" class="lb119-secondary" id="lb119PickerCancel">取消</button><button type="button" class="lb119-primary" id="lb119PickerApply">套用選擇</button></div></footer></div></dialog>');
+ $('lb119PickerClose').addEventListener('click',()=>closePicker1191());$('lb119PickerCancel').addEventListener('click',()=>closePicker1191());$('lb119PickerApply').addEventListener('click',applyPicker1191);
+ $('lb119PickerDialog').addEventListener('cancel',e=>{e.preventDefault();closePicker1191();});$('lb119PickerSearch').addEventListener('input',renderPicker1191);
+ $('lb119PickerAll').addEventListener('change',()=>{if(state.picker?.mode==='autoStores'){state.picker.all=$('lb119PickerAll').checked;$('lb119PickerError').textContent='';renderPicker1191();}});
+ $('lb119PickerList').addEventListener('change',e=>{
+  const id=e.target.dataset.lbp1191Choice,m=state.picker;if(!id||!m)return;
+  if(m.auth!==identity()||m.scope!==preferenceScope1191())return closePicker1191(true);
+  const row=(m.kind==='groups'?state.groups:state.stores).find(r=>String(r.groupId??r.id)===id);
+  if(!row||(m.kind==='groups'&&row.isJoined!==true)||(m.mode==='autoStores'&&m.all)){e.target.checked=m.values.has(id);return;}
+  if(e.target.checked){if(m.kind==='groups'&&!m.values.has(id)&&m.values.size>=C.LIMITS.groups){e.target.checked=false;$('lb119PickerError').textContent='最多選擇 20 個群組。';return;}if(m.single)m.values.clear();m.values.add(id);}else m.values.delete(id);
+  $('lb119PickerError').textContent='';renderPicker1191();
+ });
+ $('lb119PickerList').addEventListener('click',e=>{const b=e.target.closest('button'),m=state.picker;if(!b||!m)return;if(b.dataset.lbp1191Move)movePicker1191(b.dataset.lbp1191Move,Number(b.dataset.lbp1191Direction));else if(b.dataset.lbp1191Remove){m.values.delete(b.dataset.lbp1191Remove);renderPicker1191();}});
+ $('lb119PickerList').addEventListener('dragstart',e=>{const b=e.target.closest('[data-lbp1191-drag]'),m=state.picker;if(!b||!m||m.auth!==identity()||m.scope!==preferenceScope1191())return e.preventDefault();state.drag={id:b.dataset.lbp1191Drag,kind:m.kind,auth:m.auth,scope:m.scope};if(e.dataTransfer){e.dataTransfer.setData('text/plain',state.drag.id);e.dataTransfer.effectAllowed='move';}b.closest('[data-lbp1191-row]')?.classList.add('is-dragging');});
+ $('lb119PickerList').addEventListener('dragend',()=>{state.drag=null;$('lb119PickerList').querySelectorAll('.is-dragging').forEach(n=>n.classList.remove('is-dragging'));});
+ $('lb119PickerList').addEventListener('dragover',e=>{const row=e.target.closest('[data-lbp1191-row]');if(state.drag&&row){e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='move';}});
+ $('lb119PickerList').addEventListener('drop',e=>{const row=e.target.closest('[data-lbp1191-row]'),m=state.picker,d=state.drag;state.drag=null;if(!row||!m||!d||d.kind!==m.kind||d.auth!==identity()||d.scope!==preferenceScope1191())return;e.preventDefault();const rect=row.getBoundingClientRect(),after=e.clientY>rect.top+rect.height/2,field=m.kind==='groups'?'groupOrder':'storeOrder',visible=pickerRows1191().filter(r=>!r.ghost).map(r=>r.pickerId);state.orders[field]=P.reorderVisible(state.orders[field],visible,d.id,row.dataset.lbp1191Row,after);saveOrder1191();});
 }
 function getDraft(scheduled){
  return C.draft({title:$('lb119Title').value,storeName:$('lb119StoreName').value,text:$('lb119Text').value,images:state.images.slice(),groupIds:selectedGroups('lb119ManualGroups'),scheduledLocal:$('lb119ScheduledAt').value,...(state.editing?{id:state.editing.id,expectedVersion:state.editing.version}:{})},state.groups,{scheduled});
@@ -26413,7 +26669,7 @@ function resetComposer(ask=true,force=false){
  if((state.uploading||state.saving)&&!force)return false;
  if(state.uncertain){say('lb119ComposeStatus','上一筆儲存結果尚未確認，請先以原內容重新核對。','error');return false;}
  if(ask&&state.dirty&&!window.confirm('要清空尚未儲存的訊息內容嗎？'))return false;
- state.editing=null;state.images=[];state.dirty=false;['lb119Title','lb119StoreName','lb119Text','lb119ScheduledAt'].forEach(id=>$(id).value='');
+ state.editing=null;state.images=[];state.dirty=false;state.manualStoreId='';['lb119Title','lb119StoreName','lb119Text','lb119ScheduledAt'].forEach(id=>$(id).value='');
  renderGroups('lb119ManualGroups',[]);renderPhotos();headline();$('lb119TextCount').textContent='0／4000 字';$('lb119ComposerTitle').textContent='新增預約訊息';$('lb119EditingNote').hidden=true;say('lb119ComposeStatus');return true;
 }
 function editJob(id){
@@ -26429,7 +26685,7 @@ function openConfirm(title,meta,accept,onAccept){
 async function saveSettings(){
  if(!canWrite()||state.saving||!state.settings)return;
  try{
-  const payload=C.settings({enabled:$('lb119AutoEnabled').checked,sendTime:$('lb119SendTime').value,groupIds:selectedGroups('lb119AutoGroups'),storeIds:$('lb119AllStores').checked?[]:Array.from($('lb119Stores').querySelectorAll('input:checked')).map(n=>Number(n.value)),expectedVersion:state.settings.version},state.groups,state.stores);
+  const payload=C.settings({enabled:$('lb119AutoEnabled').checked,sendTime:$('lb119SendTime').value,groupIds:selectedGroups('lb119AutoGroups'),storeIds:$('lb119AllStores').checked?[]:state.selections.lb119Stores.map(Number),expectedVersion:state.settings.version},state.groups,state.stores);
   if(!$('lb119AllStores').checked&&!payload.storeIds.length)throw Error('請選擇至少一間門市，或勾選「全部門市」。');
   const key=C.fingerprint(payload);if(!state.configIntent||state.configIntent.key!==key)state.configIntent={key,requestId:uuid()};
   const requestId=state.configIntent.requestId;
@@ -26461,9 +26717,12 @@ function viewJob(id){
  showDialog($('lb119DetailsDialog'));
 }
 function clearPrivate(){
+ closePicker1191(true);state.selections={lb119AutoGroups:[],lb119ManualGroups:[],lb119Stores:[]};state.manualStoreId='';state.orderScope='';state.orders={groupOrder:[],storeOrder:[]};state.orderNotice='';state.drag=null;
+ state.confirmAction=null;
  state.bootSeq++;state.listSeq++;state.navSeq++;state.auth='';state.bootstrap=null;state.settings=null;state.groups=[];state.stores=[];state.jobs=[];state.images=[];state.editing=null;state.review=null;state.uncertain=null;state.configIntent=null;state.intents.clear();state.dirty=false;state.configDirty=false;state.saving=false;state.uploading=false;state.loading=false;
  for(const id of ['lb119ReviewDialog','lb119ConfirmDialog','lb119DetailsDialog'])if($(id)?.open)$(id).close();
- if($('lb119Title')){['lb119Title','lb119StoreName','lb119Text','lb119ScheduledAt'].forEach(id=>$(id).value='');['lb119AutoGroups','lb119Stores','lb119ManualGroups','lb119Photos','lb119JobRows','lb119Deliveries','lb119DetailsPreview','lb119ReviewPreview','lb119ReviewMeta','lb119DetailsMeta'].forEach(id=>$(id)?.replaceChildren());headline();}
+ if($('lb119Title')){['lb119Title','lb119StoreName','lb119Text','lb119ScheduledAt'].forEach(id=>$(id).value='');['lb119AutoGroups','lb119Stores','lb119ManualGroups','lb119Photos','lb119JobRows','lb119Deliveries','lb119DetailsPreview','lb119ReviewPreview','lb119ReviewMeta','lb119DetailsMeta','lb119PlanningList','lb119ConfirmContent','lb119EditingNote','lb119ConfigStatus','lb119ComposeStatus','lb119ListStatus','lb119ReviewStatus','lb119ConfirmStatus','lb119PickerSelectionHint','lb119PickerCount','lb119PickerResult'].forEach(id=>$(id)?.replaceChildren());headline();
+  $('lb119AutoEnabled').checked=false;$('lb119AllStores').checked=true;$('lb119SendTime').value='09:00';$('lb119AutoState').textContent='未啟用';$('lb119AutoState').classList.remove('on');$('lb119ConfigSummary').textContent='提醒設定尚未讀取。';$('lb119DetailsTitle').textContent='訊息紀錄';$('lb119ConfirmTitle').textContent='確認設定';$('lb119ReviewTitle').textContent='核對預約群發';$('lb119PickerTitle').textContent='選擇門市／群組';$('lb119ComposerTitle').textContent='新增預約訊息';$('lb119EditingNote').hidden=true;$('lb119Planning').hidden=true;$('lb119PlanningSummary').textContent='需核對的活動';$('lb119Status').textContent='請先讀取群發設定。';$('lb119TextCount').textContent='0／4000 字';$('lb119PhotoCount').textContent='0／5 張';$('lb119ListCount').textContent='尚未讀取';$('lb119PageText').textContent='—';}
  $('lineBroadcastTab')?.classList.remove('active');syncNav();
 }
 function syncNav(){
@@ -26492,21 +26751,21 @@ function mount(){
    <div class="lb119-section-head"><div><h3 id="lb119AutoTitle">活動前 5 天提醒</h3><p>依活動清單自動帶入門市、活動內容與照片。</p></div><span class="lb119-chip" id="lb119AutoState">未啟用</span></div>
    <div class="lb119-grid">
     <div class="lb119-field"><label class="lb119-switch-row"><input type="checkbox" id="lb119AutoEnabled">啟用活動自動提醒</label><div class="lb119-inline"><span>提醒時間</span><input type="time" id="lb119SendTime" value="09:00" aria-label="活動提醒時間"><span class="lb119-muted">台灣時間</span></div><p class="lb119-hint">例如 12/20 開始的活動，會在 12/15 發送。已過提醒時間的活動，可在下方另建預約訊息。</p></div>
-    <div class="lb119-field"><span>指定 LINE 群組</span><div class="lb119-checklist" id="lb119AutoGroups"><div class="lb119-empty">尚未讀取群組。</div></div></div>
-    <div class="lb119-field lb119-wide"><div class="lb119-inline"><span>適用門市</span><label><input type="checkbox" id="lb119AllStores" checked>全部門市</label></div><div class="lb119-checklist" id="lb119Stores" hidden></div><p class="lb119-hint">每間門市的活動會分開提醒；開頭固定顯示「請【門市名稱】門市注意！」。</p></div>
+    <div class="lb119-field"><span>指定 LINE 群組</span><div class="lb1191-picker-row"><div class="lb1191-selection-summary" id="lb119AutoGroups"><strong>尚未讀取群組</strong></div><button type="button" class="lb119-secondary lb1191-pick-button" id="lb119PickAutoGroups" disabled>選擇群組</button></div></div>
+    <div class="lb119-field lb119-wide"><span>適用門市</span><div class="lb1191-picker-row"><div class="lb1191-selection-summary" id="lb119Stores"><strong>尚未讀取門市</strong></div><button type="button" class="lb119-secondary lb1191-pick-button" id="lb119PickAutoStores" disabled>選擇門市</button></div><label class="lb1191-all-stores"><input type="checkbox" id="lb119AllStores" checked>套用全部門市</label><p class="lb119-hint">每間門市分開提醒，開頭固定為「請【門市名稱】門市注意！」。</p></div>
    </div><div class="lb119-summary" id="lb119ConfigSummary">提醒設定尚未讀取。</div><div class="lb119-status" id="lb119ConfigStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-primary" id="lb119ConfigSave" disabled>核對並儲存設定</button></div>
   </section>
   <section class="lb119-section" id="lb119Composer" aria-labelledby="lb119ComposerTitle">
    <div class="lb119-section-head"><div><h3 id="lb119ComposerTitle">新增預約訊息</h3><p>選擇日期、時間與群組，先預覽，再確認建立排程。</p></div></div>
    <p class="lb119-hint" id="lb119EditingNote" hidden></p>
    <div class="lb119-grid">
-    <label class="lb119-field">提醒門市<input id="lb119StoreName" list="lb119StoreNames" maxlength="80" placeholder="例如：台中漢神" autocomplete="off"><datalist id="lb119StoreNames"></datalist></label>
+    <div class="lb119-field"><label for="lb119StoreName">提醒門市</label><div class="lb1191-input-picker"><input id="lb119StoreName" maxlength="80" placeholder="選擇門市，或直接輸入" autocomplete="off"><button type="button" class="lb119-secondary lb1191-pick-button" id="lb119PickManualStore" disabled>選擇門市</button></div></div>
     <label class="lb119-field">發送日期與時間（台灣時間）<input type="datetime-local" id="lb119ScheduledAt" step="60"></label>
     <div class="lb119-title-preview lb119-wide" id="lb119Headline">請【門市名稱】門市注意！</div>
     <label class="lb119-field lb119-wide">訊息標題<input id="lb119Title" maxlength="120" placeholder="例如：週年慶活動通知" autocomplete="off"></label>
     <label class="lb119-field lb119-wide">訊息內容<textarea id="lb119Text" maxlength="4000" rows="6" placeholder="填寫活動日期、活動優惠或需要門市配合的事項。"></textarea><small class="lb119-muted" id="lb119TextCount">0／4000 字</small></label>
     <div class="lb119-field lb119-wide"><span>活動照片</span><div class="lb119-photo-toolbar"><label class="lb119-photo-picker">＋ 加入照片<input type="file" id="lb119PhotoInput" accept="image/jpeg,image/png,image/webp" multiple disabled></label><span class="lb119-muted" id="lb119PhotoCount">0／5 張</span></div><div class="lb119-photos" id="lb119Photos"></div><p class="lb119-hint">照片會放在文字下方，依加入順序排列。</p></div>
-    <div class="lb119-field lb119-wide"><span>指定 LINE 群組</span><div class="lb119-checklist" id="lb119ManualGroups"><div class="lb119-empty">尚未讀取群組。</div></div></div>
+    <div class="lb119-field lb119-wide"><span>指定 LINE 群組</span><div class="lb1191-picker-row"><div class="lb1191-selection-summary" id="lb119ManualGroups"><strong>尚未讀取群組</strong></div><button type="button" class="lb119-secondary lb1191-pick-button" id="lb119PickManualGroups" disabled>選擇群組</button></div></div>
    </div><div class="lb119-status" id="lb119ComposeStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-secondary lb119-left" id="lb119Clear" disabled>清空內容</button><button type="button" class="lb119-secondary" id="lb119DraftSave" disabled>儲存草稿</button><button type="button" class="lb119-primary" id="lb119Schedule" disabled>預覽並設定排程</button></div>
   </section>
   <section class="lb119-section" aria-labelledby="lb119JobsTitle"><div class="lb119-section-head"><div><h3 id="lb119JobsTitle">預約與發送紀錄</h3><p>待發送訊息可修改或取消；「LINE 已接受」不代表群組成員已閱讀。</p></div></div><div class="lb119-filter"><label>訊息狀態<select id="lb119Filter"><option value="all">全部紀錄</option><option value="draft">草稿</option><option value="scheduled">待發送</option><option value="sent">LINE 已接受</option><option value="failed">失敗／待核對</option><option value="cancelled">已取消</option></select></label><p class="lb119-muted" id="lb119ListCount">尚未讀取</p></div><div class="lb119-status" id="lb119ListStatus" role="status" aria-live="polite"></div><div class="lb119-table-wrap"><table class="lb119-table"><thead><tr><th scope="col">發送時間</th><th scope="col">訊息</th><th scope="col">指定群組</th><th scope="col">狀態</th><th scope="col">操作</th></tr></thead><tbody id="lb119JobRows"><tr><td colspan="5"><div class="lb119-empty">尚未讀取排程。</div></td></tr></tbody></table></div><div class="lb119-pagination"><button type="button" class="lb119-secondary" id="lb119Prev" disabled>上一頁</button><span id="lb119PageText">—</span><button type="button" class="lb119-secondary" id="lb119Next" disabled>下一頁</button></div></section>
@@ -26516,15 +26775,16 @@ function mount(){
  <dialog id="lb119ConfirmDialog" class="lb119-dialog" aria-labelledby="lb119ConfirmTitle"><div class="lb119-dialog-shell"><header><h3 id="lb119ConfirmTitle">確認設定</h3></header><div class="lb119-dialog-body"><p id="lb119ConfirmContent" style="white-space:pre-wrap;overflow-wrap:anywhere"></p></div><footer><div class="lb119-status" id="lb119ConfirmStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-secondary" id="lb119ConfirmClose">返回</button><button type="button" class="lb119-primary" id="lb119ConfirmAccept">確認</button></div></footer></div></dialog>
  <dialog id="lb119DetailsDialog" class="lb119-dialog" aria-labelledby="lb119DetailsTitle"><div class="lb119-dialog-shell"><header><h3 id="lb119DetailsTitle">訊息紀錄</h3></header><div class="lb119-dialog-body"><dl class="lb119-review-meta" id="lb119DetailsMeta"></dl><div class="lb119-phone" id="lb119DetailsPreview"></div><p class="lb119-muted">以上為內容示意；活動照片可能在 LINE 中分段呈現，順序依發送紀錄。</p><ul class="lb119-deliveries" id="lb119Deliveries"></ul><p class="lb119-muted">LINE 已接受僅代表訊息請求已被接受，不是已讀回條。</p></div><footer><div class="lb119-actions"><button type="button" class="lb119-secondary" id="lb119DetailsClose">關閉</button></div></footer></div></dialog>`);
  $('lb119Refresh').addEventListener('click',load);$('lb119ConfigSave').addEventListener('click',saveSettings);$('lb119DraftSave').addEventListener('click',saveDraft);$('lb119Schedule').addEventListener('click',previewSchedule);$('lb119Clear').addEventListener('click',()=>resetComposer(true));$('lb119PhotoInput').addEventListener('change',e=>uploadPhotos(e.target.files));
- $('lb119AllStores').addEventListener('change',()=>{$('lb119Stores').hidden=$('lb119AllStores').checked;});
- $('lb119StoreName').addEventListener('input',headline);$('lb119Text').addEventListener('input',()=>$('lb119TextCount').textContent=$('lb119Text').value.length+'／4000 字');
+ $('lb119AllStores').addEventListener('change',()=>{selectionSummary1191('lb119Stores',state.selections.lb119Stores,'stores',$('lb119AllStores').checked);});
+ $('lb119StoreName').addEventListener('input',()=>{state.manualStoreId='';headline();});$('lb119Text').addEventListener('input',()=>$('lb119TextCount').textContent=$('lb119Text').value.length+'／4000 字');
+ for(const [id,mode] of [['lb119PickAutoGroups','autoGroups'],['lb119PickManualGroups','manualGroups'],['lb119PickAutoStores','autoStores'],['lb119PickManualStore','manualStore']])$(id).addEventListener('click',()=>openPicker1191(mode,$(id)));
  $('lb119AutoSection').addEventListener('input',()=>state.configDirty=true);$('lb119AutoSection').addEventListener('change',()=>state.configDirty=true);$('lb119Composer').addEventListener('input',()=>state.dirty=true);$('lb119Composer').addEventListener('change',()=>state.dirty=true);
  panel.addEventListener('change',e=>{if(e.target.dataset.lb119Joined==='0'&&e.target.checked){e.target.checked=false;say('lb119Status','此群組目前無法發送，請先確認官方帳號已加入。','error');}});
  panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.lb119RemovePhoto!==undefined&&!state.saving&&!state.uploading){state.images.splice(Number(b.dataset.lb119RemovePhoto),1);state.dirty=true;renderPhotos();}else if(b.dataset.lb119Edit)editJob(b.dataset.lb119Edit);else if(b.dataset.lb119Cancel)cancelJob(b.dataset.lb119Cancel);else if(b.dataset.lb119Detail)viewJob(b.dataset.lb119Detail);});
  $('lb119Filter').addEventListener('change',()=>loadJobs(1));$('lb119Prev').addEventListener('click',()=>loadJobs(state.page-1));$('lb119Next').addEventListener('click',()=>loadJobs(state.page+1));
  $('lb119ReviewCheck').addEventListener('change',syncControls);$('lb119ReviewAccept').addEventListener('click',commitReview);$('lb119ReviewClose').addEventListener('click',closeReview);$('lb119ReviewDialog').addEventListener('cancel',e=>{e.preventDefault();closeReview();});
  $('lb119ConfirmAccept').addEventListener('click',()=>state.confirmAction?.());$('lb119ConfirmClose').addEventListener('click',()=>{if(!state.saving)$('lb119ConfirmDialog').close();});$('lb119ConfirmDialog').addEventListener('cancel',e=>{if(state.saving)e.preventDefault();});$('lb119DetailsClose').addEventListener('click',()=>$('lb119DetailsDialog').close());
- syncNav();
+ mountPicker1191();syncNav();
 }
 mount();
 const oldShow=window.showAdminTab;window.showAdminTab=function(tab){if(String(tab)==='lineBroadcast')return enter();state.navSeq++;$('lineBroadcastTab')?.classList.remove('active');$('lineBroadcastTabBtn')?.classList.remove('active');return typeof oldShow==='function'?oldShow.apply(this,arguments):undefined;};
