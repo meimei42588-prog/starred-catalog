@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Frontend delivery 20261203-employee-purchase-ui-v1202. Employee purchase API/SQL compatibility: v120.1. -->
 <!-- v115: own-role declaration, conflict resolution and authorized backoffice entry. Requires v115 SQL + line-api on starred-order. -->
 <!-- v114: atomic same-store shared sales, front role selection, 60/40 provisional allocation, independent payroll. Requires starred-order SQL + v114 API. -->
 <!-- v113: compact aligned workday summary; read-only store/person month analysis. Base v112, API/SQL unchanged. -->
@@ -142,6 +143,7 @@ function values(){var out={};[['dateFrom','salesAdminDateFrom'],['dateTo','sales
 function validate(result,q,test){
   var scope=result&&result.companyAccountScope;
   if(test)return;
+  window.StarredEmployeePurchaseSales1201.validate(result,q);
   if(!scope){if(q.area||q.storeId)throw new Error('公司帳區域篩選修正尚未部署至 line-api。請先更新本次 v87 後端；不會將缺少的公司帳當成 0 元。');return}
   if(scope.build!==BUILD||scope.complete!==true||scope.geographyApplied!==false||key(scope)!==key(q)||!Array.isArray(result.externalAccounts)||scope.recordCount!==result.externalAccounts.length)
     throw new Error('公司帳範圍或資料筆數不一致，請重新整理；本次不顯示未確認的公司帳合計。');
@@ -171,6 +173,41 @@ window.StarredCompanyScope87={build:BUILD,noteText:NOTE,validate:validate,begin:
 #salesStatDetailModal .sales-company-scope87.is-error{background:#fff2ef;border-color:#e5b9b3;color:#963d35}
 @media(max-width:760px){#salesStatDetailModal .sales-company-scope87{margin:10px 14px 0;padding:8px 10px}}
 </style>
+<script id="employee-purchase-sales-v1201-core">
+(function(){
+'use strict';
+const BUILD='20261203-employee-purchase-sales-v1201';
+function rows(source,key){return (source&&Array.isArray(source.employeePurchaseSales)?source.employeePurchaseSales:[]).filter(r=>!key||String(r.employeeLineUserId)===String(key));}
+function amount(source,key){return rows(source,key).reduce((sum,r)=>sum+Number(r.amount),0);}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function store(r){return [r.storeName,r.storeFloor].filter(Boolean).join('｜')||'—';}
+function validate(data,q,own){
+ if(!data||data.employeePurchaseSalesBuild!==BUILD||!Array.isArray(data.employeePurchaseSales)||typeof data.employeePurchaseSalesReady!=='boolean')throw Error('員購折扣業績版本尚未同步，請更新 line-api 與網站後重新讀取。');
+ q=q||{};if(!own){const s=data.employeePurchaseSalesScope;if(!s||s.complete!==true||s.geographyApplied!==false||s.recordCount!==data.employeePurchaseSales.length||['dateFrom','dateTo','area','storeId','lineUserId'].some(k=>String(s[k]||'')!==String(q[k]||'')))throw Error('員購9折業績查詢範圍不一致，請重新讀取。');}
+ const seen=new Set();for(const r of data.employeePurchaseSales){
+  const d=new Date(r.shippedAt),parts=Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d):[],fields=Object.fromEntries(parts.map(p=>[p.type,p.value])),day=fields.year&&fields.month&&fields.day?fields.year+'-'+fields.month+'-'+fields.day:'';
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(r.purchaseId||''))||r.id!==r.purchaseId||seen.has(r.id)||r.sourceType!=='employee_purchase'||r.status!=='shipped'||r.discountPercent!==90||!r.employeeLineUserId||!Number.isSafeInteger(r.amount)||r.amount<1||r.amount>10000000||r.postingDate!==day||r.performanceMonth!==day.slice(0,7)||(q.lineUserId&&r.employeeLineUserId!==q.lineUserId)||(q.dateFrom&&day<q.dateFrom)||(q.dateTo&&day>q.dateTo))throw Error('員購9折業績內容不完整或重複，請核對原員購資料。');
+  seen.add(r.id);
+ }
+ if(!data.employeePurchaseSalesReady&&seen.size)throw Error('員購業績設定與資料不一致，已停止結算。');
+}
+function reconcile(source,key,entries,q){
+ q=q||{};const sales=new Map(rows(source,key).map(r=>[String(r.purchaseId),Number(r.amount)])),ledger=new Map();
+ for(const r of entries||[]){if(r.sourceType!=='employee_purchase'||r.salesEligible!==true)continue;
+  if(String(r.employeeLineUserId)!==String(key)||r.discountPercent!==90||!/^\d{4}-\d{2}-\d{2}$/.test(String(r.salesDate||''))||r.type!=='deduction'||!Number.isSafeInteger(r.amount)||r.amount<1)throw Error('員購9折業績與扣款來源不一致，請重新整理業績報表。');
+  if((q.dateFrom&&r.salesDate<q.dateFrom)||(q.dateTo&&r.salesDate>q.dateTo))continue;
+  if(!r.purchaseId||ledger.has(String(r.purchaseId)))throw Error('員購9折扣款來源重複，請重新整理業績報表。');ledger.set(String(r.purchaseId),r.amount);
+ }
+ if(sales.size!==ledger.size||Array.from(sales).some(([id,value])=>ledger.get(id)!==value))throw Error('員購出貨狀態在讀取期間有異動，請先重新整理整份業績報表，再核對扣款結算。');
+}
+function exportRows(source,key){return rows(source,key).map(r=>({'入帳日期':r.postingDate,'業績月份':r.performanceMonth,'類型':'員購9折','員購單號':r.orderNumber,'人員':r.employeeName,'送貨門市':store(r),'員購9折業績':r.amount,'備註':'標示已寄出當月列本人業績；不增加工時或上班天數'}));}
+function detailHtml(source,key){const list=rows(source,key);return '<h4>員購9折｜計入業績</h4><p>依標示已寄出的日期列入回傳人員業績；75折與舊制員購不列入。送貨門市不代表當班銷售，不增加上班天數。</p>'+(list.length?'<div class="ep1201-sales-scroll"><table><thead><tr><th>入帳日期</th><th>員購單號</th><th>送貨門市</th><th>員購9折業績</th></tr></thead><tbody>'+list.map(r=>'<tr><td>'+esc(r.postingDate)+'</td><td><button type="button" class="ep120-deduction-link" data-ep120-detail="'+esc(r.purchaseId)+'" data-ep120-scope="admin">'+esc(r.orderNumber||'員購9折')+'</button></td><td>'+esc(store(r))+'</td><td>$'+Number(r.amount).toLocaleString('zh-TW')+'</td></tr>').join('')+'</tbody></table></div>':'<p>此區間沒有已寄出的9折員購業績。</p>');}
+window.StarredEmployeePurchaseSales1201={build:BUILD,rows,amount,validate,reconcile,exportRows,detailHtml};
+})();
+</script>
+<style id="employee-purchase-sales-v1201-style">
+#salesStatDetailModal .ep1201-sales-section{margin:16px 20px;padding:14px;border:1px solid #cadce6;border-radius:12px;color:#345568;font-size:14px}#salesStatDetailModal .ep1201-sales-section h4{margin:0 0 8px;font-size:17px}#salesStatDetailModal .ep1201-sales-section p{font-size:14px;line-height:1.6}#salesStatDetailModal .ep1201-sales-scroll{overflow:auto}#salesStatDetailModal .ep1201-sales-section table{width:100%;border-collapse:collapse}#salesStatDetailModal .ep1201-sales-section th,#salesStatDetailModal .ep1201-sales-section td{padding:10px;border-bottom:1px solid #d8e3ea;text-align:left;font-size:14px}#salesStatDetailModal .ep1201-sales-section button{font:inherit;color:#315f79;border:0;background:none;text-decoration:underline;cursor:pointer;min-height:40px}@media(max-width:640px){#salesStatDetailModal .ep1201-sales-section{margin:12px 14px;padding:10px}}
+</style>
 <script id="personal-performance-v85-core">
 /* v85: presentation-only separation; never mutate stored reports or legacy API totals.
  * Performance = existing net sales + approved company accounts.
@@ -195,7 +232,8 @@ function totals(summary,key,source,resolver){
   var other=0,unknown=0;
   approvedFor(source.expenses,key).forEach(function(item){var value=expenseAmount(item,resolver);if(value===null)unknown++;else other+=value});
   var external=approvedFor(source.externalAccounts,key).reduce(function(sum,item){return sum+number(item.customerAmount)},0);
-  return {gross:gross,returns:returns,base:base,external:external,expense:other,other:other,otherUnknownCount:unknown,before:base+external};
+  var employeePurchase=window.StarredEmployeePurchaseSales1201.amount(source,key);
+  return {gross:gross,returns:returns,base:base,external:external,employeePurchase:employeePurchase,expense:other,other:other,otherUnknownCount:unknown,before:base+external+employeePurchase};
 }
 function expenseNote(t){return t.otherUnknownCount?'已知金額；另有 '+t.otherUnknownCount+' 筆待確認金額':'薪資另計・不列業績'}
 // Fit unusually long amounts to the same font size; keep all digits and normal amounts large.
@@ -4397,8 +4435,8 @@ button.danger{border:1px solid #e6c0bc;background:#fff4f2}
   </section>
 
   <div class="sales-summary-grid">
-    <div class="sales-summary-card"><span>我的本日營業額</span><b id="salesMyToday">$0</b><small>不扣除退貨</small></div>
-    <div class="sales-summary-card"><span>我的本月營業額</span><b id="salesMyMonth">$0</b><small id="salesCurrentMonthLabel">本月累計</small></div>
+    <div class="sales-summary-card"><span>我的本日業績</span><b id="salesMyToday">$0</b><small>含已寄出9折員購；不扣除退貨</small></div>
+    <div class="sales-summary-card"><span>我的本月業績</span><b id="salesMyMonth">$0</b><small id="salesCurrentMonthLabel">本月累計</small></div>
     <div class="sales-summary-card return-card"><span>本月處理退貨</span><b id="salesMyReturns">$0</b><small>獨立統計，不影響業績</small></div>
     <div class="sales-summary-card"><span>我的本月回傳紀錄</span><b id="salesMyRecordCount">0 筆</b><small>與下方本月清單一致</small></div>
   </div>
@@ -10142,7 +10180,7 @@ var SALES_TEST_REPORTING_PERIODS_KEY = 'starred_sales_store_reporting_periods_te
 var SALES_HIGH_VALUE_THRESHOLD = 10000;
 var salesOwnRecords = [];
 var salesRankings = {today:[], month:[], all:[], monthStoresTop10:[], monthStoresAll:[], storeDaily:[]};
-var salesAdminData = {records:[], performanceReturns:[], salespeople:[], totals:{grossAmount:0,returnAmount:0,recordCount:0}, byStore:[], byPerson:[], workDays:[], editRequests:[], auditLogs:[], reportingPeriods:[], expenses:[], externalAccounts:[], missingTrackingEnabled:true};
+var salesAdminData = {records:[], performanceReturns:[], salespeople:[], totals:{grossAmount:0,returnAmount:0,recordCount:0}, byStore:[], byPerson:[], workDays:[], editRequests:[], auditLogs:[], reportingPeriods:[], expenses:[], externalAccounts:[], employeePurchaseSales:[], missingTrackingEnabled:true};
 var salesBackupData = {archives:[],availableYears:[],currentYear:Number(salesToday().slice(0,4))};
 var SALES_OWN_PAGE_SIZE = 7;
 var SALES_RANKING_PAGE_SIZE = 10;
@@ -10990,12 +11028,13 @@ function renderSalesSummary(){
   var monthRecordGroups=salesGroupOwnRecords(monthRows);
   var monthGross=creditedRows.filter(function(record){return String(record.businessDate).slice(0,7)===month}).reduce(function(sum,record){return sum+Number(record.grossAmount||0)},0);
   var monthReturns=monthRows.reduce(function(sum,record){return sum+Number(record.returnAmount||0)},0);
+  var ep1201=window.salesEmployeePurchaseOwn1201;if(ep1201&&ep1201.employeeLineUserId===identity.id&&ep1201.todayDate===today&&ep1201.month===month){todayGross+=ep1201.todayAmount;monthGross+=ep1201.monthAmount;}
   if(salesEl('salesCurrentUser'))salesEl('salesCurrentUser').textContent=identity.name||'LINE 使用者';
   if(salesEl('salesMyToday'))salesEl('salesMyToday').textContent=salesMoney(todayGross);
   if(salesEl('salesMyMonth'))salesEl('salesMyMonth').textContent=salesMoney(monthGross);
   if(salesEl('salesMyReturns'))salesEl('salesMyReturns').textContent=salesMoney(monthReturns);
   if(salesEl('salesMyRecordCount'))salesEl('salesMyRecordCount').textContent=String(monthRecordGroups.length)+' 筆';
-  if(salesEl('salesCurrentMonthLabel'))salesEl('salesCurrentMonthLabel').textContent=month.replace('-',' 年 ')+' 月累計';
+  if(salesEl('salesCurrentMonthLabel'))salesEl('salesCurrentMonthLabel').textContent=month.replace('-',' 年 ')+' 月累計（含已寄出9折員購）';
 }
 function salesRequestsForRecord(record){
   return (Array.isArray(record&&record.editRequests)?record.editRequests:[]).slice().sort(function(a,b){return String(b.requestedAt||'').localeCompare(String(a.requestedAt||''))});
@@ -11433,7 +11472,7 @@ function renderSalesRanking(){
     note=salesMonthLabel(month)+'・'+(selectedRow?salesStoreText(selectedRow):'所選門市')+'每日營業額；退貨另計。';
   }
   else if(isStoreRanking)note=salesMonthLabel(month)+'店點依營業總額排序；前三名以金、銀、銅色標示，每頁 10 筆。退貨另計，不從店點營業額扣除。';
-  else note=salesMonthLabel(month)+'銷售人員依當月業績排序，列出全部人員、每頁 10 筆；前三名以金、銀、銅色標示。已由會計歸屬的退貨會扣在指定人員當月業績。';
+  else note=salesMonthLabel(month)+'銷售人員依當月業績排序，列出全部人員、每頁 10 筆；前三名以金、銀、銅色標示。已由會計歸屬的退貨會扣在指定人員當月業績；已寄出9折員購依出貨月份加計原回傳人員。';
   if(salesEl('salesRankingNote'))salesEl('salesRankingNote').textContent=note;
   if(type==='month'&&!monthlyPeopleReady94){list.innerHTML='<div class="sales-empty">本月銷售人員資料未完整載入，請重新整理；不以舊版前十名代替完整清單。</div>';if(pagination)pagination.innerHTML='';return}
   if(type==='today'&&window.salesTodayExtra93&&window.salesTodayExtra93.complete===false){list.innerHTML='<div class="sales-empty">今日上傳尚未完整載入；請先更新 v93 line-api，避免只顯示前五名。</div>';if(pagination)pagination.innerHTML='';return}
@@ -11466,8 +11505,8 @@ function renderSalesRanking(){
       if(labels.length)locationHtml='<span>'+salesEsc(labels.join('、'))+'</span>';
     }
     var isMonthlyPerson=type==='month';
-    var performanceAmount=isMonthlyPerson?Number(row.netAmount!=null?row.netAmount:Number(row.grossAmount||0)-Number(row.returnAmount||0)):Number(row.grossAmount||0);
-    var amountNote=isMonthlyPerson?'營業 '+salesMoney(row.grossAmount)+'・退貨 -'+salesMoney(row.returnAmount):'退貨另計 '+salesMoney(row.returnAmount);
+    var performanceAmount=isMonthlyPerson?Number(row.netAmount!=null?row.netAmount:Number(row.grossAmount||0)-Number(row.returnAmount||0))+Number(row.employeePurchaseAmount||0):Number(row.grossAmount||0);
+    var amountNote=isMonthlyPerson?'營業 '+salesMoney(row.grossAmount)+'・退貨 -'+salesMoney(row.returnAmount)+(Number(row.employeePurchaseAmount||0)?'・員購9折 +'+salesMoney(row.employeePurchaseAmount):''):'退貨另計 '+salesMoney(row.returnAmount);
     return '<div class="sales-rank-row rank-'+String(rank)+monthlyClass94+(type==='today'?' today-upload93'+(rank<=5?' top-five93':''):'')+'">'+
       '<span class="sales-rank-number">'+String(rank)+'</span>'+
       '<div class="sales-rank-person person-only"><b>'+salesEsc(row.name||'LINE 使用者')+(type==='today'&&rank<=5?'<em class="today93-mark">前五名</em>':'')+'</b>'+locationHtml+'</div>'+
@@ -11496,6 +11535,7 @@ async function loadSalesData(){
       return record;
     });
     window.salesTodayExtra93={rows:Array.isArray(result.todayOvernight93)?result.todayOvernight93:[],total:Number(result.todayStoreTotal93||0),complete:result.todayUploadBuild93==='20261202-posting-month-overnight-v117'||window.STARRED_SALES_TEST_MODE===true};
+    var ownEp1201=result.ownEmployeePurchaseSales1201;if(!window.STARRED_SALES_TEST_MODE&&(result.employeePurchaseSalesBuild!==window.StarredEmployeePurchaseSales1201.build||!ownEp1201||ownEp1201.employeeLineUserId!==salesIdentity().id||!Number.isSafeInteger(ownEp1201.todayAmount)||!Number.isSafeInteger(ownEp1201.monthAmount)||ownEp1201.todayAmount<0||ownEp1201.monthAmount<ownEp1201.todayAmount))throw new Error('員購9折業績資料未完整同步，請重新讀取。');window.salesEmployeePurchaseOwn1201=ownEp1201||null;
     salesRankings=result.rankings||{today:[],month:[],all:[],monthStoresTop10:[],monthStoresAll:[],storeDaily:[]};
     salesRankings.monthlyPeopleComplete94=!!(result.rankings&&Array.isArray(result.rankings.all));
     ['today','month','all'].forEach(function(key){salesRankings[key]=(salesRankings[key]||[]).map(function(row){return Object.assign({},row,{name:salesPersonName(row.lineUserId,row.name)})})});
@@ -11838,6 +11878,8 @@ async function loadSalesAdminReport(){
       expenses:Array.isArray(result.expenses)?result.expenses:[],
       externalAccounts:Array.isArray(result.externalAccounts)?result.externalAccounts:[],
       companyAccountScope:result.companyAccountScope||null,
+      employeePurchaseSales:Array.isArray(result.employeePurchaseSales)?result.employeePurchaseSales:[],
+      employeePurchaseSalesBuild:result.employeePurchaseSalesBuild||'',
       storeClosures:Array.isArray(result.storeClosures)?result.storeClosures:[],
       typhoonBuild:result.typhoonBuild||'',
       missingTrackingEnabled:result.missingTrackingEnabled!==false
@@ -12000,7 +12042,7 @@ function salesAdminStatListHtml(kind,rows){
     var title=isStore?salesStoreText(row):salesPersonName(row.lineUserId,row.name||'LINE 使用者');
     var expenseOnly=!isStore&&row.expenseOnly===true;
     var supportParts=[];if(Number(row.approvedExpenseCount||0))supportParts.push('核准費用 '+salesMoney(row.approvedExpenseAmount||0));if(Number(row.approvedExternalCount||0))supportParts.push('核准公司帳 '+salesMoney(row.approvedExternalAmount||0));var sub=isStore?((typeof areaText!=='undefined'&&areaText[row.area])||row.area||'未設定區域'):expenseOnly?(supportParts.join('・')+'・另列'):String((row.locations||[]).length)+' 個店點';
-    var netAmount=Number(row.netAmount!=null?row.netAmount:Number(row.grossAmount||0)-Number(row.returnAmount||0));
+    var netAmount=Number(row.netAmount!=null?row.netAmount:Number(row.grossAmount||0)-Number(row.returnAmount||0))+(isStore?0:Number(row.employeePurchaseAmount||0));if(!isStore&&Number(row.employeePurchaseCount||0))sub+='・員購9折 '+salesMoney(row.employeePurchaseAmount)+'（'+row.employeePurchaseCount+' 筆）';
     var missing=isStore?salesStoreMissingModel(row):null;
     var missingBadge=missing&&missing.enabled&&missing.missingDates.length?'<span class="sales-store-missing-badge">漏傳 '+String(missing.missingDates.length)+' 天</span>':'';
     return '<button type="button" class="sales-admin-list-row'+(missingBadge?' has-missing':'')+(expenseOnly?' expense-only':'')+'" data-stat-key="'+salesEsc(key)+'" onclick="openSalesStatDetail(\''+kind+'\',this.dataset.statKey)"><span class="rank">'+(expenseOnly?'—':String(index+1))+'</span><span class="identity"><span class="title">'+salesEsc(title)+'</span><small>'+salesEsc(sub)+'</small>'+missingBadge+'</span><span class="gross">'+salesMoney(row.grossAmount)+(isStore&&row.overnightParts&&row.overnightParts.length?'<small class="overnight93-row-note">含 '+salesEsc(salesOvernightPartsText93(row.overnightParts))+'</small>':'')+'</span><span class="return">'+salesMoney(row.returnAmount)+'</span>'+(isStore?'':'<span class="net">'+salesMoney(netAmount)+'</span>')+'<span class="count">'+String(row.recordCount||0)+' 筆</span><span class="open">查看 ›</span></button>';
@@ -12493,13 +12535,14 @@ function salesPersonDetailDates(){
     var start=new Date(from+'T00:00:00Z');var end=new Date(to+'T00:00:00Z');var days=Math.floor((end-start)/86400000)+1;
     if(days>0&&days<=370){for(var i=0;i<days;i+=1){var date=new Date(start.getTime()+i*86400000);dates.push(date.toISOString().slice(0,10))}}
   }
-  if(!dates.length){var set=new Set();salesPersonRecords93().forEach(function(record){if(salesRecordType(record)!=='return'){var d=salesIsOvernight88(record)?salesOvernightPostingDate117(record):String(record.businessDate||'');if(d)set.add(d)}});dates=Array.from(set).sort()}
+  if(!dates.length){var set=new Set();salesPersonRecords93().forEach(function(record){if(salesRecordType(record)!=='return'){var d=salesIsOvernight88(record)?salesOvernightPostingDate117(record):String(record.businessDate||'');if(d)set.add(d)}});window.StarredEmployeePurchaseSales1201.rows(salesAdminData).forEach(function(r){set.add(r.postingDate)});dates=Array.from(set).sort()}
   return dates;
 }
 function salesPersonDetailModel(){
   syncSalesPersonDetailSelection();
   var people=salesPersonDetailPeople().filter(function(person){return salesPersonDetailSelection.has(person.lineUserId)});var dates=salesPersonDetailDates();var values=new Map();
   salesPersonRecords93().forEach(function(record){if(salesRecordType(record)==='return')return;var id=salesCreditedLineUserId(record);if(!salesPersonDetailSelection.has(id))return;var date=salesIsOvernight88(record)?salesOvernightPostingDate117(record):String(record.businessDate||'');var key=date+'|'+id;values.set(key,Number(values.get(key)||0)+Number(record.grossAmount||0))});
+  window.StarredEmployeePurchaseSales1201.rows(salesAdminData).forEach(function(r){if(!salesPersonDetailSelection.has(r.employeeLineUserId))return;var key=r.postingDate+'|'+r.employeeLineUserId;values.set(key,Number(values.get(key)||0)+r.amount)});
   var totals=new Map();var externalTotals=new Map();people.forEach(function(person){totals.set(person.lineUserId,0);externalTotals.set(person.lineUserId,0)});
   (salesAdminData.externalAccounts||[]).forEach(function(item){var id=String(item.submitterLineUserId||'');if(String(item.status||'approved')!=='approved'||!salesPersonDetailSelection.has(id))return;externalTotals.set(id,Number(externalTotals.get(id)||0)+Number(item.customerAmount||0))});
   var rows=dates.map(function(date){var daily=0;var cells={};people.forEach(function(person){var amount=Number(values.get(date+'|'+person.lineUserId)||0);cells[person.lineUserId]=amount;totals.set(person.lineUserId,Number(totals.get(person.lineUserId)||0)+amount);daily+=amount});return {date:date,cells:cells,total:daily}});
@@ -12517,6 +12560,7 @@ function salesAveragePerformanceModel(sourceRecords){
     else if(salesWorkdayCountsAsDay(status)){row.dailyDates.add(date);row.confirmedDates.add(date)}
     else if(status==='pending')row.pendingDates.add(date);
   });
+  if(!Array.isArray(sourceRecords))window.StarredEmployeePurchaseSales1201.rows(salesAdminData).forEach(function(p){var row=ensure(p.employeeLineUserId,p.employeeName);row.grossAmount+=p.amount;row.recordCount++;});
   var paidUnits86=new Map(salesBuildWorkdayStats(records,[]).map(function(row){return [row.lineUserId,row.workDays]}));
   return Array.from(map.values()).map(function(row){var dates=new Set(Array.from(row.dailyDates).concat(Array.from(row.hourlyDates)));var days=dates.size;var hourlyHours=Array.from(row.hourlyHoursByDate.values()).reduce(function(sum,value){return sum+Number(value||0)},0);return {lineUserId:row.lineUserId,name:row.name,grossAmount:row.grossAmount,recordCount:row.recordCount,dailyDays:Number(paidUnits86.get(row.lineUserId)||0),hourlyDays:row.hourlyDates.size,hourlyHours:hourlyHours,workDays:days,pendingDays:row.pendingDates.size,averageAmount:days?row.grossAmount/days:null}}).sort(function(a,b){var averageA=a.averageAmount===null?-1:a.averageAmount,averageB=b.averageAmount===null?-1:b.averageAmount;return averageB-averageA||b.grossAmount-a.grossAmount||String(a.name).localeCompare(String(b.name),'zh-Hant')});
 }
@@ -12541,7 +12585,7 @@ function renderSalesPersonDetailTable(){
   if(!model.people.length){box.innerHTML='<div class="sales-empty">請至少勾選一位人員。</div>';return}
   var head='<thead><tr><th>日期</th>'+model.people.map(function(person){return '<th>'+salesEsc(person.name)+'</th>'}).join('')+'<th>銷售總額</th></tr></thead>';
   var body='<tbody>'+model.rows.map(function(row){return '<tr><th class="date '+(salesIsWeekend(row.date)?'weekend':'')+'">'+salesEsc(salesPersonDetailDateLabel(row.date))+'</th>'+model.people.map(function(person){var amount=row.cells[person.lineUserId]||0;return '<td class="amount '+(amount>=SALES_HIGH_VALUE_THRESHOLD?'sales-high-value':'')+'">'+(amount?new Intl.NumberFormat('zh-TW').format(amount):'')+'</td>'}).join('')+'<td class="amount total '+(row.total>=SALES_HIGH_VALUE_THRESHOLD?'sales-high-value':'')+'">'+(row.total?new Intl.NumberFormat('zh-TW').format(row.total):'')+'</td></tr>'}).join('')+'</tbody>';
-  var formatter=new Intl.NumberFormat('zh-TW');var foot='<tfoot><tr><th>門市業績合計</th>'+model.people.map(function(person){var amount=Number(model.totals.get(person.lineUserId)||0);return '<td class="amount '+(amount>=SALES_HIGH_VALUE_THRESHOLD?'sales-high-value':'')+'">'+formatter.format(amount)+'</td>'}).join('')+'<td class="amount grand '+(model.grandTotal>=SALES_HIGH_VALUE_THRESHOLD?'sales-high-value':'')+'">'+formatter.format(model.grandTotal)+'</td></tr><tr class="sales-person-external-total-row"><th>核准公司帳</th>'+model.people.map(function(person){var amount=Number(model.externalTotals.get(person.lineUserId)||0);return '<td class="amount external">'+formatter.format(amount)+'</td>'}).join('')+'<td class="amount external grand">'+formatter.format(model.externalGrandTotal)+'</td></tr><tr class="sales-person-combined-total-row"><th>個人業績＋公司帳</th>'+model.people.map(function(person){var amount=Number(model.totals.get(person.lineUserId)||0)+Number(model.externalTotals.get(person.lineUserId)||0);return '<td class="amount '+(amount>=SALES_HIGH_VALUE_THRESHOLD?'sales-high-value':'')+'">'+formatter.format(amount)+'</td>'}).join('')+'<td class="amount grand '+(model.combinedGrandTotal>=SALES_HIGH_VALUE_THRESHOLD?'sales-high-value':'')+'">'+formatter.format(model.combinedGrandTotal)+'</td></tr></tfoot>';
+  var formatter=new Intl.NumberFormat('zh-TW');var foot='<tfoot><tr><th>個人業績合計（含員購9折）</th>'+model.people.map(function(person){var amount=Number(model.totals.get(person.lineUserId)||0);return '<td class="amount '+(amount>=SALES_HIGH_VALUE_THRESHOLD?'sales-high-value':'')+'">'+formatter.format(amount)+'</td>'}).join('')+'<td class="amount grand '+(model.grandTotal>=SALES_HIGH_VALUE_THRESHOLD?'sales-high-value':'')+'">'+formatter.format(model.grandTotal)+'</td></tr><tr class="sales-person-external-total-row"><th>核准公司帳</th>'+model.people.map(function(person){var amount=Number(model.externalTotals.get(person.lineUserId)||0);return '<td class="amount external">'+formatter.format(amount)+'</td>'}).join('')+'<td class="amount external grand">'+formatter.format(model.externalGrandTotal)+'</td></tr><tr class="sales-person-combined-total-row"><th>個人業績＋公司帳</th>'+model.people.map(function(person){var amount=Number(model.totals.get(person.lineUserId)||0)+Number(model.externalTotals.get(person.lineUserId)||0);return '<td class="amount '+(amount>=SALES_HIGH_VALUE_THRESHOLD?'sales-high-value':'')+'">'+formatter.format(amount)+'</td>'}).join('')+'<td class="amount grand '+(model.combinedGrandTotal>=SALES_HIGH_VALUE_THRESHOLD?'sales-high-value':'')+'">'+formatter.format(model.combinedGrandTotal)+'</td></tr></tfoot>';
   box.innerHTML='<div class="sales-person-detail-period">篩選日期：'+salesEsc(salesAdminPeriodLabel())+'</div><div class="sales-person-detail-scroll"><table>'+head+body+foot+'</table></div>';
 }
 function renderSalesPersonDetail(){renderSalesPersonDetailChoices();renderSalesPersonDetailTable()}
@@ -12611,7 +12655,7 @@ function ensureSalesStatDetailModal(){
   modal.id='salesStatDetailModal';
   modal.className='sales-stat-modal';
   modal.hidden=true;
-  modal.innerHTML='<div class="sales-stat-dialog" data-detail-layout="v97.3" role="dialog" aria-modal="true" aria-labelledby="salesStatDetailTitle"><header><div><span>PERFORMANCE DETAIL</span><h3 id="salesStatDetailTitle">業績明細</h3><p id="salesStatDetailPeriod"></p></div><div id="salesStatDetailResponseCount85" hidden><span>回傳筆數</span><b>0 筆</b></div><button type="button" class="sales-stat-close" onclick="closeSalesStatDetail()" aria-label="關閉">×</button></header><div id="salesStatDetailContent973" class="sales-stat-detail-content973" role="region" aria-label="業績明細內容" tabindex="0"><div class="sales-stat-detail-summary"><div><span>營業總額</span><b id="salesStatDetailGross">$0</b><small class="personal85-only">未含公司帳</small></div><div class="return"><span id="salesStatDetailReturnsLabel">退貨另計</span><b id="salesStatDetailReturns">$0</b><small class="personal85-only">核准退貨扣除</small></div><div id="salesStatDetailExternalCard85" class="external85" hidden><span>公司帳</span><b id="salesStatDetailExternal85">$0</b><small>核准後計入業績</small></div><div id="salesStatDetailOtherCard" class="other" hidden><span>其他費用</span><b id="salesStatDetailOther">$0</b><small id="salesStatDetailOtherNote85">薪資另計・不列業績</small></div><div id="salesStatDetailNetCard" class="net" hidden><span>業績總額</span><b id="salesStatDetailNet">$0</b><small>扣退貨業績＋公司帳</small></div><div id="salesStatDetailCountCard85"><span>回傳筆數</span><b id="salesStatDetailCount">0 筆</b></div></div><div id="salesStorePrintEnding" class="sales-store-print-ending" hidden></div><div id="salesStoreMissingNotice" class="sales-store-missing-notice" hidden></div><div id="salesStatDetailViewSwitcher" class="sales-stat-detail-switcher" hidden><span>顯示方式</span><div role="tablist" aria-label="門市業績顯示方式"><button type="button" class="active" data-stat-detail-view="list" onclick="showSalesStatDetailView(\'list\',this)">明細清單</button><button type="button" data-stat-detail-view="matrix" onclick="showSalesStatDetailView(\'matrix\',this)">人員月表</button></div></div><div id="salesStatDetailListView" class="sales-stat-detail-view"><div class="sales-stat-detail-table-wrap" tabindex="0" aria-label="業績明細表格，可捲動"><table class="sales-stat-detail-table"><thead><tr><th>日期</th><th>類型</th><th id="salesStatDetailTargetHead">店點／人員</th><th>營業額</th><th>退貨</th><th>原發票日期</th><th>最後更新</th></tr></thead><tbody id="salesStatDetailBody"></tbody></table></div></div><div id="salesStatDetailMatrixView" class="sales-stat-detail-view sales-store-matrix-view" hidden></div><section id="salesStoreAverageSection" class="sales-store-average-section" hidden></section><section id="salesStatDetailExpenseSection" class="sales-person-expense-section" hidden></section><section id="salesStatDetailExternalAccountSection" class="sales-person-external-account-section" hidden></section></div><footer><button type="button" class="secondary" onclick="closeSalesStatDetail()">關閉</button><button type="button" class="secondary" onclick="printSalesStatDetail()">友善列印</button><button type="button" class="primary" onclick="exportSalesStatDetailExcel()">匯出 Excel</button></footer></div>';
+  modal.innerHTML='<div class="sales-stat-dialog" data-detail-layout="v97.3" role="dialog" aria-modal="true" aria-labelledby="salesStatDetailTitle"><header><div><span>PERFORMANCE DETAIL</span><h3 id="salesStatDetailTitle">業績明細</h3><p id="salesStatDetailPeriod"></p></div><div id="salesStatDetailResponseCount85" hidden><span>回傳筆數</span><b>0 筆</b></div><button type="button" class="sales-stat-close" onclick="closeSalesStatDetail()" aria-label="關閉">×</button></header><div id="salesStatDetailContent973" class="sales-stat-detail-content973" role="region" aria-label="業績明細內容" tabindex="0"><div class="sales-stat-detail-summary"><div><span>營業總額</span><b id="salesStatDetailGross">$0</b><small class="personal85-only">未含公司帳與員購9折</small></div><div class="return"><span id="salesStatDetailReturnsLabel">退貨另計</span><b id="salesStatDetailReturns">$0</b><small class="personal85-only">核准退貨扣除</small></div><div id="salesStatDetailExternalCard85" class="external85" hidden><span>公司帳</span><b id="salesStatDetailExternal85">$0</b><small>核准後計入業績</small></div><div id="salesStatDetailEmployeePurchaseCard1201" hidden><span>員購9折</span><b id="salesStatDetailEmployeePurchase1201">$0</b><small>已寄出當月列入業績</small></div><div id="salesStatDetailOtherCard" class="other" hidden><span>其他費用</span><b id="salesStatDetailOther">$0</b><small id="salesStatDetailOtherNote85">薪資另計・不列業績</small></div><div id="salesStatDetailNetCard" class="net" hidden><span>業績總額</span><b id="salesStatDetailNet">$0</b><small>扣退貨業績＋公司帳＋員購9折</small></div><div id="salesStatDetailCountCard85"><span>回傳筆數</span><b id="salesStatDetailCount">0 筆</b></div></div><div id="salesStorePrintEnding" class="sales-store-print-ending" hidden></div><div id="salesStoreMissingNotice" class="sales-store-missing-notice" hidden></div><div id="salesStatDetailViewSwitcher" class="sales-stat-detail-switcher" hidden><span>顯示方式</span><div role="tablist" aria-label="門市業績顯示方式"><button type="button" class="active" data-stat-detail-view="list" onclick="showSalesStatDetailView(\'list\',this)">明細清單</button><button type="button" data-stat-detail-view="matrix" onclick="showSalesStatDetailView(\'matrix\',this)">人員月表</button></div></div><div id="salesStatDetailListView" class="sales-stat-detail-view"><div class="sales-stat-detail-table-wrap" tabindex="0" aria-label="業績明細表格，可捲動"><table class="sales-stat-detail-table"><thead><tr><th>日期</th><th>類型</th><th id="salesStatDetailTargetHead">店點／人員</th><th>營業額</th><th>退貨</th><th>原發票日期</th><th>最後更新</th></tr></thead><tbody id="salesStatDetailBody"></tbody></table></div></div><div id="salesStatDetailMatrixView" class="sales-stat-detail-view sales-store-matrix-view" hidden></div><section id="salesStoreAverageSection" class="sales-store-average-section" hidden></section><section id="salesStatDetailExpenseSection" class="sales-person-expense-section" hidden></section><section id="salesStatDetailExternalAccountSection" class="sales-person-external-account-section" hidden></section><section id="salesStatDetailEmployeePurchaseSection1201" class="ep1201-sales-section" hidden></section></div><footer><button type="button" class="secondary" onclick="closeSalesStatDetail()">關閉</button><button type="button" class="secondary" onclick="printSalesStatDetail()">友善列印</button><button type="button" class="primary" onclick="exportSalesStatDetailExcel()">匯出 Excel</button></footer></div>';
   modal.addEventListener('click',function(event){if(event.target===modal)closeSalesStatDetail()});
   document.body.appendChild(modal);
   return modal;
@@ -12760,6 +12804,7 @@ function openSalesStatDetail(kind,key){
   var otherSummaryAmount=separated85.other,netSummaryAmount=separated85.before;
   if(salesEl('salesStatDetailExternalCard85'))salesEl('salesStatDetailExternalCard85').hidden=kind!=='person';
   var company85=salesEl('salesStatDetailExternal85');if(company85){company85.textContent=salesMoney(separated85.external);company85.classList.toggle('sales-high-value',Math.abs(separated85.external)>=SALES_HIGH_VALUE_THRESHOLD)}
+  var epCard1201=salesEl('salesStatDetailEmployeePurchaseCard1201'),epValue1201=salesEl('salesStatDetailEmployeePurchase1201'),epSection1201=salesEl('salesStatDetailEmployeePurchaseSection1201');if(epCard1201)epCard1201.hidden=kind!=='person';if(epValue1201)epValue1201.textContent=salesMoney(separated85.employeePurchase);if(epSection1201){epSection1201.hidden=kind!=='person';epSection1201.innerHTML=kind==='person'?window.StarredEmployeePurchaseSales1201.detailHtml(salesAdminData,key):'';}
   if(salesEl('salesStatDetailOtherNote85'))salesEl('salesStatDetailOtherNote85').textContent=window.StarredPerformance85.expenseNote(separated85);
   if(salesEl('salesStatDetailCountCard85'))salesEl('salesStatDetailCountCard85').hidden=kind==='person';
   var count85=salesEl('salesStatDetailResponseCount85');if(count85){count85.hidden=kind!=='person';count85.querySelector('b').textContent=String(rows.length)+' 筆'}
@@ -13313,7 +13358,7 @@ function salesRowsWithFilterDates(rows){
 }
 function salesPersonDetailExportRows(){
   var model=salesPersonDetailModel();
-  var rows=model.rows.map(function(row){var result={'日期':row.date};model.people.forEach(function(person){result[person.name]=Number(row.cells[person.lineUserId]||0)});result['銷售總額']=Number(row.total||0);return result});var external={'日期':'核准公司帳'};var combined={'日期':'個人業績＋公司帳'};model.people.forEach(function(person){external[person.name]=Number(model.externalTotals.get(person.lineUserId)||0);combined[person.name]=Number(model.totals.get(person.lineUserId)||0)+Number(model.externalTotals.get(person.lineUserId)||0)});external['銷售總額']=Number(model.externalGrandTotal||0);combined['銷售總額']=Number(model.combinedGrandTotal||0);rows.push(external,combined);return rows;
+  var rows=model.rows.map(function(row){var result={'日期':row.date};model.people.forEach(function(person){result[person.name]=Number(row.cells[person.lineUserId]||0)});result['銷售總額']=Number(row.total||0);return result});var external={'日期':'核准公司帳'};var combined={'日期':'個人業績（含員購9折）＋公司帳'};model.people.forEach(function(person){external[person.name]=Number(model.externalTotals.get(person.lineUserId)||0);combined[person.name]=Number(model.totals.get(person.lineUserId)||0)+Number(model.externalTotals.get(person.lineUserId)||0)});external['銷售總額']=Number(model.externalGrandTotal||0);combined['銷售總額']=Number(model.combinedGrandTotal||0);rows.push(external,combined);return rows;
 }
 function salesProxyReportRows(){
   return (salesAdminData.records||[]).filter(function(record){return salesRecordType(record)!=='return'&&record.isProxySale===true}).map(function(record){var m=record.overnightMeta||{};return {'類型':salesKindLabel88(record),'業績／入帳日':record.businessDate||'','原成交日':m.originalDate||'','人員業績月份':salesIsOvernight88(record)?salesOvernightMonth117(record):'','區域／門市':[((typeof areaText!=='undefined'&&areaText[record.area])||record.area||''),salesStoreText(record)].filter(Boolean).join('・'),'建檔／回傳人員':salesSubmitterName(record),'業績歸屬':salesCreditedName(record),'日薪狀態':'不增加日薪','營業總額':Number(record.grossAmount||0),'金額來源':salesIsOvernight88(record)?(m.mode==='included'?'由 '+(m.sourcePersonName||'原人員')+' 原回傳拆出':'額外加入門市'):'代銷售','備註':[record.note||'',salesIsOvernight88(record)?salesOvernightInfo88(record):''].filter(Boolean).join('；'),'修改狀態':salesStatusMeta(salesRecordStatus(record)).label,'最後更新':salesDateTime(record.updatedAt)}});
@@ -13340,12 +13385,13 @@ function printSalesReport(){
   sections.push(salesFriendlyPrintTable('每日業績明細',records.map(function(record){var isReturn=salesRecordType(record)==='return';return {'日期':record.businessDate||'','類型':salesKindLabel88(record),'區域／門市':[((typeof areaText!=='undefined'&&areaText[record.area])||record.area||''),salesStoreText(record)].filter(Boolean).join('・'),'銷售／處理人員':isReturn?salesSubmitterName(record):salesCreditedName(record),'回傳人員':salesSubmitterName(record),'營業總額':isReturn?'':salesMoney(record.grossAmount||0),'退貨':isReturn?salesMoney(record.returnAmount||0):'','上班／薪資':isReturn?'':salesWorkdayRecordLabel96(record),'最後更新':salesDateTime(record.updatedAt)}})));
   sections.push(salesFriendlyPrintTable('代銷售／隔夜帳',salesProxyReportRows().map(function(row){return Object.assign({},row,{'營業總額':salesMoney(row['營業總額'])})})));
   sections.push(salesFriendlyPrintTable('門市業績',(salesAdminData.byStore||[]).map(function(row,index){return {'排名':index+1,'區域':(typeof areaText!=='undefined'&&areaText[row.area])||row.area||'','門市':salesStoreText(row),'營業總額':salesMoney(row.grossAmount||0),'退貨另計':salesMoney(row.returnAmount||0),'回傳筆數':Number(row.recordCount||0)}})));
-  sections.push(salesFriendlyPrintTable('業績總覽',(salesAdminData.byPerson||[]).map(function(row,index){return {'排名':row.expenseOnly?'—':index+1,'人員':salesPersonName(row.lineUserId,row.name),'店點':(row.locations||[]).map(salesStoreText).join('、'),'營業總額':salesMoney(row.grossAmount||0),'退貨':salesMoney(row.returnAmount||0),'當月業績':salesMoney(row.netAmount!=null?row.netAmount:Number(row.grossAmount||0)-Number(row.returnAmount||0)),'核准費用':salesMoney(row.approvedExpenseAmount||0),'核准公司帳':salesMoney(row.approvedExternalAmount||0)}})));
+  sections.push(salesFriendlyPrintTable('業績總覽',(salesAdminData.byPerson||[]).map(function(row,index){return {'排名':row.expenseOnly?'—':index+1,'人員':salesPersonName(row.lineUserId,row.name),'店點':(row.locations||[]).map(salesStoreText).join('、'),'營業總額':salesMoney(row.grossAmount||0),'退貨':salesMoney(row.returnAmount||0),'員購9折業績':salesMoney(row.employeePurchaseAmount||0),'當月業績':salesMoney(Number(row.netAmount!=null?row.netAmount:Number(row.grossAmount||0)-Number(row.returnAmount||0))+Number(row.employeePurchaseAmount||0)),'核准費用':salesMoney(row.approvedExpenseAmount||0),'核准公司帳':salesMoney(row.approvedExternalAmount||0)}})));
   sections.push(salesFriendlyPrintTable('平均業績',salesAveragePerformanceExportRows().map(function(row){var copy=Object.assign({},row);copy['個人營業總額']=salesMoney(copy['個人營業總額']);copy['平均業績']=copy['平均業績']===''?'—':salesMoney(copy['平均業績']);return copy}),'平均業績＝個人營業總額 ÷ 平均計算天數；計日薪與時薪日期皆納入，同一天只算 1 天。'));
   sections.push(salesFriendlyPrintTable('上班天數',salesWorkdayReportRows()));
   sections.push(salesFriendlyPrintTable('退貨明細',records.filter(function(record){return salesRecordType(record)==='return'}).map(function(record){return {'退貨日期':record.businessDate||'','原發票日期':record.originalInvoiceDate||'','門市':salesStoreText(record),'處理人員':salesSubmitterName(record),'退貨金額':salesMoney(record.returnAmount||0),'歸屬人員':record.assignedSalespersonLineUserId?salesPersonName(record.assignedSalespersonLineUserId,record.assignedSalespersonName):'待指定','歸列月份':String(record.returnPerformanceMonth||'').slice(0,7)}})));
   sections.push(salesFriendlyPrintTable('核准撤櫃／進櫃／其他／費用',salesApprovedExpenseReportRows().map(function(row){var copy=Object.assign({},row);copy['核准金額']=copy['核准金額']===''?'':salesMoney(copy['核准金額']);return copy})));
   sections.push(salesFriendlyPrintTable('核准公司帳',salesApprovedExternalReportRows().map(function(row){var copy=Object.assign({},row);copy['核准公司帳']=salesMoney(copy['核准公司帳']);return copy})));
+  sections.push(salesFriendlyPrintTable('員購9折業績',window.StarredEmployeePurchaseSales1201.exportRows(salesAdminData)));
   sections.push(salesFriendlyPrintTable('業績對比',salesPersonDetailExportRows()));
   sections.push(salesFriendlyPrintTable('修改審核',(salesAdminData.editRequests||[]).map(function(request){var before=request.requestedSnapshot||{},proposed=request.proposedSnapshot||request.completedSnapshot||before;return {'申請時間':salesDateTime(request.requestedAt),'申請人':request.requesterName||'','原日期':before.businessDate||'','申請日期':proposed.businessDate||before.businessDate||'','原門市':salesStoreText(before),'原營業額':salesMoney(before.grossAmount||0),'修改後營業額':salesMoney(proposed.grossAmount||0),'原因':request.reason||'','狀態':salesStatusMeta(request.status).label,'審核人':request.reviewerName||''}})));
   salesOpenFriendlyPrint('星紅織品｜完整業績報表',sections);
@@ -13376,6 +13422,7 @@ async function exportSalesStatDetailExcel(){
   if(state.kind==='person'){
     window.StarredPerformance85.approvedFor(salesAdminData.expenses,state.key).forEach(function(item){var isExpense=item.requestType==='expense',requestLabel=item.requestType==='move_out'?'撤櫃':item.requestType==='move_in'?'進櫃':item.requestType==='overtime'?'移櫃／加班':item.requestType==='other'?'其他':'費用';exportRows.push({'日期':item.requestDate||'','類型':item.isDeletionAdjustment?'費用刪除沖減':'核准'+requestLabel,'區域':(typeof areaText!=='undefined'&&areaText[item.area])||item.area||'','門市':isExpense?'':salesStoreText(item),'銷售／處理人員':salesPersonName(item.submitterLineUserId,item.submitterName),'回傳人員':salesPersonName(item.submitterLineUserId,item.submitterName),'是否代銷售':'','上班時數':isExpense?'':salesExpenseDuration(item).replace(' 小時',''),'薪資狀態':'其他費用：會計另計薪資，不納入業績總額','上班備註':'','營業額':0,'退貨':0,'核准費用':window.StarredPerformance85.expenseAmount(item,salesExpenseOperationPayModel)===null?'':window.StarredPerformance85.expenseAmount(item,salesExpenseOperationPayModel),'核准公司帳':0,'撤櫃／進櫃／其他／費用說明':(isExpense?String(item.reason||''):[salesStoreText(item),window.StarredExpenseTime81.rangeText(item)].filter(Boolean).join('・'))+(item.note?'；申請人備註：'+item.note:'')+(item.reviewNote?'；後台備註：'+item.reviewNote:''),'原發票日期':'','最後更新':salesDateTime(item.reviewedAt||item.updatedAt)})});
     window.StarredPerformance85.approvedFor(salesAdminData.externalAccounts,state.key).forEach(function(item){exportRows.push({'日期':item.transactionDate||'','類型':item.isDeletionAdjustment?'公司帳刪除沖減':'核准公司帳','區域':'','門市':'','銷售／處理人員':salesPersonName(item.submitterLineUserId,item.submitterName),'回傳人員':salesPersonName(item.submitterLineUserId,item.submitterName),'是否代銷售':'','上班時數':'','薪資狀態':'公司帳：計入業績總額','上班備註':'','營業額':0,'退貨':0,'核准費用':0,'核准公司帳':Number(item.customerAmount||0),'撤櫃／進櫃／費用說明':[item.isDeletionAdjustment?item.deletionNote:'公司帳客戶交易',item.note,item.reviewNote].filter(Boolean).join('；'),'原發票日期':'','最後更新':salesDateTime(item.reviewedAt||item.updatedAt)})});
+    window.StarredEmployeePurchaseSales1201.rows(salesAdminData,state.key).forEach(function(r){exportRows.push({'日期':r.postingDate,'類型':'員購9折','區域':'','門市':'送貨：'+[r.storeName,r.storeFloor].filter(Boolean).join('｜'),'銷售／處理人員':r.employeeName,'回傳人員':r.employeeName,'薪資狀態':'已寄出當月扣薪；不增加工時或上班天數','營業額':0,'退貨':0,'核准費用':0,'核准公司帳':0,'員購9折業績':r.amount,'員購單號':r.orderNumber,'最後更新':salesDateTime(r.shippedAt)})});
   }
   if(state.kind==='person'){try{salesSetAdminStatus('正在匯出個人明細、扣款與結算…','working');var exported781=await window.StarredPersonDeduction781.exportWorkbook(exportRows,title,deductionSnapshot781);if(exported781)salesSetAdminStatus('已匯出結算摘要、業績明細與扣款明細；每日營業額已扣退貨，公司帳計入業績總額，其他費用另列計薪。','success')}catch(error){salesSetAdminStatus('明細匯出失敗：'+String(error&&error.message||error),'error')}return}
   try{salesSetAdminStatus('正在匯出明細 Excel…','working');await salesExportSingleSheetExcel('業績明細',exportRows,[13,10,10,24,16,16,12,12,14,28,14,14,14,14,34,14,21],title+'_'+salesAdminPeriodLabel().replace(/\s/g,'')+'.xlsx',['營業額','核准公司帳']);salesSetAdminStatus('明細 Excel 已匯出；上班備註與核准申請也會一併列出。','success')}catch(error){salesSetAdminStatus('明細匯出失敗：'+String(error&&error.message||error),'error')}
@@ -13526,7 +13573,7 @@ async function salesExportReportExcelWithExcelJs(){
     '排名':index+1,'區域':(typeof areaText!=='undefined'&&areaText[row.area])||row.area||'','門市':row.storeName,'樓層／櫃位':row.storeFloor,'營業總額':row.grossAmount,'退貨總額（另計）':row.returnAmount,'回傳筆數':row.recordCount
   }});
   var peopleSheet=salesAdminData.byPerson.map(function(row,index){return {
-    '排名':index+1,'銷售人員':salesPersonName(row.lineUserId,row.name),'店點':(Array.isArray(row.locations)?row.locations:[]).map(salesStoreText).join('、'),'個人營業總額':row.grossAmount,'退貨':row.returnAmount,'當月業績':Number(row.netAmount!=null?row.netAmount:Number(row.grossAmount||0)-Number(row.returnAmount||0)),'明細筆數':row.recordCount
+    '排名':index+1,'銷售人員':salesPersonName(row.lineUserId,row.name),'店點':(Array.isArray(row.locations)?row.locations:[]).map(salesStoreText).join('、'),'個人營業總額':row.grossAmount,'退貨':row.returnAmount,'員購9折業績':Number(row.employeePurchaseAmount||0),'當月業績':Number(row.netAmount!=null?row.netAmount:Number(row.grossAmount||0)-Number(row.returnAmount||0))+Number(row.employeePurchaseAmount||0),'明細筆數':row.recordCount
   }});
   var returnsSheet=salesAdminData.records.filter(function(record){return salesRecordType(record)==='return'}).map(function(record){return {
     '退貨日期':record.businessDate,'原發票日期':record.originalInvoiceDate||'','區域':(typeof areaText!=='undefined'&&areaText[record.area])||record.area||'','門市':record.storeName,'樓層／櫃位':record.storeFloor,'退貨處理人':salesSubmitterName(record),'退貨金額':Number(record.returnAmount||0),'歸屬銷售人員':record.assignedSalespersonLineUserId?salesPersonName(record.assignedSalespersonLineUserId,record.assignedSalespersonName):'待指定','歸列業績月份':String(record.returnPerformanceMonth||'').slice(0,7),'歸列操作人':record.returnAssignedByName||'','歸列時間':salesDateTime(record.returnAssignedAt)
@@ -13554,6 +13601,7 @@ async function salesExportReportExcelWithExcelJs(){
   var averageSheet=salesCreateStyledExcelSheet(workbook,'平均業績',averageRows,[16,16,8,16,16,14,14,14,16,16,14,12]);
   var expenseSheet=salesCreateStyledExcelSheet(workbook,'核准作業與費用',expenseRows,[16,16,13,14,14,10,24,10,10,10,10,14,34,28,28,14,21]);
   var externalSheet=salesCreateStyledExcelSheet(workbook,'核准公司帳',externalRows,[16,16,13,16,16,28,14,21]);
+  salesCreateStyledExcelSheet(workbook,'員購9折業績',salesRowsWithFilterDates(window.StarredEmployeePurchaseSales1201.exportRows(salesAdminData)),[16,16,14,14,14,24,18,28,18,48]);
   salesMarkHighValueExcelCells(dailySheet,['營業總額']);
   salesMarkHighValueExcelCells(personSheet,['個人營業總額','當月業績']);
   salesMarkHighValueExcelCells(workdaySheet,['營業總額']);
@@ -13602,7 +13650,7 @@ function salesExportReportExcelWithSheetJs(){
   var summary=[{'篩選開始日期':(salesEl('salesAdminDateFrom')||{}).value||'全部','篩選結束日期':(salesEl('salesAdminDateTo')||{}).value||'全部','營業總額':Number(totals.grossAmount||0),'退貨總額':Number(totals.returnAmount||0),'待審核修改申請':editRequests.filter(function(request){return request&&request.status==='pending'}).length,'回傳筆數':Number(totals.recordCount||records.length)}];
   var daily=records.map(function(record){record=record||{};return {'業績日期':record.businessDate||'','區域':(typeof areaText!=='undefined'&&areaText[record.area])||record.area||'','門市':record.storeName||'','樓層／櫃位':record.storeFloor||'','銷售人員':salesRecordType(record)==='return'?salesSubmitterName(record):salesCreditedName(record),'回傳人員':salesSubmitterName(record),'是否代銷售':record.isProxySale?'是':'否','上班時數':salesRecordType(record)==='return'?'':(salesWorkHoursValue(record)===null?'':salesWorkHoursNumberText(salesWorkHoursValue(record))),'薪資狀態':salesRecordType(record)==='return'?'':salesWorkdayRecordLabel96(record),'營業總額':Number(record.grossAmount||0),'退貨金額':Number(record.returnAmount||0),'原發票日期':record.originalInvoiceDate||'','修改狀態':salesStatusMeta(salesRecordStatus(record)).label,'建立時間':salesDateTime(record.createdAt),'最後更新':salesDateTime(record.updatedAt)}});
   var storesSheet=byStore.map(function(row,index){row=row||{};return {'排名':index+1,'區域':(typeof areaText!=='undefined'&&areaText[row.area])||row.area||'','門市':row.storeName||'','樓層／櫃位':row.storeFloor||'','營業總額':Number(row.grossAmount||0),'退貨總額（另計）':Number(row.returnAmount||0),'回傳筆數':Number(row.recordCount||0)}});
-  var peopleSheet=byPerson.map(function(row,index){row=row||{};return {'排名':index+1,'銷售人員':salesPersonName(row.lineUserId,row.name||''),'店點':(Array.isArray(row.locations)?row.locations:[]).map(salesStoreText).join('、'),'個人營業總額':Number(row.grossAmount||0),'退貨':Number(row.returnAmount||0),'當月業績':Number(row.netAmount!=null?row.netAmount:Number(row.grossAmount||0)-Number(row.returnAmount||0)),'明細筆數':Number(row.recordCount||0)}});
+  var peopleSheet=byPerson.map(function(row,index){row=row||{};return {'排名':index+1,'銷售人員':salesPersonName(row.lineUserId,row.name||''),'店點':(Array.isArray(row.locations)?row.locations:[]).map(salesStoreText).join('、'),'個人營業總額':Number(row.grossAmount||0),'退貨':Number(row.returnAmount||0),'員購9折業績':Number(row.employeePurchaseAmount||0),'當月業績':Number(row.netAmount!=null?row.netAmount:Number(row.grossAmount||0)-Number(row.returnAmount||0))+Number(row.employeePurchaseAmount||0),'明細筆數':Number(row.recordCount||0)}});
   var returnsSheet=records.filter(function(record){return salesRecordType(record)==='return'}).map(function(record){record=record||{};return {'退貨日期':record.businessDate||'','原發票日期':record.originalInvoiceDate||'','區域':(typeof areaText!=='undefined'&&areaText[record.area])||record.area||'','門市':record.storeName||'','樓層／櫃位':record.storeFloor||'','退貨處理人':salesSubmitterName(record),'退貨金額':Number(record.returnAmount||0),'歸屬銷售人員':record.assignedSalespersonLineUserId?salesPersonName(record.assignedSalespersonLineUserId,record.assignedSalespersonName):'待指定','歸列業績月份':String(record.returnPerformanceMonth||'').slice(0,7),'歸列操作人':record.returnAssignedByName||'','歸列時間':salesDateTime(record.returnAssignedAt)}});
   var requestsSheet=editRequests.map(function(request){request=request||{};var before=request.requestedSnapshot&&typeof request.requestedSnapshot==='object'?request.requestedSnapshot:{},after=request.completedSnapshot&&typeof request.completedSnapshot==='object'?request.completedSnapshot:{},proposed=request.proposedSnapshot&&typeof request.proposedSnapshot==='object'?request.proposedSnapshot:(Object.keys(after).length?after:before);return {'申請時間':salesDateTime(request.requestedAt),'申請人':request.requesterName||'','原業績日期':before.businessDate||'','申請修改後日期':proposed.businessDate||before.businessDate||'','原門市':salesStoreText(before),'原營業額':Number(before.grossAmount||0),'原退貨金額':Number(before.returnAmount||0),'原發票日期':before.originalInvoiceDate||'','申請修改後營業額':Number(proposed.grossAmount||0),'申請修改後退貨金額':Number(proposed.returnAmount||0),'申請修改後原發票日期':proposed.originalInvoiceDate||'','修改原因':request.reason||'','狀態':salesStatusMeta(request.status).label,'審核人':request.reviewerName||'','審核時間':salesDateTime(request.reviewedAt),'完成時間':salesDateTime(request.completedAt),'實際修改後日期':request.status==='completed'?(after.businessDate||before.businessDate||''):'','實際修改後營業額':request.status==='completed'?Number(after.grossAmount||0):'','實際修改後退貨金額':request.status==='completed'?Number(after.returnAmount||0):'','實際修改後原發票日期':request.status==='completed'?(after.originalInvoiceDate||''):''}});
   var workdaysRows=(salesAdminData.workDays||[]).map(function(row){return {'人員':salesPersonName(row.lineUserId,row.name),'已計1日薪天數':Number(row.workDays||0),'實際計薪日期數':Number(row.actualWorkDays||0),'自動計入天數':Number(row.autoDays||0),'主管確認天數':Number(row.confirmedDays||0),'不計1日薪天數':Number(row.excludedDays||0),'時薪工時合計':salesWorkHoursNumberText(Number(row.hourlyHours||0)),'時薪日期數':Number(row.hourlyDays||0),'待確認天數':Number(row.pendingDays||0),'已填工時合計':salesWorkHoursNumberText(Number(row.recordedHours||0)),'已填工時天數':Number(row.recordedHourDays||0),'營業總額':Number(row.grossAmount||0),'業績筆數':Number(row.recordCount||0)}});
@@ -13623,6 +13671,7 @@ function salesExportReportExcelWithSheetJs(){
   append('平均業績',averageRows,[16,16,8,16,16,14,14,14,16,16,14,12],['個人營業總額','平均業績']);
   append('核准作業與費用',expenseRows,[16,16,13,14,14,10,24,10,10,10,10,14,34,28,28,14,21],['核准金額']);
   append('核准公司帳',externalRows,[16,16,13,16,16,28,14,21],['核准公司帳']);
+  append('員購9折業績',salesRowsWithFilterDates(window.StarredEmployeePurchaseSales1201.exportRows(salesAdminData)),[16,16,14,14,14,24,18,28,18,48],['員購9折業績']);
   var from=(salesEl('salesAdminDateFrom')||{}).value||'全部';
   var to=(salesEl('salesAdminDateTo')||{}).value||'全部';
   var buffer=window.XLSX.write(workbook,{bookType:'xlsx',type:'array',compression:true,cellStyles:true});
@@ -13631,7 +13680,7 @@ function salesExportReportExcelWithSheetJs(){
 }
 async function exportSalesReportExcel(){
   if(salesExcelExportBusy)return;
-  if((!Array.isArray(salesAdminData.records)||!salesAdminData.records.length)&&!salesPersonRecords93().length&&!(salesAdminData.expenses||[]).length&&!(salesAdminData.externalAccounts||[]).length){salesSetAdminStatus('目前沒有可匯出的報表資料。','error');return}
+  if((!Array.isArray(salesAdminData.records)||!salesAdminData.records.length)&&!salesPersonRecords93().length&&!(salesAdminData.expenses||[]).length&&!(salesAdminData.externalAccounts||[]).length&&!(salesAdminData.employeePurchaseSales||[]).length){salesSetAdminStatus('目前沒有可匯出的報表資料。','error');return}
   var pendingWorkdayKeys=new Set(salesAdminData.records.filter(function(record){return salesRecordType(record)==='sales'&&record.isProxySale!==true&&salesWorkdayStatus(record)==='pending'}).map(function(record){return String(record.businessDate||'')+'|'+String(record.storeId||'')}));
   if(pendingWorkdayKeys.size){
     var workdayButton=document.querySelector('[data-sales-view="workdays"]');
@@ -18089,7 +18138,7 @@ var salesExpenseOperationPayModel=reportBridge.expensePayModel;
 var renderSalesAveragePerformance=reportBridge.renderAverage;
 var renderSalesPersonDetail=reportBridge.renderComparison;
 var salesAdminData={};
-['records','personRecords','performanceReturns','salespeople','totals','byStore','byPerson','workDays','editRequests','auditLogs','reportingPeriods','expenses','externalAccounts','missingTrackingEnabled'].forEach(function(key){Object.defineProperty(salesAdminData,key,{enumerable:true,get:function(){var data=reportBridge.getData()||{};return data[key]}})});
+['records','personRecords','performanceReturns','salespeople','totals','byStore','byPerson','workDays','editRequests','auditLogs','reportingPeriods','expenses','externalAccounts','employeePurchaseSales','missingTrackingEnabled'].forEach(function(key){Object.defineProperty(salesAdminData,key,{enumerable:true,get:function(){var data=reportBridge.getData()||{};return data[key]}})});
 var salesStatDetailState={};
 ['kind','key','rows','view','summary'].forEach(function(key){Object.defineProperty(salesStatDetailState,key,{enumerable:true,get:function(){var state=reportBridge.getDetailState()||{};return state[key]}})});
 var comparisonView='detail';
@@ -18120,7 +18169,7 @@ function v54OpenPrint(title,content,options){
 function v54DailyRows(excel){return (salesAdminData.records||[]).map(function(record){return {'業績日期':record.businessDate||'','類型':record.isTyphoonClosure?'店休':record.isOvernightSale?'隔夜帳':record.isProxySale?'代銷售':salesRecordType(record)==='return'?'退貨':'業績','原成交日':record.overnightMeta&&record.overnightMeta.originalDate||'','人員業績月份':salesIsOvernight88(record)?salesOvernightMonth117(record):'','隔夜帳註記':salesIsOvernight88(record)?salesOvernightInfo88(record):'','區域':v54Area(record.area),'門市／樓層':salesStoreText(record),'銷售人員':salesRecordType(record)==='return'?salesSubmitterName(record):salesCreditedName(record),'營業總額':excel?Number(record.grossAmount||0):v54Money(record.grossAmount||0),'退貨金額':excel?Number(record.returnAmount||0):v54Money(record.returnAmount||0),'原發票日期':record.originalInvoiceDate||'—','修改狀態':salesStatusMeta(salesRecordStatus(record)).label,'最後更新':salesDateTime(record.updatedAt)}})}
 function v54ProxyRows(excel){return salesProxyReportRows().map(function(row){var copy=Object.assign({},row);if(!excel)copy['營業總額']=v54Money(copy['營業總額']);return copy})}
 function v54StoreRows(excel){return (salesAdminData.byStore||[]).map(function(row,index){return {'排名':index+1,'區域':v54Area(row.area),'門市／樓層':salesStoreText(row),'營業總額':excel?Number(row.grossAmount||0):v54Money(row.grossAmount||0),'退貨另計':excel?Number(row.returnAmount||0):v54Money(row.returnAmount||0),'回傳筆數':Number(row.recordCount||0)}})}
-function v54PersonRows(excel){return (salesAdminData.byPerson||[]).map(function(row,index){var net=Number(row.netAmount!=null?row.netAmount:Number(row.grossAmount||0)-Number(row.returnAmount||0));return {'排名':row.expenseOnly?'—':index+1,'銷售人員':salesPersonName(row.lineUserId,row.name),'店點':(row.locations||[]).map(salesStoreText).join('、')||'—','營業總額':excel?Number(row.grossAmount||0):v54Money(row.grossAmount||0),'退貨':excel?Number(row.returnAmount||0):v54Money(row.returnAmount||0),'當月業績':excel?net:v54Money(net),'筆數':Number(row.recordCount||0)}})}
+function v54PersonRows(excel){return (salesAdminData.byPerson||[]).map(function(row,index){var net=Number(row.netAmount!=null?row.netAmount:Number(row.grossAmount||0)-Number(row.returnAmount||0))+Number(row.employeePurchaseAmount||0);return {'排名':row.expenseOnly?'—':index+1,'銷售人員':salesPersonName(row.lineUserId,row.name),'店點':(row.locations||[]).map(salesStoreText).join('、')||'—','營業總額':excel?Number(row.grossAmount||0):v54Money(row.grossAmount||0),'退貨':excel?Number(row.returnAmount||0):v54Money(row.returnAmount||0),'員購9折':excel?Number(row.employeePurchaseAmount||0):v54Money(row.employeePurchaseAmount||0),'當月業績':excel?net:v54Money(net),'筆數':Number(row.recordCount||0)}})}
 function v54WorkdayRows(excel){return (salesAdminData.workDays||[]).map(function(row){var hourly=Number(row.hourlyHours||0),recorded=Number(row.recordedHours||0);return {'人員':salesPersonName(row.lineUserId,row.name),'已計薪資':String(Number(row.workDays||0))+' 天'+(hourly?'＋'+salesWorkHoursNumberText(hourly)+' 小時薪':''),'實際計薪日期':Number(row.actualWorkDays||0)+' 天','自動計入':Number(row.autoDays||0)+' 天','主管確認':Number(row.confirmedDays||0)+' 天','時薪工時':hourly?salesWorkHoursNumberText(hourly)+' 小時':'—','待確認':Number(row.pendingDays||0)+' 天','已填工時':recorded?salesWorkHoursNumberText(recorded)+' 小時':'—','營業總額':excel?Number(row.grossAmount||0):v54Money(row.grossAmount||0)}})}
 function v54ReturnRows(excel){return (salesAdminData.records||[]).filter(function(record){return salesRecordType(record)==='return'}).map(function(record){return {'退貨日期':record.businessDate||'','原發票日期':record.originalInvoiceDate||'','門市':salesStoreText(record),'處理人員':salesSubmitterName(record),'退貨金額':excel?Number(record.returnAmount||0):v54Money(record.returnAmount||0),'歸屬銷售人員':record.assignedSalespersonLineUserId?salesPersonName(record.assignedSalespersonLineUserId,record.assignedSalespersonName):'待指定','歸列月份':String(record.returnPerformanceMonth||'').slice(0,7)||'—','歸列狀態':record.assignedSalespersonLineUserId?'已歸列':'待指定'}})}
 function v54RequestRows(excel){var filter=String((v54El('salesAdminRequestFilter')||{}).value||'');return (salesAdminData.editRequests||[]).filter(function(request){return !filter||String(request.status||'')===filter}).map(function(request){var before=request.requestedSnapshot||{},proposed=request.proposedSnapshot||request.completedSnapshot||before,isReturn=salesRecordType(before)==='return';var oldAmount=Number(isReturn?before.returnAmount:before.grossAmount)||0,newAmount=Number(isReturn?proposed.returnAmount:proposed.grossAmount)||0;return {'申請時間':salesDateTime(request.requestedAt),'申請人':request.requesterName||'','原業績日期':before.businessDate||'','申請修改後日期':proposed.businessDate||before.businessDate||'','門市':salesStoreText(before),'原金額':excel?oldAmount:v54Money(oldAmount),'申請修改後':excel?newAmount:v54Money(newAmount),'修改原因':request.reason||'','狀態':salesStatusMeta(request.status).label,'審核人':request.reviewerName||'—'}})}
@@ -18129,7 +18178,7 @@ function v54ComparisonRows(excel){return salesPersonDetailExportRows().map(funct
 function v54PageSpec(view,excel){
   if(view==='proxy')return {title:'代銷售／隔夜帳',rows:v54ProxyRows(excel),note:'隔夜帳依實際入帳日計入門市金額，歸原銷售人員入帳月份的業績與薪資結算；不增加日薪、時薪、工時或上班天數。',widths:[12,14,14,28,16,16,16,16,32,30,14,21],high:['營業總額']};
   if(view==='store')return {title:'門市業績',rows:v54StoreRows(excel),widths:[8,12,28,16,16,12],high:['營業總額']};
-  if(view==='person')return {title:'業績總覽',rows:v54PersonRows(excel),widths:[8,16,38,16,14,16,12],high:['營業總額','當月業績']};
+  if(view==='person')return {title:'業績總覽',rows:v54PersonRows(excel),note:'當月業績含已寄出9折員購；送貨門市不增加門市當班業績或上班天數。',widths:[8,16,38,16,14,16,16,12],high:['營業總額','員購9折','當月業績']};
   if(view==='workdays')return {title:'上班天數',rows:v54WorkdayRows(excel),note:'核准日薪依人員、日期、門市各計 1 天；同日跨店可加總；時薪日期另列工時。',widths:[16,20,16,14,14,16,14,16,16],high:['營業總額']};
   if(view==='returns')return {title:'退貨明細',rows:v54ReturnRows(excel),widths:[13,13,28,16,16,18,14,14],high:[]};
   if(view==='requests')return {title:'修改審核',rows:v54RequestRows(excel),widths:[21,16,13,13,28,16,16,34,14,16],high:[]};
@@ -18177,11 +18226,12 @@ function v54PersonDetailPrint(){
   var snapshot85=window.StarredPersonDeduction781.snapshot(),t=snapshot85.totals;
   var state=salesStatDetailState||{},summary=state.summary||{},key=String(state.key||''),name=salesPersonName(summary.lineUserId,summary.name||'LINE 使用者');
   var expenses=v54ExpenseRowsForPerson(key),external=v54ExternalRowsForPerson(key),detail=reportBridge.personDailyPrintRows782(state.rows||[],key);
-  var cards=[['原始營業總額',t.gross,'未含公司帳'],['退貨',t.returns,'核准退貨扣除'],['公司帳',t.external,'核准後計入業績'],['其他費用',t.other,window.StarredPerformance85.expenseNote(t)],['業績總額',t.before,'扣退貨業績＋公司帳'],['查詢月份淨扣款',snapshot85.net,'核准扣款－沖回'],['扣款後結算',snapshot85.settlement,'業績總額－淨扣款']];
-  var content='<style>.person85-print-summary{grid-template-columns:repeat(7,minmax(0,1fr))!important}.person85-print-summary small{display:block;font-size:12px!important;line-height:1.5;font-weight:400}.person85-print-summary span{font-size:12px!important}.person85-print-summary b{font-size:16px!important}.person85-print-summary>div{padding:8px 6px!important;min-width:0}@media print{.person85-print-summary b{font-size:14px!important}}@media screen and (max-width:760px){.person85-print-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}}</style><div class="person-print"><p class="section-note">回傳筆數：'+String((state.rows||[]).length)+' 筆；其他費用由會計另計薪資，不包含在業績總額或扣款後結算。</p><div class="print-summary person85-print-summary">'+cards.map(function(c){return '<div><span>'+v54Esc(c[0])+'</span><b class="'+v54HighClass(c[1]).trim()+'">'+v54Esc(v54Money(c[1]))+'</b><small>'+v54Esc(c[2])+'</small></div>'}).join('')+'</div>';
+  var cards=[['原始營業總額',t.gross,'未含公司帳'],['退貨',t.returns,'核准退貨扣除'],['公司帳',t.external,'核准後計入業績'],['員購9折',t.employeePurchase,'已寄出當月計入業績'],['其他費用',t.other,window.StarredPerformance85.expenseNote(t)],['業績總額',t.before,'扣退貨業績＋公司帳＋員購9折'],['查詢月份淨扣款',snapshot85.net,'核准扣款－沖回'],['扣款後結算',snapshot85.settlement,'業績總額－淨扣款']];
+  var content='<style>.person85-print-summary{grid-template-columns:repeat(4,minmax(0,1fr))!important}.person85-print-summary small{display:block;font-size:12px!important;line-height:1.5;font-weight:400}.person85-print-summary span{font-size:12px!important}.person85-print-summary b{font-size:16px!important}.person85-print-summary>div{padding:8px 6px!important;min-width:0}@media print{.person85-print-summary b{font-size:14px!important}}@media screen and (max-width:760px){.person85-print-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}}</style><div class="person-print"><p class="section-note">回傳筆數：'+String((state.rows||[]).length)+' 筆；其他費用由會計另計薪資，不包含在業績總額或扣款後結算。</p><div class="print-summary person85-print-summary">'+cards.map(function(c){return '<div><span>'+v54Esc(c[0])+'</span><b class="'+v54HighClass(c[1]).trim()+'">'+v54Esc(v54Money(c[1]))+'</b><small>'+v54Esc(c[2])+'</small></div>'}).join('')+'</div>';
   content+=v54PrintTable('業績明細',detail,'營業額欄已扣退貨，請勿再扣一次；公司帳另加至業績總額。','person-detail-table',['營業額']);
   content+=v54PrintTable('其他費用｜會計另計薪資',expenses,'核准撤櫃、進櫃、其他、費用與既有移櫃／加班；不納入業績總額或扣款後結算。','person-expense-table',['核准金額']);
   content+=v54PrintTable('公司帳｜計入業績總額',external,'依本人與查詢日期加計核准公司帳，不受業績區域／門市篩選影響；保留原交易日期與跨月刪除沖減。','person-external-table',['公司帳金額'])+'</div>';
+  content+=v54PrintTable('員購9折｜計入業績',window.StarredEmployeePurchaseSales1201.exportRows(salesAdminData,key),'依原回傳人員與實際出貨日期列示；75折及舊制員購不計入。','person-employee-purchase-table',['員購9折業績']);
   content+=window.StarredPersonDeduction781.printHtml();
   return v54OpenPrint(name+'｜個人業績明細',content,{compact:false});
 }
@@ -21591,7 +21641,7 @@ function resetUI(t){
   el('ded781Rows').innerHTML='';el('ded781Pagination').innerHTML='';el('ded781Totals').innerHTML='';
   el('ded781Period').textContent='扣款月份：'+(t.months.length===1?t.months[0]:(t.months[0]||'—')+' ～ '+(t.months[t.months.length-1]||'—'));
   el('ded781Heading').textContent=t.months.length>1?'查詢月份扣款明細':'當月扣款明細';
-  el('ded781Notice').textContent='按核准／沖回的入帳月份整月列示，不依原事件日期，也不受業績店點篩選影響。一般扣款核准後入帳；員購於標示已寄出當月入帳，不列業績。';
+  el('ded781Notice').textContent='按核准／沖回的入帳月份整月列示，不依原事件日期，也不受業績店點篩選影響。一般扣款核准後入帳；員購於標示已寄出當月扣薪，9折列入本人業績，75折與舊制員購不列業績。';
   var card=el('salesPersonDeductionCard781');card.querySelector('span').textContent=t.months.length>1?'查詢月份淨扣款':'當月淨扣款';
   buttons(true);
 }
@@ -21614,7 +21664,7 @@ async function readMonths(t){
       if(amount>0)positive+=amount;else negative-=amount;
       var request=requests.get(String(r.requestId));
       if(request&&String(request.employeeLineUserId)!==t.person)throw new Error('扣款申請人員資料不一致。');
-      return {id:String(r.id),requestId:String(r.requestId),employeeLineUserId:t.person,employeeName:String(r.employeeName||t.name),month:month,type:r.type,sourceType:String(r.sourceType||''),purchaseId:String(r.purchaseId||''),amount:amount,reason:String(r.reason||''),note:String(request?.note||''),reviewNote:String(request?.reviewNote||''),actorName:String(r.actorName||''),createdAt:String(r.createdAt||'')};
+      return {id:String(r.id),requestId:String(r.requestId),employeeLineUserId:t.person,employeeName:String(r.employeeName||t.name),month:month,type:r.type,sourceType:String(r.sourceType||''),purchaseId:String(r.purchaseId||''),discountPercent:r.discountPercent,salesEligible:r.salesEligible,salesDate:String(r.salesDate||''),amount:amount,reason:String(r.reason||''),note:String(request?.note||''),reviewNote:String(request?.reviewNote||''),actorName:String(r.actorName||''),createdAt:String(r.createdAt||'')};
     });
     if(positive!==Number(result.summary.deductionAmount)||negative!==Number(result.summary.reversalAmount)||positive-negative!==Number(result.summary.netAmount))throw new Error('扣款合計與明細不一致，請重新讀取；本次不顯示部分金額。');
     results[index]=rows;
@@ -21635,6 +21685,7 @@ async function open(){
     if(!isCurrent(t))throw new Error('業績篩選條件已變更，請等待報表更新後再開啟明細。');
     t.totals=totalsFor(state,t.source);setStatus('正在讀取已入帳扣款，尚未完成前暫不顯示結算金額…',false);
     var rows=await readMonths(t);if(!rows||!isCurrent(t))return false;
+    window.StarredEmployeePurchaseSales1201.reconcile(t.source,t.person,rows,t.query);
     t.rows=rows;t.deduction=rows.filter(function(r){return r.amount>0}).reduce(function(a,r){return a+r.amount},0);
     t.reversal=-rows.filter(function(r){return r.amount<0}).reduce(function(a,r){return a+r.amount},0);t.net=t.deduction-t.reversal;t.settlement=t.totals.before-t.net;t.ready=true;render(t);return true;
   }catch(error){
@@ -21665,7 +21716,7 @@ function printHtml(){
   var html='<section class="ded781-print"><h2>扣款明細｜'+esc(heading)+'</h2><p class="section-note">按入帳月份整月列示，不依原事件日期／店點篩選。未核准不扣款；正數扣款，負數沖回。</p>';
   html+='<div class="print-summary"><div><span>核准扣款</span><b>'+esc(money(t.deduction))+'</b></div><div><span>沖回金額（加回）</span><b>'+esc(money(t.reversal))+'</b></div><div><span>淨扣款</span><b style="color:#b83535">'+esc(money(t.net))+'</b></div><div><span>扣款後結算</span><b>'+esc(money(t.settlement))+'</b></div></div>';
   html+=t.rows.length?'<table><thead><tr><th>月份／入帳時間</th><th>類型</th><th>扣款／沖回</th><th>原因／備註</th><th>經辦人</th></tr></thead><tbody>'+t.rows.map(function(r){return '<tr><td>'+esc(r.month)+'<br>'+esc(stamp(r.createdAt))+'</td><td>'+(window.StarredEmployeePurchase120?esc(window.StarredEmployeePurchase120.deductionLabel(r)):(r.type==='reversal'?'沖回（加回）':'核准扣款'))+'</td><td style="text-align:right;color:'+(r.amount<0?'#287856':'#b83535')+'">'+esc(money(r.amount))+'</td><td>'+esc(r.reason)+(r.note?'<br>備註：'+esc(r.note):'')+(r.reviewNote?'<br>審核備註：'+esc(r.reviewNote):'')+'</td><td>'+esc(r.actorName||'—')+'</td></tr>'}).join('')+'</tbody></table>':'<p class="empty">上述月份沒有已入帳扣款或沖回。</p>';
-  return html+'<p class="section-note">業績總額 '+esc(money(t.totals.before))+' − 淨扣款 ('+esc(money(t.net))+') ＝ 扣款後結算 '+esc(money(t.settlement))+'。業績總額含公司帳、不含其他費用；其他費用由會計另計，非薪資總額。</p></section>';
+  return html+'<p class="section-note">業績總額 '+esc(money(t.totals.before))+' − 淨扣款 ('+esc(money(t.net))+') ＝ 扣款後結算 '+esc(money(t.settlement))+'。業績總額含公司帳與員購9折、不含其他費用；其他費用由會計另計，非薪資總額。</p></section>';
 }
 function unionRows(rows){var headers=[];rows.forEach(function(r){Object.keys(r).forEach(function(k){if(!headers.includes(k))headers.push(k)})});return rows.map(function(r){var o={};headers.forEach(function(k){o[k]=r[k]==null?'':r[k]});return o})}
 async function exportWorkbook(originalRows,title,t){
@@ -21680,8 +21731,9 @@ async function exportWorkbook(originalRows,title,t){
       {'項目':'退貨','金額／內容':t.totals.returns,'說明':'沿用原報表'},
       {'項目':'扣退貨業績','金額／內容':t.totals.base,'說明':'原始營業總額－退貨'},
       {'項目':'公司帳','金額／內容':t.totals.external,'說明':'依本人與查詢日期列示，不受業績區域／門市篩選影響；核准後計入業績總額，保留刪除沖減'},
+      {'項目':'員購9折','金額／內容':t.totals.employeePurchase,'說明':'已寄出當月列入原回傳人員業績；金額為實付總額，不再次乘折扣'},
       {'項目':'其他費用（薪資另計）','金額／內容':t.totals.other,'說明':window.StarredPerformance85.expenseNote(t.totals)+'；不納入業績總額或扣款後結算'},
-      {'項目':'業績總額（扣款前）','金額／內容':t.totals.before,'說明':'扣退貨業績＋公司帳；不加其他費用'},
+      {'項目':'業績總額（扣款前）','金額／內容':t.totals.before,'說明':'扣退貨業績＋公司帳＋員購9折；不加其他費用'},
       {'項目':'核准扣款','金額／內容':t.deduction,'說明':'依入帳月份'},
       {'項目':'沖回金額','金額／內容':t.reversal,'說明':'依沖回入帳月份加回，不改前月'},
       {'項目':'淨扣款','金額／內容':t.net,'說明':'核准扣款－沖回金額；負數代表加回'},
@@ -21689,7 +21741,7 @@ async function exportWorkbook(originalRows,title,t){
     ];
     function summaryCell85(label){var i=summary.findIndex(function(r){return r['項目']===label});if(i<0)throw new Error('找不到結算摘要欄位：'+label);return 'B'+String(i+2)}
     var formulas85=[
-      [summaryCell85('業績總額（扣款前）'),summaryCell85('扣退貨業績')+'+'+summaryCell85('公司帳'),t.totals.before],
+      [summaryCell85('業績總額（扣款前）'),summaryCell85('扣退貨業績')+'+'+summaryCell85('公司帳')+'+'+summaryCell85('員購9折'),t.totals.before],
       [summaryCell85('淨扣款'),summaryCell85('核准扣款')+'-'+summaryCell85('沖回金額'),t.net],
       [summaryCell85('扣款後結算'),summaryCell85('業績總額（扣款前）')+'-'+summaryCell85('淨扣款'),t.settlement]
     ];
@@ -21830,17 +21882,20 @@ function validate(data,t){
  if(!data||!data.success||data.mySalesApiBuild!==BUILD)throw new Error('「我的業績明細」後端尚未更新，請先部署 v78.3 line-api。既有功能不受影響。');
  if(data.personalSalesBuild93!=='20261202-posting-month-overnight-v117')throw new Error('個人業績月份規則尚未同步，請同步更新後端與網頁後重新讀取。');
  if(data.person?.lineUserId!==t.identity||data.month!==t.month||data.dateFrom!==t.month+'-01'||String(data.dateTo).slice(0,7)!==t.month)throw new Error('登入者或月份不一致，已停止顯示，請重新開啟明細。');
+ window.StarredEmployeePurchaseSales1201.validate(data,{dateFrom:data.dateFrom,dateTo:data.dateTo,lineUserId:t.identity},true);
  ['records','performanceReturns','expenses','externalAccounts','deductions'].forEach(function(k){if(!Array.isArray(data[k]))throw new Error('明細未完整載入：'+k)});
  if(data.records.some(function(r){return r.recordType==='return'||String(r.salespersonLineUserId||r.submitterLineUserId||'')!==t.identity||r.businessDate<data.dateFrom||r.businessDate>data.dateTo})||data.performanceReturns.some(function(r){return r.recordType!=='return'||r.assignedSalespersonLineUserId!==t.identity||String(r.returnPerformanceMonth).slice(0,7)!==t.month})||data.expenses.concat(data.externalAccounts).some(function(r){return r.submitterLineUserId!==t.identity||r.status!=='approved'})||data.deductions.some(function(r){return r.employeeLineUserId!==t.identity||r.month!==t.month||!['deduction','reversal'].includes(r.type)||r.type==='deduction'&&number(r.amount)<=0||r.type==='reversal'&&number(r.amount)>=0}))throw new Error('本人明細資料驗證失敗，已停止顯示。');
+ window.StarredEmployeePurchaseSales1201.reconcile(data,t.identity,data.deductions,{dateFrom:data.dateFrom,dateTo:data.dateTo});
  var s=data.summary||{};
- ['gross','returns','base','expense','external','other','before','deduction','reversal','netDeduction','settlement'].forEach(function(k){number(s[k])});
+ ['gross','returns','base','expense','external','employeePurchase','other','before','deduction','reversal','netDeduction','settlement'].forEach(function(k){number(s[k])});
  var sum=function(list,k){return list.reduce(function(a,r){return a+number(r[k]||0)},0)},g=sum(data.records,'grossAmount'),r=sum(data.records.concat(data.performanceReturns),'returnAmount'),e=sum(data.expenses.filter(function(r){return r.requestType==='expense'}),'amount'),x=sum(data.externalAccounts,'customerAmount'),d=sum(data.deductions.filter(function(r){return number(r.amount)>0}),'amount'),v=-sum(data.deductions.filter(function(r){return number(r.amount)<0}),'amount');
  // v104: reconcile the deployed sales_my_detail response, not the pre-v85 formula.
  // API summary.expense/other = direct expenses only. Company accounts enter performance;
  // expenses/operation pay remain outside performance and the post-deduction settlement.
  // After validation, StarredPerformance85 adds operation pay to the display-only expense card.
- var expected={gross:g,returns:r,base:g-r,expense:e,external:x,other:e,before:g-r+x,deduction:d,reversal:v,netDeduction:d-v,settlement:g-r+x-d+v};
- var totalLabels104={gross:'原始營業總額',returns:'退貨',base:'扣退貨業績',expense:'核准費用小計',external:'公司帳',other:'費用小計',before:'業績總額',deduction:'核准扣款',reversal:'沖回金額',netDeduction:'淨扣款',settlement:'扣款後結算'};
+ var ep=window.StarredEmployeePurchaseSales1201.amount(data,t.identity);
+ var expected={gross:g,returns:r,base:g-r,expense:e,external:x,employeePurchase:ep,other:e,before:g-r+x+ep,deduction:d,reversal:v,netDeduction:d-v,settlement:g-r+x+ep-d+v};
+ var totalLabels104={gross:'原始營業總額',returns:'退貨',base:'扣退貨業績',expense:'核准費用小計',external:'公司帳',employeePurchase:'員購9折',other:'費用小計',before:'業績總額',deduction:'核准扣款',reversal:'沖回金額',netDeduction:'淨扣款',settlement:'扣款後結算'};
  Object.keys(expected).forEach(function(k){if(Math.abs(expected[k]-number(s[k]))>.001)throw new Error('明細與合計不一致（'+totalLabels104[k]+'），請重新整理；若仍出現，請聯絡管理員核對。核對完成前不會顯示或列印未確認的金額。')});
  if(!bridge||typeof bridge.personDailyModel782!=='function')throw new Error('業績明細元件未完整載入，請重新整理網站。');
  // Keep server integrity validation above. Derive display only on a shallow clone.
@@ -21911,11 +21966,12 @@ function compactTable784(headers,rows,cls){
    'sales-detail':{headers:['日期','店點','營業額','退貨'],indices:[0,2,3,4],columns:['date','store','net','returns']},
    'support-detail':{headers:['日期','類型','申請內容','金額'],indices:[0,1,2,5],columns:['date','type','description','amount']},
    'external-detail':{headers:['日期','公司帳金額','備註'],indices:[0,1,2],columns:['date','amount','description']},
+   'purchase-sales-detail':{headers:['日期','員購單號','員購9折業績'],indices:[0,1,3],columns:['date','type','amount']},
    'ledger-detail':{headers:['月份','類型','金額','原因'],indices:[0,1,2,3],columns:['date','type','amount','description']}
  };
  var spec=specs[cls];if(!spec||!rows.length)return '';
  var wideReturns=cls==='sales-detail'&&rows.some(function(row){return String(row[4]?.text||'').length>7});
- var out='<div class="my784-mobile-wrap"><table class="my784-mobile-list my784-'+esc(cls)+(wideReturns?' my784-wide-returns':'')+'" aria-label="'+esc(cls==='sales-detail'?'業績明細清單':cls==='support-detail'?'核准費用清單':cls==='external-detail'?'公司帳清單':'扣款清單')+'"><colgroup>'+spec.columns.map(function(col){return '<col class="my784-col-'+col+'">'}).join('')+'</colgroup><thead><tr>'+spec.headers.map(function(h,i){return '<th scope="col" class="my784-'+spec.columns[i]+'">'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>';
+ var out='<div class="my784-mobile-wrap"><table class="my784-mobile-list my784-'+esc(cls)+(wideReturns?' my784-wide-returns':'')+'" aria-label="'+esc(cls==='sales-detail'?'業績明細清單':cls==='support-detail'?'核准費用清單':cls==='external-detail'?'公司帳清單':cls==='purchase-sales-detail'?'員購9折業績清單':'扣款清單')+'"><colgroup>'+spec.columns.map(function(col){return '<col class="my784-col-'+col+'">'}).join('')+'</colgroup><thead><tr>'+spec.headers.map(function(h,i){return '<th scope="col" class="my784-'+spec.columns[i]+'">'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>';
  out+=rows.map(function(row,index){
    var id='my784-'+cls+'-'+index,first=String(row[0]?.text||''),date=first.match(/^\d{4}-(\d{2})-(\d{2})$/),month=first.match(/^\d{4}-(\d{2})(?:\n|$)/);
    var short=date?Number(date[1])+'/'+Number(date[2]):month?Number(month[1])+'月':first;
@@ -21945,16 +22001,18 @@ function reportHtml(data,seq){
  var type=function(v){return {move_out:'撤櫃',move_in:'進櫃',other:'其他',overtime:'移櫃／加班',expense:'費用'}[v]||v};
  var expenses=data.expenses.slice().sort(function(a,b){return String(b.requestDate).localeCompare(String(a.requestDate))}).map(function(i){var p=pay(i,rates),adjust=i.isDeletionAdjustment,description=adjust?i.deletionNote:i.requestType==='expense'?i.reason:[bridge.storeText(i),window.StarredExpenseTime81.rangeText(i)].filter(Boolean).join('・'),review=[adjust?'刪除人：'+(i.deletedByName||'—'):'核准人：'+(i.reviewerName||'—'),i.note?'申請：'+i.note:'',i.reviewNote?'後台：'+i.reviewNote:''].filter(Boolean).join('；');return [cell(i.requestDate),cell(adjust?'刪除沖減':type(i.requestType)),cell(description),cell(p.hours),cell(p.rate?money(p.rate):'—'),cell(p.amount===null?'—':money(p.amount)),cell(p.formula),cell(review)]});
  var external=data.externalAccounts.slice().sort(function(a,b){return String(b.transactionDate).localeCompare(String(a.transactionDate))}).map(function(i){return [cell(i.transactionDate),cell(money(i.customerAmount)),cell([i.isDeletionAdjustment?i.deletionNote:'',i.note||''].filter(Boolean).join('；')||'—'),cell(i.isDeletionAdjustment?'刪除人：'+(i.deletedByName||'—'):i.reviewerName||'—'),cell(stamp(i.isDeletionAdjustment?i.deletedAt:i.reviewedAt))]});
+ var employeePurchases=data.employeePurchaseSales.map(function(r){var c=cell('員購9折｜'+r.orderNumber);c.purchaseId120=r.purchaseId;return [cell(r.postingDate),c,cell([r.storeName,r.storeFloor].filter(Boolean).join('｜')),cell(money(r.amount),'money',r.amount),cell(r.performanceMonth)]});
  var deductions=data.deductions.slice().sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt))}).map(function(i){return [cell(i.month+'\n'+stamp(i.createdAt)),purchaseCell120(i),cell(money(i.amount),i.amount<0?'reversal':'deduction'),cell([i.reason,i.note?'備註：'+i.note:'',i.reviewNote?'審核備註：'+i.reviewNote:''].filter(Boolean).join('\n')),cell(i.actorName||'—')]});
  var html='<header class="report-head"><div><h1>'+esc(data.person.name)+'｜個人業績明細</h1><p>查詢區間：'+esc(data.dateFrom)+' ～ '+esc(data.dateTo)+'</p></div><time>資料讀取時間：'+esc(stamp(data.generatedAt))+'</time></header>';
- html+=cards([['原始營業總額',s.gross,s.gross>=10000],['退貨',s.returns,false],['公司帳（計入業績）',s.external,s.external>=10000],['其他費用（薪資另計）',s.other,false],['業績總額',s.before,s.before>=10000]]);
- html+='<p class="section-note">業績總額＝原始營業總額－退貨＋公司帳；其他費用：'+esc(window.StarredPerformance85.expenseNote(s))+'。</p>';
+ html+=cards([['原始營業總額',s.gross,s.gross>=10000],['退貨',s.returns,false],['公司帳（計入業績）',s.external,s.external>=10000],['員購9折（計入業績）',s.employeePurchase,s.employeePurchase>=10000],['其他費用（薪資另計）',s.other,false],['業績總額',s.before,s.before>=10000]]);
+ html+='<p class="section-note">業績總額＝原始營業總額－退貨＋公司帳＋員購9折；其他費用：'+esc(window.StarredPerformance85.expenseNote(s))+'。</p>';
  html+=table('業績明細',['日期','類型','店點','營業額','退貨','原發票日','上班備註','最後更新'],detail,'同一人、同日、同店的退貨已併入退貨欄；營業額為扣除退貨後金額，請勿再扣一次。紅字以扣後金額滿 10,000 元判斷；退貨歸屬及歸列月份不變。','sales-detail');
  html+=table('核准撤櫃／進櫃／其他／費用',['日期','類型','店點／申請內容','工時','時薪','核准金額','計算方式','核准／備註'],expenses,'核准費用及作業金額由會計另計薪資，不加入業績總額或扣款後結算。','support-detail');
  html+=table('核准公司帳',['交易日期','公司帳金額','備註','核准／經辦人','核准／異動時間'],external,'核准後加入業績總額；跨月刪除沖減另列在異動當月。','external-detail');
+ html+=table('員購9折｜計入業績',['入帳日期','員購單號','送貨門市','員購9折業績','業績月份'],employeePurchases,'已寄出當月列入原回傳人員；75折及舊制員購不列業績，不增加工時或上班天數。','purchase-sales-detail');
  html+='<section class="deduction-detail"><h2>扣款明細｜'+esc(data.month)+'</h2><p class="section-note">按入帳月份整月列示，不依原事件日期。一般扣款核准後入帳；員購於標示已寄出當月入帳。正數扣款，負數沖回。</p>'+cards([['核准扣款',s.deduction,false],['沖回金額（加回）',s.reversal,false],['淨扣款',s.netDeduction,false],['扣款後結算',s.settlement,false]])+'</section>';
  html+=table('已入帳扣款／沖回',['月份／入帳時間','類型','扣款／沖回','原因／備註','經辦人'],deductions,'','ledger-detail');
- html+='<p class="calculation">業績總額 '+esc(money(s.before))+' − 淨扣款 ('+esc(money(s.netDeduction))+') ＝ 扣款後結算 '+esc(money(s.settlement))+'。業績總額含公司帳、不含其他費用；其他費用由會計另計，非薪資總額。</p>';
+ html+='<p class="calculation">業績總額 '+esc(money(s.before))+' − 淨扣款 ('+esc(money(s.netDeduction))+') ＝ 扣款後結算 '+esc(money(s.settlement))+'。業績總額含公司帳與員購9折、不含其他費用；其他費用由會計另計，非薪資總額。</p>';
  return '<!doctype html><html lang="zh-Hant" data-my783-seq="'+Number(seq)+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>　</title><style>'+reportCss()+purchaseCss120()+'</style></head><body><main class="print-sheet">'+html+'</main></body></html>';
 }
 function reportCss(){return '@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;background:#fff;color:#284655;font:14px "Microsoft JhengHei","Noto Sans TC",sans-serif;line-height:1.45}body{overflow-wrap:anywhere}.print-sheet{padding:16px;max-width:1600px;margin:auto}.report-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;border-bottom:2px solid #34576b;padding-bottom:6px;margin-bottom:7px}.report-head h1{font-size:19px;font-weight:400;margin:0}.report-head p{margin:3px 0 0;color:#6f8593}.report-head time{font-size:12px;color:#6f8593}.print-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 9px}.print-summary>div{background:#f4f7f8;border:1px solid #cbd6dc;padding:7px;text-align:center;min-width:0}.print-summary span{display:block;color:#6f8593;font-size:12px}.print-summary b{display:block;color:#284655;font-size:16px;font-weight:400;font-variant-numeric:tabular-nums}.print-summary:has(>div:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}.print-summary b.high-value,.high-value{color:#c62828!important}section{margin-bottom:12px}h2{font-size:16px;font-weight:400;margin:0 0 4px}p.section-note,.calculation{font-size:12px;color:#718896;margin:0 0 7px}table{width:100%;border-collapse:collapse;table-layout:auto}th,td{padding:5px 6px;border:1px solid #b8c6ce;vertical-align:top;text-align:left;font-size:14px;font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere}th{background:#dfe7eb}tbody tr:nth-child(even) td{background:#f0f3f5}.money{min-width:114px;font-variant-numeric:tabular-nums}.deduction{color:#a43c35}.reversal{color:#2a7353}.empty{padding:12px;border:1px dashed #bccbd4;font-size:13px;color:#7a909e;margin:7px 0 12px}tr{break-inside:avoid}.sales-detail th:first-child{width:100px}.sales-detail th:nth-child(3){width:24%}.sales-detail th:nth-child(4){width:16%}.sales-detail th:last-child{width:15%}.calculation{border-top:1px solid #d6e0e5;padding-top:8px}.my784-mobile-wrap,.my784-mobile-hint{display:none}[hidden]{display:none!important} @media screen and (max-width:640px){ html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;max-width:100%;overflow-x:hidden} .print-sheet{padding:9px 8px} .report-head{display:block;padding-bottom:5px;margin-bottom:7px} .report-head h1{font-size:18px}.report-head time{display:block;margin-top:3px;font-size:12px}.report-head p{font-size:13px} .print-summary,.print-summary:has(>div:nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:9px}.print-summary>div{padding:6px 4px}.print-summary b{font-size:17px}.print-summary span{font-size:12px} section{margin-bottom:12px}h2{font-size:16px;margin:0 0 5px}p.section-note,.calculation{font-size:12px;line-height:1.45} .my784-full-table,.my784-full-note{display:none!important} .my784-mobile-hint{display:block;font-size:12px;line-height:1.4;margin:0 0 6px;color:#677f8d} .my784-mobile-wrap{display:block;width:100%;min-width:0} table.my784-mobile-list{display:table;width:100%;table-layout:fixed;border-collapse:collapse;border:1px solid #c6d2da;font-size:14px} .my784-mobile-list>thead{display:table-header-group}.my784-mobile-list>tbody{display:table-row-group} .my784-mobile-list>thead>tr,.my784-mobile-list>tbody>tr{display:table-row;border-radius:0;padding:0;margin:0} .my784-mobile-list th,.my784-mobile-list td{display:table-cell;font-size:14px;font-weight:400;line-height:1.4;padding:5px 5px;border:1px solid #cbd6de;vertical-align:middle;white-space:normal;overflow-wrap:anywhere} .my784-mobile-list th{padding:6px 5px;background:#e7eef2;color:#294a5e;white-space:nowrap} .my784-mobile-list td:before{display:none;content:none} .my784-mobile-list .my784-row{cursor:pointer} .my784-mobile-list .my784-row>td{background:#fff} .my784-mobile-list .my784-row.my784-stripe>td{background:#f2f5f7} .my784-mobile-list .my784-row.my784-open-row>td{background:#eaf3f8;border-bottom-color:#a3bdce} .my784-mobile-list .my784-col-date{width:47px}.my784-mobile-list .my784-col-net{width:100px}.my784-mobile-list .my784-col-returns{width:62px} .my784-mobile-list.my784-wide-returns .my784-col-returns{width:78px} .my784-mobile-list .my784-col-type{width:52px}.my784-mobile-list .my784-col-amount{width:86px} .my784-mobile-list.my784-ledger-detail .my784-col-type{width:58px} .my784-mobile-list.my784-external-detail .my784-col-amount{width:94px} .my784-mobile-list .my784-date{text-align:center;padding-left:1px;padding-right:1px;white-space:nowrap;font-variant-numeric:tabular-nums} .my784-toggle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:40px;width:100%;padding:0;border:0;border-radius:3px;background:transparent;color:inherit;font:inherit;font-size:14px;font-weight:400;line-height:1.25;cursor:pointer;touch-action:manipulation} .my784-toggle:focus-visible{outline:2px solid #315f79;outline-offset:-2px} .my784-chevron{font-size:12px;line-height:11px;color:#7491a1;transition:transform .15s}.my784-open-row .my784-chevron{transform:rotate(180deg)} .my784-clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.4;white-space:normal} .my784-mobile-list .my784-net,.my784-mobile-list .my784-returns,.my784-mobile-list .my784-amount{text-align:right;font-variant-numeric:tabular-nums} .my784-number{white-space:nowrap}.my784-return-note{display:block;font-size:12px;font-weight:400;line-height:1.35;color:#677e8c;margin-top:2px;white-space:nowrap;letter-spacing:0} .my784-type-note{display:block;font-size:12px;color:#94634c;line-height:1.3} .my784-mobile-list>tbody>tr.my784-extra-row>td{padding:7px 9px;background:#f6f9fb;border-top:0} .my784-extra-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0} .my784-extra-fields>div{display:grid;grid-template-columns:85px minmax(0,1fr);gap:8px;padding:4px 0;border-bottom:1px dashed #d6e0e6} .my784-extra-fields>div:last-child{border:0}.my784-extra-fields dt{font-size:13px;color:#69818f;font-weight:400}.my784-extra-fields dd{margin:0;font-size:14px;font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere} .my784-extra-fields .my784-return-note{white-space:normal}.empty{padding:8px;margin:5px 0 9px}.calculation{padding-top:7px} }@media print{html,body{font-size:12px;line-height:1.25}.print-sheet{padding:0;max-width:none;margin:0}.report-head h1{font-size:14px}.report-head p,.report-head time{font-size:12px}.print-summary{gap:4px;margin-bottom:6px}.print-summary>div{padding:4px}.print-summary b{font-size:13px}section{margin-bottom:8px}h2{font-size:14px}th,td{font-size:12px;padding:3px 4px}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}.report-head,h2,.print-summary{break-inside:avoid}h2{break-after:avoid}.empty{padding:8px}.money{min-width:0}.calculation{font-size:12px}}'}
@@ -26248,59 +26306,11 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
  .lb1191-picker .lb119-actions{margin-top:9px}
 }
 
-/* v1193: read-only, date-ordered activities beside the unchanged compact composer. */
-#lineBroadcastTab .lb1193-workspace{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start;min-width:0}
-#lineBroadcastTab .lb1193-main{display:grid;gap:20px;min-width:0}
-#lineBroadcastTab .lb1193-main>.lb119-section{min-width:0}
-#lineBroadcastTab .lb1193-upcoming{position:sticky;top:16px;align-self:start;min-width:0;border:1px solid var(--lb-line);border-radius:16px;background:#fff;overflow:hidden}
-#lineBroadcastTab .lb1193-upcoming-head{padding:17px 16px 12px;border-bottom:1px solid #e0e7ed;background:#fafbfc}
-#lineBroadcastTab .lb1193-upcoming-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
-#lineBroadcastTab .lb1193-upcoming-heading h3{min-width:0;font-size:17px;line-height:1.5;margin-top:7px;overflow-wrap:anywhere}
-#lineBroadcastTab .lb1193-upcoming-heading button{flex:0 0 auto;min-width:58px;min-height:44px!important;padding:9px 10px!important;font-size:14px!important}
-#lineBroadcastTab .lb1193-upcoming-head p{font-size:14px;line-height:1.55;color:#566d7d;margin:8px 0 0;overflow-wrap:anywhere}
-#lineBroadcastTab .lb1193-upcoming-head .lb1193-upcoming-saved{font-size:14px;margin-top:6px}
-#lineBroadcastTab .lb1193-upcoming-head .lb1193-upcoming-notice{padding:8px 10px;border-left:3px solid #cfab7a;background:#fff8ed;color:#80532d;border-radius:3px}
-#lineBroadcastTab .lb1193-upcoming-warnings{margin:8px 0 0;padding-left:18px;color:#80532d;font-size:14px;line-height:1.55}
-#lineBroadcastTab .lb1193-upcoming-warnings:empty{display:none}
-#lineBroadcastTab .lb1193-upcoming-warnings li{margin:3px 0;overflow-wrap:anywhere}
-#lineBroadcastTab .lb1193-upcoming-head .lb1193-upcoming-count{font-weight:600;color:#34566d;margin-top:10px}
-#lineBroadcastTab .lb1193-upcoming-count:empty{display:none}
-#lineBroadcastTab .lb1193-upcoming-body{min-width:0;max-height:640px;max-height:min(62dvh,680px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;outline-offset:-3px}
-#lineBroadcastTab .lb1193-upcoming-list{list-style:none;padding:0;margin:0;min-width:0}
-#lineBroadcastTab .lb1193-upcoming-row{padding:13px 15px;border-bottom:1px solid #e2e9ef;margin:0;min-width:0;background:#fff}
-#lineBroadcastTab .lb1193-upcoming-row:last-child{border-bottom:0}
-#lineBroadcastTab .lb1193-upcoming-row-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
-#lineBroadcastTab .lb1193-upcoming-row-head strong{flex:1;min-width:0;font-size:15px;font-weight:600;line-height:1.55;overflow-wrap:anywhere}
-#lineBroadcastTab .lb1193-upcoming-badge{flex:0 0 auto;max-width:52%;padding:2px 6px;border-radius:5px;background:#eef2f5;color:#526979;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-#lineBroadcastTab .lb1193-upcoming-badge.info{background:#edf4f9;color:#365f7b}
-#lineBroadcastTab .lb1193-upcoming-badge.success{background:#edf5f1;color:#416a56}
-#lineBroadcastTab .lb1193-upcoming-badge.warning{background:#fff4e7;color:#865b2d}
-#lineBroadcastTab .lb1193-upcoming-badge.danger{background:#fbefec;color:#944b3d}
-#lineBroadcastTab .lb1193-upcoming-row .lb1193-upcoming-title{font-size:14px;font-weight:500;line-height:1.55;color:#385568;overflow-wrap:anywhere;margin:5px 0 8px}
-#lineBroadcastTab .lb1193-upcoming-dates{display:grid;gap:4px;margin:0;font-size:14px;line-height:1.55}
-#lineBroadcastTab .lb1193-upcoming-dates>div{display:grid;grid-template-columns:70px minmax(0,1fr);gap:7px;min-width:0}
-#lineBroadcastTab .lb1193-upcoming-dates dt{font-size:14px;color:#566d7d}
-#lineBroadcastTab .lb1193-upcoming-dates dd{font-size:14px;color:#345369;min-width:0;margin:0;overflow-wrap:anywhere}
-#lineBroadcastTab .lb1193-upcoming-row .lb1193-upcoming-reason{font-size:14px;line-height:1.55;color:#64707a;overflow-wrap:anywhere;margin:8px 0 0}
-#lineBroadcastTab .lb1193-upcoming-status,#lineBroadcastTab .lb1193-upcoming-empty{padding:15px;margin:0;font-size:14px;line-height:1.65;color:#566d7d;overflow-wrap:anywhere}
-#lineBroadcastTab .lb1193-upcoming-status:empty{display:none}
-#lineBroadcastTab .lb1193-upcoming-status.is-warning{color:#80532d;background:#fff9f1}
-#lineBroadcastTab .lb1193-upcoming-foot{padding:10px 15px 12px;border-top:1px solid #e0e7ed;background:#fafbfc}
-#lineBroadcastTab .lb1193-upcoming-foot p{font-size:14px;line-height:1.55;color:#566d7d;margin:0;overflow-wrap:anywhere}
-#lineBroadcastTab .lb1193-upcoming-foot p+p:not(:empty){margin-top:5px}
-@media(max-width:1100px){
- #lineBroadcastTab .lb1193-workspace{grid-template-columns:minmax(0,1fr)}
- #lineBroadcastTab .lb1193-upcoming{position:static}
- #lineBroadcastTab .lb1193-upcoming-body{max-height:440px;max-height:min(52dvh,440px)}
-}
+/* v1201: one continuous compact page, without the duplicate monthly sidebar. */
+#lineBroadcastTab .lb1201-content{display:grid;gap:20px;min-width:0}
+#lineBroadcastTab .lb1201-content>.lb119-section{min-width:0}
 @media(max-width:640px){
- #lineBroadcastTab .lb1193-workspace,#lineBroadcastTab .lb1193-main{gap:16px}
- #lineBroadcastTab .lb1193-upcoming-head{padding:14px 14px 11px}
- #lineBroadcastTab .lb1193-upcoming-row{padding:12px 14px}
- #lineBroadcastTab .lb1193-upcoming-heading h3{font-size:17px}
-}
-@media(max-height:700px){
- #lineBroadcastTab .lb1193-upcoming{position:static}
+ #lineBroadcastTab .lb1201-content{gap:16px}
 }
 
 /* v1195: store, date/time, and recipient choices share one row when the form has room. */
@@ -26489,12 +26499,12 @@ root.StarredLineUpcomingCore1193=Object.freeze({BUILD,CATCHUP_BUILD,catchupReady
 
 </script>
 <script id="line-broadcast-v119-module">
-/* v1195 automatic catch-up compatibility and compact composer. Existing manual scheduling safeguards and picker ordering are retained. */
+/* v1201: remove the duplicate monthly reminder sidebar; retain automatic reminders, scheduling and picker ordering. */
 (function(){
 'use strict';
 const C=window.StarredLineBroadcastCore119,P=window.StarredLinePickerCore1191,U=window.StarredLineUpcomingCore1193,$=id=>document.getElementById(id);
 if(!C||!P||!U)throw Error('LINE 群發核心尚未載入。');
-const state={auth:'',bootstrap:null,settings:null,groups:[],stores:[],jobs:[],page:1,total:0,pageSize:20,filter:'all',loading:false,listSeq:0,bootSeq:0,navSeq:0,configDirty:false,dirty:false,editing:null,images:[],uploading:false,saving:false,review:null,intents:new Map(),uncertain:null,configIntent:null,selections:{lb119AutoGroups:[],lb119ManualGroups:[],lb119Stores:[]},manualStoreId:'',picker:null,orderScope:'',orders:{groupOrder:[],storeOrder:[]},orderNotice:'',drag:null,upcoming:null,upcomingSeq:0,upcomingLoading:false,upcomingStatus:'idle',upcomingMessage:''};
+const state={auth:'',bootstrap:null,settings:null,groups:[],stores:[],jobs:[],page:1,total:0,pageSize:20,filter:'all',loading:false,listSeq:0,bootSeq:0,navSeq:0,configDirty:false,dirty:false,editing:null,images:[],uploading:false,saving:false,review:null,intents:new Map(),uncertain:null,configIntent:null,selections:{lb119AutoGroups:[],lb119ManualGroups:[],lb119Stores:[]},manualStoreId:'',picker:null,orderScope:'',orders:{groupOrder:[],storeOrder:[]},orderNotice:'',drag:null};
 const current=()=>typeof currentUser!=='undefined'?currentUser:null;
 const identity=()=>current()?.adminSessionToken&&typeof isAdminLoginValid==='function'&&isAdminLoginValid()?String(current().id)+'|'+String(current().adminSessionToken):'';
 const access=()=>window.StarredPageAccess112;
@@ -26504,7 +26514,7 @@ const canWrite=()=>allowed()&&access().canWrite('lineBroadcast');
 const active=()=>$('lineBroadcastTab')?.classList.contains('active')===true;
 const uuid=()=>crypto.randomUUID();
 const say=(id,message='',type='')=>{const box=$(id);if(box){box.textContent=message;box.className='lb119-status'+(type?' '+type:'');}};
-function api(action,body){if(!canWrite()&&!['bootstrap119','list119','preview119','upcoming1193'].includes(action))return Promise.reject(Error('目前帳號沒有 LINE 群發操作權限。'));return window.starredApi('line_broadcast_'+action,body||{}).then(C.checkReply);}
+function api(action,body){if(!canWrite()&&!['bootstrap119','list119','preview119'].includes(action))return Promise.reject(Error('目前帳號沒有 LINE 群發操作權限。'));return window.starredApi('line_broadcast_'+action,body||{}).then(C.checkReply);}
 function summaryNames(ids){return C.groupNames(ids,state.groups).join('、');}
 function selectedGroups(container){return (state.selections[container]||[]).slice();}
 function sessionRead(key){try{return window.StarredStorage89?.session.getItem(key)||'';}catch(_){return '';}}
@@ -26534,7 +26544,6 @@ function syncControls(){
  for(const id of ['lb119PickAutoGroups','lb119PickAutoStores','lb119PickManualGroups','lb119PickManualStore'])if($(id))$(id).disabled=!enabled||locked;
  if($('lb119PhotoInput'))$('lb119PhotoInput').disabled=!enabled||locked||state.images.length>=C.LIMITS.images;
  if($('lb119Refresh'))$('lb119Refresh').disabled=state.loading||locked;
- if($('lb1193UpcomingRefresh'))$('lb1193UpcomingRefresh').disabled=!allowed()||state.loading||state.upcomingLoading;
  if($('lb119ReviewAccept'))$('lb119ReviewAccept').disabled=state.saving||!$('lb119ReviewCheck')?.checked;
  if($('lb119ReviewClose'))$('lb119ReviewClose').disabled=state.saving;
  if($('lb119ConfirmAccept'))$('lb119ConfirmAccept').disabled=state.saving;
@@ -26572,7 +26581,7 @@ function planningIssues1195(config){
 }
 function healthResult1195(config){
  const result=String(config?.lastResult||'');
- if(result==='排程檢查完成，部分活動需要核對'&&Array.isArray(config?.planningWarnings)&&config.planningWarnings.length&&!planningIssues1195(config).length)return '前次檢查使用舊提醒規則；目前提醒狀態請見左側活動清單。';
+ if(result==='排程檢查完成，部分活動需要核對'&&Array.isArray(config?.planningWarnings)&&config.planningWarnings.length&&!planningIssues1195(config).length)return '前次檢查使用舊提醒規則；請以下方預約與發送紀錄確認目前狀態。';
  return result;
 }
 function healthText(config){
@@ -26588,74 +26597,9 @@ function healthText(config){
  if(issue)message+='\n需處理：'+([issue.storeName,issue.title].filter(Boolean).join('｜')||'活動提醒')+'：'+String(issue.message||'活動資料需要確認。');
  return message;
 }
-function upcomingNotice1193(r){
- const s=r.settingsSummary,c=r.configuration;
- if(!c.schemaReady||r.settingsVersion===null||s.sendTime===null)return '提醒設定尚未完整讀取，清單中的時間需先確認。';
- if(!s.enabled)return '自動提醒尚未啟用，以下時間僅供預計參考。';
- const missing=[];if(!c.lineReady)missing.push('LINE 發送設定');if(!c.cronConfigured)missing.push('背景排程設定');if(!c.catalogReady)missing.push('活動資料連線');
- if(missing.length)return missing.join('、')+'尚未完成；清單不代表已可自動發送。';
- if(!c.workerRunning)return '背景排程尚未回報正常執行，請先確認執行狀態。';
- return '';
-}
-function upcomingWarnings1193(r,notice){
- const duplicates=new Set(notice?[notice]:[]),s=r.settingsSummary,c=r.configuration;
- if(notice&&(!c.schemaReady||r.settingsVersion===null||s.sendTime===null)){
-  duplicates.add('群發設定尚未完整安裝，本清單不會建立或啟動提醒。');
-  duplicates.add('群發排程或紀錄資料尚未完整安裝，無法確認哪些活動已排程。');
-  duplicates.add('尚未取得完整的群發設定，預計時間尚未確定。');
- }
- if(notice&&!s.enabled)duplicates.add('自動提醒目前未啟用；清單顯示的時間來自已儲存設定。');
- if(notice&&(!c.lineReady||!c.cronConfigured||!c.catalogReady||!c.workerRunning))duplicates.add('LINE 群組、連線或背景排程仍需確認；預計時間不代表已成功排程。');
- return [...new Set(r.warnings)].filter(message=>!duplicates.has(message));
-}
-function renderUpcoming1193(){
- const list=$('lb1193UpcomingList');if(!list)return;
- list.replaceChildren();$('lb1193UpcomingRange').textContent='活動日期範圍尚未讀取';$('lb1193UpcomingCount').textContent='';$('lb1193UpcomingUpdated').textContent='';$('lb1193UpcomingWarnings').replaceChildren();
- const status=$('lb1193UpcomingStatus'),empty=$('lb1193UpcomingEmpty'),note=$('lb1193UpcomingNotice');
- status.textContent='';status.className='lb1193-upcoming-status';empty.textContent='';empty.hidden=true;note.textContent='';note.hidden=true;
- $('lb1193UpcomingBody').setAttribute('aria-busy',state.upcomingLoading?'true':'false');
- if(state.upcomingStatus!=='ready'||!state.upcoming){
-  status.textContent=state.upcomingMessage||'讀取設定後，會列出未來一個月的活動提醒。';
-  if(['error','unsupported','unavailable'].includes(state.upcomingStatus))status.classList.add('is-warning');
-  $('lb1193UpcomingRefresh').textContent=state.upcomingStatus==='error'?'重試':state.upcomingStatus==='unsupported'?'重新檢查':'更新';syncControls();return;
- }
- const r=state.upcoming,items=U.visibleItems(r);
- $('lb1193UpcomingRefresh').textContent='更新';$('lb1193UpcomingRange').textContent='活動日期 '+U.dateLabel(r.range.start)+' — '+U.dateLabel(r.range.lastIncluded);
- $('lb1193UpcomingCount').textContent='共 '+items.length+' 筆活動';$('lb1193UpcomingUpdated').textContent='更新於 '+C.formatDateTime(r.asOf)+'｜台灣時間';
- const notice=upcomingNotice1193(r);note.textContent=notice;note.hidden=!notice;
- $('lb1193UpcomingWarnings').innerHTML=upcomingWarnings1193(r,notice).map(message=>'<li>'+C.esc(message)+'</li>').join('');
- if(!items.length){empty.hidden=false;empty.textContent='這段活動日期內，沒有尚待提醒或需要確認的活動。已完成發送與未套用門市的活動不列入。';}
- list.innerHTML=items.map(item=>{
-  const store=[item.storeName,item.floor].filter(Boolean).join('｜')||'門市待確認';
-  const activity=U.dateLabel(item.activityStart)+(item.activityEnd&&item.activityEnd!==item.activityStart?' — '+U.dateLabel(item.activityEnd):'');
-  const catchupPending=U.catchupReady(r)&&item.catchup1195===true&&item.status==='projected';
-  const sendTime=catchupPending?U.dateLabel(item.catchupOn1195)+'・今天補提醒，待排程處理':item.sendAt?C.formatDateTime(item.sendAt):'待確認';
-  return '<li class="lb1193-upcoming-row"'+(item.reason&&item.section!=='attention'?' title="'+C.esc(item.reason)+'"':'')+'><div class="lb1193-upcoming-row-head"><strong>'+C.esc(store)+'</strong><span class="lb1193-upcoming-badge '+C.esc(item.statusTone)+'">'+C.esc(item.statusLabel)+'</span></div><p class="lb1193-upcoming-title">'+C.esc(item.title||'未命名活動')+'</p><dl class="lb1193-upcoming-dates"><div><dt>活動日期</dt><dd>'+C.esc(activity)+'</dd></div><div><dt>'+C.esc(U.timeLabel(item))+'</dt><dd>'+C.esc(sendTime)+'</dd></div></dl>'+(item.reason&&item.section==='attention'?'<p class="lb1193-upcoming-reason">'+C.esc(item.reason)+'</p>':'')+'</li>';
- }).join('');
- syncControls();
-}
-function resetUpcoming1193(status='idle',message=''){
- state.upcomingSeq++;state.upcoming=null;state.upcomingLoading=false;state.upcomingStatus=status;state.upcomingMessage=message;renderUpcoming1193();
-}
-async function loadUpcoming1193(){
- if(!allowed())return;
- if(!state.bootstrap){resetUpcoming1193('unavailable','請先讀取群發設定，再更新活動提醒清單。');return;}
- if(state.bootstrap.upcomingBuild1193!==U.BUILD){resetUpcoming1193('unsupported','活動清單功能需要更新後端程式；完成更新後，請按「重新檢查」。現有群發功能仍可使用。');return;}
- const auth=identity(),seq=++state.upcomingSeq;state.upcoming=null;state.upcomingLoading=true;state.upcomingStatus='loading';state.upcomingMessage='正在讀取活動與提醒時間…';renderUpcoming1193();
- try{
-  const r=await api('upcoming1193',{});if(seq!==state.upcomingSeq||auth!==identity()||!allowed())return;
-  U.validResponse(r);state.upcoming=r;state.upcomingStatus='ready';state.upcomingMessage='';renderUpcoming1193();
- }catch(error){
-  if(seq===state.upcomingSeq&&auth===identity()&&allowed()){state.upcoming=null;state.upcomingStatus='error';state.upcomingMessage='活動提醒清單暫時無法讀取，請重試。';renderUpcoming1193();}
- }finally{if(seq===state.upcomingSeq&&auth===identity()){state.upcomingLoading=false;syncControls();$('lb1193UpcomingBody')?.setAttribute('aria-busy','false');}}
-}
-function refreshUpcoming1193(){
- if(!state.bootstrap||state.upcomingStatus==='unsupported'||state.upcomingStatus==='unavailable')return load();
- return loadUpcoming1193();
-}
 async function load(){
  if(!allowed()||state.loading)return;
- const auth=identity(),seq=++state.bootSeq;state.loading=true;resetUpcoming1193('loading','正在讀取已儲存的提醒設定…');syncControls();say('lb119Status','正在讀取群組、排程與背景執行狀態…');
+ const auth=identity(),seq=++state.bootSeq;state.loading=true;syncControls();say('lb119Status','正在讀取群組、排程與背景執行狀態…');
  const manualGroups=selectedGroups('lb119ManualGroups'),autoGroups=selectedGroups('lb119AutoGroups'),storeSelection=state.selections.lb119Stores.slice();
  try{
   const r=await api('bootstrap119',{page:1});
@@ -26664,8 +26608,8 @@ async function load(){
   r.jobs.forEach(C.validateJob);state.auth=auth;state.bootstrap=r;state.groups=r.groups;state.stores=r.stores;ensureOrders1191();state.jobs=r.jobs;state.total=Number(r.total)||0;state.page=Number(r.page)||1;state.pageSize=Number(r.pageSize)||20;state.filter='all';$('lb119Filter').value='all';
   if(!state.configDirty)applySettings(r.settings);else{renderGroups('lb119AutoGroups',autoGroups);renderStores(storeSelection);if(r.settings.version!==state.settings?.version)say('lb119ConfigStatus','提醒設定已由其他人變更；目前未儲存內容已保留。儲存前請先核對最新設定。','error');}
   renderGroups('lb119ManualGroups',manualGroups);renderJobs();renderAutomaticRule1195();if(state.picker)renderPicker1191();
-  say('lb119Status',healthText(r.configuration),r.ready&&!planningIssues1195(r.configuration).length&&!/未完成|失敗|錯誤|需要核對|未能/.test(healthResult1195(r.configuration))?'success':'error');void loadUpcoming1193();
- }catch(error){if(seq===state.bootSeq&&auth===identity()){say('lb119Status','讀取失敗：'+String(error?.message||error),'error');resetUpcoming1193('unavailable','群發設定尚未讀取完成，請按「更新」再試一次。');}}
+  say('lb119Status',healthText(r.configuration),r.ready&&!planningIssues1195(r.configuration).length&&!/未完成|失敗|錯誤|需要核對|未能/.test(healthResult1195(r.configuration))?'success':'error');
+ }catch(error){if(seq===state.bootSeq&&auth===identity()){say('lb119Status','讀取失敗：'+String(error?.message||error),'error');}}
  finally{if(seq===state.bootSeq){state.loading=false;syncControls();}}
 }
 async function loadJobs(page=1){
@@ -26926,7 +26870,7 @@ async function saveSettings(){
   const meta=payload.enabled?'群組：'+summaryNames(payload.groupIds)+'\n時間：活動開始前 5 天 '+payload.sendTime+'（台灣時間）\n門市：'+(payload.storeIds.length?payload.storeIds.map(id=>state.stores.find(s=>Number(s.id)===id)?.name||'').join('、'):'全部門市')+'\n\n將依活動清單建立提醒，門市名稱放在訊息最上方。'+automaticRule1195():'確定要停用活動自動提醒嗎？手動建立的預約訊息仍依各筆設定處理。';
   openConfirm('核對活動提醒設定',meta,'確認儲存設定',async()=>{
    const auth=identity();setBusy(true);say('lb119ConfirmStatus','正在儲存設定…');
-   try{const r=await api('settings_save119',{...payload,requestId});if(auth!==identity())return;if(!r.settings||!Number.isInteger(r.settings.version))throw Error('設定回應不完整。');applySettings(r.settings);state.configIntent=null;$('lb119ConfirmDialog').close();say('lb119ConfigStatus','活動提醒設定已儲存。','success');void loadUpcoming1193();await loadJobs(1);}
+   try{const r=await api('settings_save119',{...payload,requestId});if(auth!==identity())return;if(!r.settings||!Number.isInteger(r.settings.version))throw Error('設定回應不完整。');applySettings(r.settings);state.configIntent=null;$('lb119ConfirmDialog').close();say('lb119ConfigStatus','活動提醒設定已儲存。','success');await loadJobs(1);}
    catch(error){if(auth===identity())say('lb119ConfirmStatus','尚未確認成功：'+String(error?.message||error)+'\n設定內容已保留，請用同一按鈕重試。','error');}
    finally{setBusy(false);}
   });
@@ -26936,7 +26880,7 @@ function cancelJob(id){
  const j=state.jobs.find(x=>String(x.id)===String(id));if(!j||!['draft','scheduled'].includes(j.status))return;
  const requestId=uuid();openConfirm('取消這筆訊息',j.title+'\n群組：'+summaryNames(j.groupIds)+'\n預約：'+C.formatDateTime(j.scheduledAt)+'（台灣時間）\n\n取消後保留紀錄，尚未開始的發送會停止。','確認取消',async()=>{
   const auth=identity();setBusy(true);say('lb119ConfirmStatus','正在取消…');
-  try{const r=await api('cancel119',{jobId:j.id,expectedVersion:j.version,requestId});if(auth!==identity())return;C.validateJob(r.job);$('lb119ConfirmDialog').close();say('lb119ListStatus','排程已取消。','success');void loadUpcoming1193();await loadJobs(state.page);}
+  try{const r=await api('cancel119',{jobId:j.id,expectedVersion:j.version,requestId});if(auth!==identity())return;C.validateJob(r.job);$('lb119ConfirmDialog').close();say('lb119ListStatus','排程已取消。','success');await loadJobs(state.page);}
   catch(error){if(auth===identity())say('lb119ConfirmStatus','尚未確認取消成功：'+String(error?.message||error)+'\n請使用同一按鈕核對結果。','error');}
   finally{setBusy(false);}
  });
@@ -26952,7 +26896,7 @@ function viewJob(id){
 }
 function clearPrivate(){
  closePicker1191(true);state.selections={lb119AutoGroups:[],lb119ManualGroups:[],lb119Stores:[]};state.manualStoreId='';state.orderScope='';state.orders={groupOrder:[],storeOrder:[]};state.orderNotice='';state.drag=null;
- state.confirmAction=null;resetUpcoming1193();
+ state.confirmAction=null;
  state.bootSeq++;state.listSeq++;state.navSeq++;state.auth='';state.bootstrap=null;state.settings=null;state.groups=[];state.stores=[];state.jobs=[];state.images=[];state.editing=null;state.review=null;state.uncertain=null;state.configIntent=null;state.intents.clear();state.dirty=false;state.configDirty=false;state.saving=false;state.uploading=false;state.loading=false;
  for(const id of ['lb119ReviewDialog','lb119ConfirmDialog','lb119DetailsDialog'])if($(id)?.open)$(id).close();
  if($('lb119Title')){['lb119Title','lb119StoreName','lb119Text','lb119ScheduledAt'].forEach(id=>$(id).value='');['lb119AutoGroups','lb119Stores','lb119ManualGroups','lb119Photos','lb119JobRows','lb119Deliveries','lb119DetailsPreview','lb119ReviewPreview','lb119ReviewMeta','lb119DetailsMeta','lb119ConfirmContent','lb119EditingNote','lb119ConfigStatus','lb119ComposeStatus','lb119ListStatus','lb119ReviewStatus','lb119ConfirmStatus','lb119PickerSelectionHint','lb119PickerCount','lb119PickerResult'].forEach(id=>$(id)?.replaceChildren());headline();
@@ -26980,13 +26924,7 @@ function mount(){
  <div class="lb119-shell">
   <header class="lb119-heading"><div><span class="lb119-kicker">LINE MESSAGES</span><h2>LINE 群發</h2><p>活動提前提醒、預約訊息，都發送到你指定的群組。</p></div><button type="button" class="lb119-secondary" id="lb119Refresh">重新整理</button></header>
   <div class="lb119-status" id="lb119Status" role="status" aria-live="polite">請先讀取群發設定。</div>
-  <div class="lb1193-workspace">
-   <aside class="lb1193-upcoming" aria-labelledby="lb1193UpcomingTitle">
-    <header class="lb1193-upcoming-head"><div class="lb1193-upcoming-heading"><h3 id="lb1193UpcomingTitle">未來一個月活動提醒</h3><button type="button" class="lb119-secondary" id="lb1193UpcomingRefresh" aria-label="更新活動提醒清單">更新</button></div><p id="lb1193UpcomingRange">活動日期範圍尚未讀取</p><p class="lb1193-upcoming-saved">依已儲存設定顯示；此處僅供查看。</p><p class="lb1193-upcoming-notice" id="lb1193UpcomingNotice" hidden></p><ul class="lb1193-upcoming-warnings" id="lb1193UpcomingWarnings"></ul><p class="lb1193-upcoming-count" id="lb1193UpcomingCount"></p></header>
-    <div class="lb1193-upcoming-body" id="lb1193UpcomingBody" aria-busy="false" tabindex="0" aria-label="活動提醒清單"><p class="lb1193-upcoming-status" id="lb1193UpcomingStatus" role="status" aria-live="polite">讀取設定後，會列出未來一個月的活動提醒。</p><p class="lb1193-upcoming-empty" id="lb1193UpcomingEmpty" hidden></p><ol class="lb1193-upcoming-list" id="lb1193UpcomingList"></ol></div>
-    <footer class="lb1193-upcoming-foot"><p>依活動開始日期排序，時間皆為台灣時間。</p><p id="lb1193UpcomingUpdated"></p></footer>
-   </aside>
-   <div class="lb1193-main">
+  <div class="lb1201-content">
   <section class="lb119-section" id="lb119AutoSection" aria-labelledby="lb119AutoTitle">
    <div class="lb119-section-head"><div><h3 id="lb119AutoTitle">活動前 5 天提醒</h3><p>依活動清單自動帶入門市、活動內容與照片。</p></div><span class="lb119-chip" id="lb119AutoState">未啟用</span></div>
    <div class="lb119-grid">
@@ -27011,14 +26949,12 @@ function mount(){
    </div><div class="lb119-status" id="lb119ComposeStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-secondary" id="lb119Clear" disabled>清空內容</button><button type="button" class="lb119-secondary" id="lb119DraftSave" disabled>儲存草稿</button><button type="button" class="lb119-primary" id="lb119Schedule" disabled>預覽並設定排程</button></div>
   </section>
   <section class="lb119-section" aria-labelledby="lb119JobsTitle"><div class="lb119-section-head"><div><h3 id="lb119JobsTitle">預約與發送紀錄</h3><p>待發送訊息可修改或取消；「LINE 已接受」不代表群組成員已閱讀。</p></div></div><div class="lb119-filter"><label>訊息狀態<select id="lb119Filter"><option value="all">全部紀錄</option><option value="draft">草稿</option><option value="scheduled">待發送</option><option value="sent">LINE 已接受</option><option value="failed">失敗／待核對</option><option value="cancelled">已取消</option></select></label><p class="lb119-muted" id="lb119ListCount">尚未讀取</p></div><div class="lb119-status" id="lb119ListStatus" role="status" aria-live="polite"></div><div class="lb119-table-wrap"><table class="lb119-table"><thead><tr><th scope="col">發送時間</th><th scope="col">訊息</th><th scope="col">指定群組</th><th scope="col">狀態</th><th scope="col">操作</th></tr></thead><tbody id="lb119JobRows"><tr><td colspan="5"><div class="lb119-empty">尚未讀取排程。</div></td></tr></tbody></table></div><div class="lb119-pagination"><button type="button" class="lb119-secondary" id="lb119Prev" disabled>上一頁</button><span id="lb119PageText">—</span><button type="button" class="lb119-secondary" id="lb119Next" disabled>下一頁</button></div></section>
-   </div>
   </div>
  </div>`;admin.append(panel);
  document.body.insertAdjacentHTML('beforeend',`
  <dialog id="lb119ReviewDialog" class="lb119-dialog" aria-labelledby="lb119ReviewTitle"><div class="lb119-dialog-shell"><header><h3 id="lb119ReviewTitle">核對預約群發</h3><p>請確認群組、時間與完整訊息。</p></header><div class="lb119-dialog-body"><dl class="lb119-review-meta" id="lb119ReviewMeta"></dl><div class="lb119-phone" id="lb119ReviewPreview"></div><p class="lb119-muted">訊息預覽；LINE 會依裝置調整排版。</p><label class="lb119-confirm-check"><input type="checkbox" id="lb119ReviewCheck">我已核對群組、發送時間與訊息內容。</label></div><footer><div class="lb119-status" id="lb119ReviewStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-secondary" id="lb119ReviewClose">返回修改</button><button type="button" class="lb119-primary" id="lb119ReviewAccept" disabled>確認建立排程</button></div></footer></div></dialog>
  <dialog id="lb119ConfirmDialog" class="lb119-dialog" aria-labelledby="lb119ConfirmTitle"><div class="lb119-dialog-shell"><header><h3 id="lb119ConfirmTitle">確認設定</h3></header><div class="lb119-dialog-body"><p id="lb119ConfirmContent" style="white-space:pre-wrap;overflow-wrap:anywhere"></p></div><footer><div class="lb119-status" id="lb119ConfirmStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-secondary" id="lb119ConfirmClose">返回</button><button type="button" class="lb119-primary" id="lb119ConfirmAccept">確認</button></div></footer></div></dialog>
  <dialog id="lb119DetailsDialog" class="lb119-dialog" aria-labelledby="lb119DetailsTitle"><div class="lb119-dialog-shell"><header><h3 id="lb119DetailsTitle">訊息紀錄</h3></header><div class="lb119-dialog-body"><dl class="lb119-review-meta" id="lb119DetailsMeta"></dl><div class="lb119-phone" id="lb119DetailsPreview"></div><p class="lb119-muted">以上為內容示意；活動照片可能在 LINE 中分段呈現，順序依發送紀錄。</p><ul class="lb119-deliveries" id="lb119Deliveries"></ul><p class="lb119-muted">LINE 已接受僅代表訊息請求已被接受，不是已讀回條。</p></div><footer><div class="lb119-actions"><button type="button" class="lb119-secondary" id="lb119DetailsClose">關閉</button></div></footer></div></dialog>`);
- $('lb1193UpcomingRefresh').addEventListener('click',refreshUpcoming1193);
  $('lb119Refresh').addEventListener('click',load);$('lb119ConfigSave').addEventListener('click',saveSettings);$('lb119DraftSave').addEventListener('click',saveDraft);$('lb119Schedule').addEventListener('click',previewSchedule);$('lb119Clear').addEventListener('click',()=>resetComposer(true));$('lb119PhotoInput').addEventListener('change',e=>uploadPhotos(e.target.files));
  $('lb119AllStores').addEventListener('change',()=>{selectionSummary1191('lb119Stores',state.selections.lb119Stores,'stores',$('lb119AllStores').checked);});
  $('lb119StoreName').addEventListener('input',()=>{state.manualStoreId='';headline();});$('lb119Text').addEventListener('input',()=>$('lb119TextCount').textContent=$('lb119Text').value.length+'／4000 字');
@@ -27047,7 +26983,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 
 <style id="employee-purchase-v120-style">
-/* v120: employee purchases; scoped to this feature only. */
+/* v120.1: employee purchases; scoped to this feature only. */
 #orderPage .order-entry-panel>.order-title-row{display:flex!important;align-items:flex-start!important;justify-content:space-between!important;gap:12px!important;flex-wrap:nowrap!important}
 #orderPage .order-entry-panel>.order-title-row>div{min-width:0}
 #employeePurchaseButton120{flex:0 0 auto!important;width:auto!important;min-width:78px!important;min-height:44px!important;padding:10px 16px!important;font-size:15px!important;white-space:nowrap!important;border-color:#b9cbd6!important;background:#f3f7fa!important;color:#31566d!important}
@@ -27160,12 +27096,27 @@ body.ep120-lock{overflow:hidden!important}
  .ep120-data{grid-template-columns:1fr}.ep120-data>div.ep120-wide{grid-column:auto}
  .ep120-heading h2{font-size:21px}.ep120-pagination{gap:8px}
 }
+
+.ep120 .ep120-form-version{display:inline-block;vertical-align:middle;margin-left:5px;font-size:12px;font-weight:400;line-height:1.5;color:#54758a;white-space:nowrap}
+/* Delivery is fixed information, not a disabled editable control. */
+.ep120 .ep120-fixed{display:flex;align-items:center;min-height:44px;margin:0;padding:10px 0;font-size:15px;line-height:1.55;color:#294c60;font-weight:400}
+#employeePurchaseConsent1201{z-index:340000}
+.ep120-dialog.ep120-consent-dialog{width:min(470px,100%)}
+.ep120-consent-dialog .ep120-head h2{font-size:22px;margin:3px 0 0}
+.ep120-consent-dialog .ep120-scroll{padding-top:20px;padding-bottom:24px}
+.ep120-consent-dialog .ep120-scroll p{font-size:16px;line-height:1.8;color:#294c60;margin:0}
+.ep120-consent-dialog .ep120-foot{gap:10px}
+.ep120-consent-dialog .ep120-foot button{min-width:112px}
+.ep120-open>.ep120-amount small{font-size:14px;color:#496b80}
+.ep120-open>.ep120-row-state small{font-size:14px;line-height:1.6}
 </style>
 <script id="employee-purchase-v120-module">
-/* v120 employee purchases: own shipping form, isolated intent, financial list and source details. */
+/* v120.1 employee purchases: delivery store, discount consent, immutable original receipts. */
 (function(){
 'use strict';
 const BUILD='20261203-employee-purchase-v120';
+const FEATURE_BUILD='20261203-employee-purchase-v1201';
+const FORM_BUILD='20261203-employee-purchase-ui-v1202';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>'$'+Number(v||0).toLocaleString('zh-TW');
@@ -27174,7 +27125,7 @@ const dateOK=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00
 const uuidOK=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v||''));
 const fingerprintOK=v=>/^[0-9a-f]{64}$/.test(String(v||''));
 const photoDataOK=v=>/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(String(v||''))&&v.length<=1400000;
-const state={actor:'',ready:false,bootstrap:null,bootstrapSeq:0,busy:false,photosBusy:false,photoSeq:0,draft:null,receiverEdited:false,photos:[],intent:null,view:'form',lastFocus:null,storageWarning:false,detail:null,detailSeq:0,detailFocus:null,saveTimer:0};
+const state={actor:'',ready:false,bootstrap:null,bootstrapSeq:0,busy:false,photosBusy:false,photoSeq:0,draft:null,receiverEdited:false,photos:[],intent:null,view:'form',lastFocus:null,storageWarning:false,detail:null,detailSeq:0,detailFocus:null,saveTimer:0,legacyDraft:null,consentOpen:false,consentFocus:null,consentActor:'',consentPrevious:''};
 const lists={own:{rows:[],total:0,page:1,pageSize:10,seq:0,ready:false,auth:'',writing:false},admin:{rows:[],total:0,page:1,pageSize:30,seq:0,ready:false,auth:'',writing:false}};
 function profile(){return typeof getCurrentLineUser==='function'?getCurrentLineUser()||{}:{};}
 function identity(){const v=window.starredVerifiedLineUser||{},p=profile();return v.isEnabled===false||p.enabled===false?'':String(v.lineUserId||p.id||'');}
@@ -27187,19 +27138,30 @@ function source(row){return row?.sourceType==='employee_purchase';}
 function deductionLabel(row){return source(row)?(row.type==='reversal'?'員購沖回':'員購'):(row.type==='reversal'?'沖回（加回）':'核准扣款');}
 function deductionLink(row,scope){return source(row)&&uuidOK(row.purchaseId)?'<button type="button" class="ep120-ledger-link" data-ep120-detail="'+esc(row.purchaseId)+'" data-ep120-scope="'+esc(scope||'own')+'">'+esc(deductionLabel(row))+'</button>':esc(deductionLabel(row));}
 function statusLabel(row){return row.status==='shipped'?'已寄出・完成':row.status==='cancelled'?'已取消':'待寄出';}
+function storeDelivery(row){return row?.deliveryDestination==='store';}
+function discountLabel(row){return storeDelivery(row)?Number(row.discountPercent)===90?'9 折':Number(row.discountPercent)===75?'75 折':'折扣未確認':'舊制員購';}
+function salesPolicyLabel(row){
+ if(!storeDelivery(row))return '舊制員購不列入業績';
+ if(Number(row.discountPercent)===75)return '75 折不列入業績';
+ if(row.status==='cancelled')return '已取消・不列入業績';
+ return row.status==='shipped'?String(row.salesMonth||row.deductionMonth||'')+' 列入業績':'寄出當月列入業績';
+}
+function featureReady(){return state.ready&&state.bootstrap?.featureBuild===FEATURE_BUILD&&state.bootstrap?.featureReady===true;}
+
 function ownKey(kind,actor=state.actor){return 'starred_employee_purchase_v120_'+kind+'_'+actor;}
 function readStored(kind){try{return JSON.parse(window.StarredStorage89.session.getItem(ownKey(kind))||'null');}catch(_){return null;}}
 function writeStored(kind,value){if(!state.actor)return false;try{const ok=window.StarredStorage89.session.setItem(ownKey(kind),JSON.stringify(value));if(ok===false)state.storageWarning=true;return ok!==false;}catch(_){state.storageWarning=true;return false;}}
 function removeStored(kind){try{window.StarredStorage89.session.removeItem(ownKey(kind));}catch(_){}}
-function blankDraft(){return {orderDate:'',storeId:'',receiverName:employeeName(),receiverPhone:'',county:'',district:'',addressDetail:'',productContent:'',note:'',totalAmount:''};}
-function collect(){const d=state.draft||blankDraft();for(const key of ['storeId','receiverName','receiverPhone','county','district','addressDetail','productContent','note','totalAmount']){const node=$('ep120-'+key);if(node)d[key]=String(node.value||'');}state.draft=d;return d;}
-function saveDraft(){clearTimeout(state.saveTimer);if(!state.actor||state.actor!==identity()||!state.draft)return;collect();writeStored('draft',{actor:state.actor,draft:state.draft,photos:state.photos});}
+function blankDraft(){return {orderDate:'',storeId:'',receiverName:employeeName(),receiverPhone:'',productContent:'',note:'',discountPercent:'',discountConsent75:false,totalAmount:''};}
+function collect(){const d=state.draft||blankDraft();for(const key of ['storeId','receiverName','receiverPhone','productContent','note','discountPercent','totalAmount']){const node=$('ep120-'+key);if(node)d[key]=String(node.value||'');}state.draft=d;return d;}
+function saveDraft(){clearTimeout(state.saveTimer);if(!state.actor||state.actor!==identity()||!state.draft)return;collect();writeStored('draft',{actor:state.actor,formVersion:'v1201',draft:state.draft,photos:state.photos,legacyDraft:state.legacyDraft});}
 function saveIntent(){if(state.intent)return writeStored('intent',state.intent);removeStored('intent');return true;}
 function message(id,text,bad=false,success=false){const node=$(id);if(!node)return;node.textContent=text||'';node.classList.toggle('error',!!bad);node.classList.toggle('success',!!success);node.hidden=!text;}
-function lockBody(){document.body.classList.toggle('ep120-lock',!$('employeePurchaseModal120')?.hidden||!$('employeePurchaseDetail120')?.hidden);}
+function lockBody(){document.body.classList.toggle('ep120-lock',!$('employeePurchaseModal120')?.hidden||!$('employeePurchaseDetail120')?.hidden||state.consentOpen);}
 function safePhoto(url){try{const u=new URL(String(url||'')),api=new URL(STARRED_LINE_API_URL);return u.protocol==='https:'&&u.origin===api.origin&&u.pathname.startsWith('/storage/v1/object/sign/employee-purchase-photos/')?u.href:'';}catch(_){return '';}}
 function validatedPurchase(row,scope){
  if(!row||!uuidOK(row.id)||!['pending','shipped','cancelled'].includes(row.status)||!Number.isSafeInteger(row.version)||row.version<1||!dateOK(String(row.orderDate||''))||!Number.isSafeInteger(row.totalAmount)||row.totalAmount<1||row.totalAmount>10000000||row.deliveryMethod!=='company_shipping'||!row.employeeLineUserId||!row.employeeName)throw new Error('員購資料不完整，請重新整理後再查看。');
+ if(storeDelivery(row)&&(![90,75].includes(row.discountPercent)||row.salesEligible!==(row.discountPercent===90)||(row.discountPercent===75&&row.discountConsent75!==true)))throw new Error('員購折扣與業績規則不一致，請重新讀取。');
  if(scope==='own'&&String(row.employeeLineUserId)!==identity())throw new Error('員購人員不一致，已停止顯示。');
  if(row.status==='shipped'&&(!/^\d{4}-\d{2}$/.test(String(row.deductionMonth||''))||!row.shippedAt))throw new Error('員購扣款月份尚未確認，請重新讀取。');
  return row;
@@ -27213,31 +27175,86 @@ async function api(action,payload={},timeout=30000){
 }
 function resetForActor(){
  const actor=identity();if(state.actor===actor)return;
- clearTimeout(state.saveTimer);state.bootstrapSeq++;state.photoSeq++;state.detailSeq++;state.ready=false;state.bootstrap=null;state.busy=false;state.photosBusy=false;state.actor=actor;state.draft=blankDraft();state.receiverEdited=false;state.photos=[];state.intent=null;state.storageWarning=false;state.detail=null;
+ clearTimeout(state.saveTimer);state.bootstrapSeq++;state.photoSeq++;state.detailSeq++;state.ready=false;state.bootstrap=null;state.busy=false;state.photosBusy=false;state.actor=actor;state.draft=blankDraft();state.receiverEdited=false;state.photos=[];state.intent=null;state.storageWarning=false;state.detail=null;state.legacyDraft=null;hideConsent();
  for(const scope of ['own','admin']){const list=lists[scope];list.seq++;list.rows=[];list.ready=false;list.total=0;list.auth='';list.writing=false;renderList(scope);}
- if(actor){const d=readStored('draft'),i=readStored('intent');if(d?.actor===actor&&d.draft&&typeof d.draft==='object'){for(const key of Object.keys(state.draft)){if(typeof d.draft[key]==='string')state.draft[key]=d.draft[key];}state.receiverEdited=!!state.draft.receiverName;if(Array.isArray(d.photos)&&d.photos.length<=5&&d.photos.every(photoDataOK))state.photos=d.photos;}
-  if(i?.actor===actor&&uuidOK(i.id)&&fingerprintOK(i.fingerprint)&&['prepared','unknown','confirmed'].includes(i.status))state.intent=i;
+ if(actor){
+  const d=readStored('draft'),i=readStored('intent');
+  if(d?.actor===actor&&d.draft&&typeof d.draft==='object'){
+   for(const key of Object.keys(state.draft)){if(typeof d.draft[key]==='string')state.draft[key]=d.draft[key];}
+   state.draft.discountConsent75=d.draft.discountConsent75===true&&state.draft.discountPercent==='75';
+   state.receiverEdited=!!state.draft.receiverName;
+   if(Array.isArray(d.photos)&&d.photos.length<=5&&d.photos.every(photoDataOK))state.photos=d.photos;
+  }
+  if(i?.actor===actor&&uuidOK(i.id)&&fingerprintOK(i.fingerprint)&&['prepared','unknown','confirmed'].includes(i.status)){
+   state.intent=i;
+   if(i.formVersion!=='v1201'&&i.status!=='confirmed'){
+    // An old request may still be in flight. Preserve the old address payload byte-for-byte for its fingerprint.
+    if(d?.actor===actor&&d.draft&&typeof d.draft==='object')state.legacyDraft=d.legacyDraft&&typeof d.legacyDraft==='object'?d.legacyDraft:d.draft;
+    i.status='unknown';saveIntent();
+   }
+  }
  }
  fillForm();if($('employeePurchaseDetail120'))$('employeePurchaseDetail120').hidden=true;lockBody();
 }
 function unknown(){return state.intent?.status==='unknown';}
 function setBusy(){
- const form=$('ep120-form');if(form)form.querySelectorAll('input,select,textarea,button').forEach(n=>{n.disabled=state.busy||state.photosBusy||unknown();});
+ const form=$('ep120-form');if(form)form.querySelectorAll('input,select,textarea,button').forEach(n=>{n.disabled=state.busy||state.photosBusy||unknown()||state.consentOpen;});
  const ready=state.ready&&state.actor===identity();
- if($('ep120-submit')){$('ep120-submit').disabled=!ready||state.busy||state.photosBusy||unknown();$('ep120-submit').textContent=state.busy?'正在確認…':'確認送出員購';}
- if($('ep120-clear'))$('ep120-clear').disabled=state.busy||state.photosBusy||unknown();
+ if($('ep120-submit')){$('ep120-submit').disabled=!ready||!featureReady()||state.busy||state.photosBusy||unknown()||state.consentOpen||!['90','75'].includes(state.draft?.discountPercent)||(state.draft?.discountPercent==='75'&&state.draft?.discountConsent75!==true);$('ep120-submit').textContent=state.busy?'正在確認…':'確認送出員購';}
+ if($('ep120-clear'))$('ep120-clear').disabled=state.busy||state.photosBusy||unknown()||state.consentOpen;
  if($('ep120-close'))$('ep120-close').disabled=state.busy;
  if($('ep120-check'))$('ep120-check').disabled=state.busy;
  if($('ep120-retry'))$('ep120-retry').disabled=state.busy||state.photosBusy;
- const phone=$('ep120-delivery');if(phone)phone.disabled=true;
  const storage=$('ep120-storage-note');if(storage)storage.textContent=state.storageWarning?'目前只能保留在這個畫面，請先完成送出或查詢結果再關閉瀏覽器。':'';
 }
-function fillStores(){const select=$('ep120-storeId');if(!select)return;const selected=state.draft?.storeId||'';const rows=state.bootstrap?.stores||[];select.innerHTML='<option value="">請選擇門市</option>'+rows.map(s=>'<option value="'+esc(s.id)+'">'+esc([s.name,s.floor].filter(Boolean).join('｜'))+'</option>').join('');if(rows.some(s=>String(s.id)===selected))select.value=selected;else if(selected){const option=document.createElement('option');option.value=selected;option.textContent='原選擇門市（請重新確認）';select.appendChild(option);select.value=selected;}}
-function fillDistrict(){const county=state.draft?.county||'',node=$('ep120-district');if(!node)return;const table=typeof taiwanAddressData!=='undefined'?taiwanAddressData:{};node.innerHTML='<option value="">請選擇行政區</option>'+(table[county]||[]).map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');node.value=state.draft?.district||'';}
+function regionGroup(value){
+ const region=String(value||'').trim().toLowerCase();
+ if(['north','northern','北','北部','北區'].includes(region))return {rank:0,label:'北部'};
+ if(['central','middle','中','中部','中區'].includes(region))return {rank:1,label:'中部'};
+ if(['south','southern','南','南部','南區'].includes(region))return {rank:2,label:'南部'};
+ return {rank:3,label:region?'其他地區':'未分類地區'};
+}
+function sortedStores(){return (state.bootstrap?.stores||[]).slice().sort((a,b)=>regionGroup(a.region).rank-regionGroup(b.region).rank||String(a.name||'').localeCompare(String(b.name||''),'zh-Hant',{numeric:true})||String(a.floor||'').localeCompare(String(b.floor||''),'zh-Hant',{numeric:true})||String(a.id||'').localeCompare(String(b.id||'')));}
+function fillStores(){
+ const select=$('ep120-storeId');if(!select)return;
+ const selected=state.draft?.storeId||'',rows=sortedStores(),groups=[];
+ for(const row of rows){const group=regionGroup(row.region);let entry=groups.find(x=>x.label===group.label);if(!entry){entry={label:group.label,rows:[]};groups.push(entry);}entry.rows.push(row);}
+ select.innerHTML='<option value="">請選擇送貨門市</option>'+groups.map(g=>'<optgroup label="'+esc(g.label)+'">'+g.rows.map(row=>'<option value="'+esc(row.id)+'">'+esc([row.name,row.floor].filter(Boolean).join('｜'))+'</option>').join('')+'</optgroup>').join('');
+ if(rows.some(row=>String(row.id)===selected))select.value=selected;
+ else if(selected){const option=document.createElement('option');option.value=selected;option.textContent='原選擇門市（請重新確認）';select.appendChild(option);select.value=selected;}
+}
+function renderDiscount(){
+ const d=state.draft||blankDraft(),node=$('ep120-discount-note');if(!node)return;
+ node.textContent=d.discountPercent==='75'?(d.discountConsent75===true?'75 折不列入業績；已同意。':'75 折不列入業績；請先閱讀並同意。'):d.discountPercent==='90'?'9 折於標示已寄出當月，列入回傳人員業績。':'請選擇折扣：9 折列入業績，75 折不列入。';
+}
+function hideConsent(){
+ state.consentOpen=false;state.consentActor='';
+ const modal=$('employeePurchaseConsent1201'),form=$('employeePurchaseModal120');if(modal)modal.hidden=true;
+ if(form){form.inert=false;form.removeAttribute('aria-hidden');}
+}
+function openConsent(){
+ if(state.busy||state.photosBusy||unknown()||!state.draft||state.draft.discountPercent!=='75')return;
+ state.draft.discountConsent75=false;state.consentFocus=document.activeElement;state.consentActor=identity();state.consentOpen=true;
+ $('employeePurchaseConsent1201').hidden=false;$('employeePurchaseModal120').inert=true;$('employeePurchaseModal120').setAttribute('aria-hidden','true');
+ renderDiscount();saveDraft();lockBody();setBusy();$('ep120-consent-cancel').focus();
+}
+function closeConsent(agree=false){
+ if(!state.consentOpen)return;
+ const accepted=agree===true&&state.consentActor===identity()&&state.actor===identity()&&state.draft?.discountPercent==='75';
+ if(state.draft){state.draft.discountPercent=accepted?'75':state.consentPrevious==='90'?'90':'';state.draft.discountConsent75=accepted;}
+ const focus=state.consentFocus;state.consentFocus=null;hideConsent();
+ if($('ep120-discountPercent'))$('ep120-discountPercent').value=state.draft?.discountPercent||'';
+ renderDiscount();saveDraft();lockBody();setBusy();if(focus?.isConnected)focus.focus();else $('ep120-discountPercent')?.focus();
+}
+function changeDiscount(){
+ if(state.busy||state.photosBusy||unknown())return;
+ state.consentPrevious=state.draft?.discountPercent==='90'?'90':'';collect();state.draft.discountConsent75=false;
+ if(state.draft.discountPercent==='75')openConsent();else{state.draft.discountPercent=state.draft.discountPercent==='90'?'90':'';renderDiscount();saveDraft();setBusy();}
+}
 function fillForm(){
  const d=state.draft||blankDraft();fillStores();
- const county=$('ep120-county');if(county){const table=typeof taiwanAddressData!=='undefined'?taiwanAddressData:{};county.innerHTML='<option value="">請選擇縣市</option>'+Object.keys(table).map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');county.value=d.county;}
- fillDistrict();for(const key of ['receiverName','receiverPhone','addressDetail','productContent','note','totalAmount'])if($('ep120-'+key))$('ep120-'+key).value=d[key]||'';
+ for(const key of ['receiverName','receiverPhone','productContent','note','discountPercent','totalAmount'])if($('ep120-'+key))$('ep120-'+key).value=d[key]||'';
+ renderDiscount();
  if($('ep120-employee'))$('ep120-employee').textContent=state.bootstrap?.identity?.name||employeeName()||'尚未完成登入';
  if($('ep120-date'))$('ep120-date').textContent=d.orderDate||'載入中';
  renderPhotos();renderIntent();setBusy();
@@ -27260,12 +27277,12 @@ async function bootstrap(){
   state.bootstrap=r;state.ready=true;if(!state.draft.orderDate)state.draft.orderDate=r.serverDate;
   if(!state.receiverEdited||!state.draft.receiverName)state.draft.receiverName=r.identity.name;
   if(!state.draft.storeId){const selected=$('orderStore')?.value||profile().storeId||'';if(r.stores.some(s=>String(s.id)===String(selected)))state.draft.storeId=String(selected);}
-  fillForm();saveDraft();if(!state.intent)message('ep120-form-status','');return true;
+  fillForm();saveDraft();if(!state.intent)message('ep120-form-status',featureReady()?'':String(r.featureReason||'請先完成員購 v120.1 資料庫與後端更新，再送出新的員購。'),!featureReady());return true;
  }catch(error){if(seq===state.bootstrapSeq&&actor===identity())message('ep120-form-status',String(error?.message||error),true);return false;}finally{if(seq===state.bootstrapSeq)setBusy();}
 }
 async function open(){mount();resetForActor();state.lastFocus=document.activeElement;$('employeePurchaseModal120').hidden=false;lockBody();view('form');fillForm();$('ep120-close').focus();await bootstrap();}
-function close(){if(state.busy)return;saveDraft();state.photoSeq++;state.photosBusy=false;state.bootstrapSeq++;$('employeePurchaseModal120').hidden=true;lockBody();if(state.lastFocus?.isConnected)state.lastFocus.focus();}
-function clearForm(){if(state.busy||state.photosBusy||unknown())return;state.draft=blankDraft();state.draft.receiverName=state.bootstrap?.identity?.name||employeeName();state.receiverEdited=false;state.draft.orderDate=state.bootstrap?.serverDate||'';state.photos=[];state.intent=null;removeStored('draft');removeStored('intent');fillForm();message('ep120-form-status','');$('ep120-receiverName')?.focus();}
+function close(){if(state.busy||state.consentOpen)return;saveDraft();state.photoSeq++;state.photosBusy=false;state.bootstrapSeq++;$('employeePurchaseModal120').hidden=true;lockBody();if(state.lastFocus?.isConnected)state.lastFocus.focus();}
+function clearForm(){if(state.busy||state.photosBusy||unknown()||state.consentOpen)return;state.legacyDraft=null;state.draft=blankDraft();state.draft.receiverName=state.bootstrap?.identity?.name||employeeName();state.receiverEdited=false;state.draft.orderDate=state.bootstrap?.serverDate||'';state.photos=[];state.intent=null;removeStored('draft');removeStored('intent');fillForm();message('ep120-form-status','');$('ep120-receiverName')?.focus();}
 async function addPhotos(input){
  const files=Array.from(input.files||[]);input.value='';if(!files.length||state.busy||state.photosBusy||unknown())return;
  const actor=state.actor,seq=++state.photoSeq,remaining=5-state.photos.length;if(files.length>remaining){message('ep120-form-status','照片最多 5 張，請重新選擇 '+Math.max(remaining,0)+' 張以內。',true);return;}
@@ -27275,28 +27292,41 @@ async function addPhotos(input){
  }catch(error){if(seq===state.photoSeq&&actor===identity())message('ep120-form-status',String(error?.message||error),true);}finally{if(seq===state.photoSeq){state.photosBusy=false;setBusy();}}
 }
 function purchasePayload(){
- const d=collect(),r=state.bootstrap;if(!state.ready||!r||state.actor!==identity()||r.identity.id!==identity())throw new Error('本人資料尚未確認，請重新開啟員購。');
+ const current=collect(),r=state.bootstrap,legacy=state.intent?.formVersion!=='v1201'&&state.intent?.status==='unknown';
+ const d=legacy?state.legacyDraft:current;
+ if(!state.ready||!r||state.actor!==identity()||r.identity.id!==identity())throw new Error('本人資料尚未確認，請重新開啟員購。');
+ if(!d||typeof d!=='object')throw new Error('原員購內容未完整保留，請先查詢送出結果，不能改成另一份內容重送。');
+ if(!legacy&&!featureReady())throw new Error(String(r.featureReason||'請先完成員購 v120.1 更新，再送出新的員購。'));
  if(!dateOK(d.orderDate)||d.orderDate>r.serverDate)throw new Error('員購日期不正確，請清除後重新填寫。');
- if(!r.stores.some(s=>String(s.id)===d.storeId))throw new Error('請選擇員購門市。');
- const missing=[['receiverName','收件人'],['receiverPhone','電話'],['county','縣市'],['district','行政區'],['addressDetail','詳細地址'],['productContent','商品內容']].filter(([k])=>!d[k].trim()).map(([,label])=>label);if(missing.length)throw new Error('請補寫：'+missing.join('、'));
+ if(!uuidOK(d.storeId)||!legacy&&!r.stores.some(s=>String(s.id)===d.storeId))throw new Error('請選擇送貨門市。');
+ const required=[['receiverName','收件人'],['receiverPhone','電話'],['productContent','商品內容']];
+ if(legacy)required.push(['county','原縣市'],['district','原行政區'],['addressDetail','原地址']);
+ const missing=required.filter(([key])=>!String(d[key]||'').trim()).map(([,label])=>label);if(missing.length)throw new Error('請補寫：'+missing.join('、'));
  const amount=Number(d.totalAmount);if(!/^[1-9]\d*$/.test(d.totalAmount)||!Number.isSafeInteger(amount)||amount>10000000)throw new Error('總金額請填寫 1～10,000,000 元的整數。');
  if(!state.photos.length||state.photos.length>5||!state.photos.every(photoDataOK))throw new Error('請加入 1～5 張員購清單照片。');
- return {purchase:{storeId:d.storeId,orderDate:d.orderDate,receiverName:d.receiverName.trim(),receiverPhone:d.receiverPhone.trim(),receiverAddress:d.county+d.district+d.addressDetail.trim(),productContent:d.productContent.trim(),note:d.note.trim(),totalAmount:amount,deliveryMethod:'company_shipping'},photoDataList:state.photos.slice()};
+ const purchase={storeId:d.storeId,orderDate:d.orderDate,receiverName:d.receiverName.trim(),receiverPhone:d.receiverPhone.trim(),receiverAddress:legacy?d.county+d.district+d.addressDetail.trim():'',productContent:d.productContent.trim(),note:String(d.note||'').trim(),totalAmount:amount,deliveryMethod:'company_shipping'};
+ if(!legacy){
+  if(!['90','75'].includes(d.discountPercent))throw new Error('請選擇 9 折或 75 折。');
+  if(d.discountPercent==='75'&&(d.discountConsent75!==true||state.consentOpen))throw new Error('請先在「75折不列入業績」視窗按「我同意」。');
+  Object.assign(purchase,{deliveryDestination:'store',discountPercent:Number(d.discountPercent),discountConsent75:d.discountPercent==='75'&&d.discountConsent75===true});
+ }
+ return {purchase,photoDataList:state.photos.slice()};
 }
 async function digest(value){if(!window.crypto?.subtle||!crypto.randomUUID)throw new Error('請使用正式 HTTPS 網址開啟員購功能。');const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');}
 function acceptReceipt(r,intent){
  const row=validatedPurchase(r.purchase,'own');if(r.submissionId!==intent.id)throw new Error('送出識別碼不一致，請先查詢原員購的送出結果。');
+ if(intent.formVersion==='v1201'&&(!storeDelivery(row)||row.discountPercent!==intent.discountPercent||row.totalAmount!==intent.totalAmount||row.storeId!==intent.storeId))throw new Error('員購收據與原折扣、金額或送貨門市不一致，請先查詢原送出結果。');
  intent.status='confirmed';intent.purchaseId=row.id;intent.orderNumber=row.orderNumber;intent.receiptStatus=row.status;intent.receiptDeductionMonth=String(row.deductionMonth||'');state.intent=intent;saveIntent();
  // Persist the acknowledgement before clearing fields or refreshing a list.
- state.draft=blankDraft();state.draft.receiverName=state.bootstrap?.identity?.name||employeeName();state.receiverEdited=false;state.draft.orderDate=state.bootstrap?.serverDate||'';state.photos=[];fillForm();saveDraft();renderIntent();
+ state.legacyDraft=null;state.draft=blankDraft();state.draft.receiverName=state.bootstrap?.identity?.name||employeeName();state.receiverEdited=false;state.draft.orderDate=state.bootstrap?.serverDate||'';state.photos=[];fillForm();saveDraft();renderIntent();
  lists.own.ready=false;lists.admin.ready=false;return row;
 }
 async function submit(retry=false){
- if(state.busy||state.photosBusy||unknown()&&!retry)return;const actor=identity(),wasUnknown=unknown();let intent=state.intent,dispatched=false;state.busy=true;setBusy();
+ if(state.busy||state.photosBusy||state.consentOpen||unknown()&&!retry)return;const actor=identity(),wasUnknown=unknown();let intent=state.intent,dispatched=false;state.busy=true;setBusy();
  try{const payload=purchasePayload(),fp=await digest({actor,purchase:payload.purchase,photoDataList:payload.photoDataList});if(actor!==identity())throw new Error('登入人員已變更，請重新開啟員購。');
   if(intent?.status==='unknown'&&(intent.actor!==actor||intent.fingerprint!==fp))throw new Error('上一筆員購尚未確認，請先查詢結果；不能修改內容後用另一筆送出。');
   if(intent?.status==='confirmed'&&intent.fingerprint===fp){message('ep120-form-status','相同員購已送出。請先在「我的員購紀錄」核對，單號：'+String(intent.orderNumber||intent.purchaseId),false,true);return;}
-  if(!intent||intent.actor!==actor||intent.fingerprint!==fp||intent.status==='confirmed')intent={id:crypto.randomUUID(),actor,fingerprint:fp,status:'prepared',createdAt:new Date().toISOString()};
+  if(!intent||intent.actor!==actor||intent.fingerprint!==fp||intent.status==='confirmed')intent={id:crypto.randomUUID(),actor,fingerprint:fp,status:'prepared',formVersion:'v1201',discountPercent:payload.purchase.discountPercent,totalAmount:payload.purchase.totalAmount,storeId:payload.purchase.storeId,createdAt:new Date().toISOString()};
   state.intent=intent;saveDraft();if(!saveIntent())throw new Error('目前無法保存送出識別碼，尚未傳送。請保留畫面並確認瀏覽器可用儲存空間。');payload.submissionId=intent.id;payload.clientFingerprint=intent.fingerprint;
   intent.status='unknown';if(!saveIntent()){intent.status=wasUnknown?'unknown':'prepared';throw new Error('無法保存送出狀態，這次尚未傳送；請保留原資料與識別碼。');}dispatched=true;message('ep120-form-status','正在傳送員購與照片，請稍候…');
   const r=await api('employee_purchase_create120',payload,90000);if(actor!==identity())return;acceptReceipt(r,intent);
@@ -27329,7 +27359,7 @@ async function loadList(scope,reset=false){
 function renderList(scope){
  const s=lists[scope],node=$('ep120-'+scope+'-list');if(!node)return;const current=s.ready&&s.auth===auth(scope)&&s.key===listKey(scope)&&(scope!=='admin'||allowed());
  if($('ep120-'+scope+'-caption'))$('ep120-'+scope+'-caption').textContent=current?'共 '+s.total+' 筆；點選資料列查看原始回傳與照片。':'';
- node.innerHTML=!current?'<div class="ep120-empty">請查詢或重新整理員購紀錄。</div>':!s.rows.length?'<div class="ep120-empty">目前沒有符合條件的員購。</div>':'<div class="ep120-list">'+s.rows.map(row=>'<article class="ep120-row"><button type="button" class="ep120-open" data-ep120-detail="'+esc(row.id)+'" data-ep120-scope="'+scope+'"><span class="ep120-date">'+esc(row.orderDate)+'<small>'+esc(row.orderNumber||'')+'</small></span><span class="ep120-name">'+esc(row.employeeName)+'<small>'+esc([row.storeName,row.storeFloor].filter(Boolean).join('｜'))+'</small></span><span class="ep120-product">'+esc(row.productContent)+'</span><span class="ep120-amount">'+money(row.totalAmount)+'</span><span class="ep120-row-state"><span class="ep120-pill '+esc(row.status)+'">'+statusLabel(row)+'</span>'+(row.deductionMonth?'<small>'+esc(row.deductionMonth)+' 扣薪</small>':'')+'</span></button><div class="ep120-row-actions">'+(row.status==='pending'?(scope==='admin'?'<button type="button" class="primary" data-ep120-ship="'+esc(row.id)+'" '+(s.writing?'disabled':'')+'>標示已寄出</button>':'')+'<button type="button" class="secondary" data-ep120-cancel="'+esc(row.id)+'" data-ep120-scope="'+scope+'" '+(s.writing?'disabled':'')+'>取消</button>':'')+'</div></article>').join('')+'</div>';
+ node.innerHTML=!current?'<div class="ep120-empty">請查詢或重新整理員購紀錄。</div>':!s.rows.length?'<div class="ep120-empty">目前沒有符合條件的員購。</div>':'<div class="ep120-list">'+s.rows.map(row=>'<article class="ep120-row"><button type="button" class="ep120-open" data-ep120-detail="'+esc(row.id)+'" data-ep120-scope="'+scope+'"><span class="ep120-date">'+esc(row.orderDate)+'<small>'+esc(row.orderNumber||'')+'</small></span><span class="ep120-name">'+esc(row.employeeName)+'<small>'+esc((storeDelivery(row)?'送貨門市：':'門市：')+[row.storeName,row.storeFloor].filter(Boolean).join('｜'))+'</small></span><span class="ep120-product">'+esc(row.productContent)+'</span><span class="ep120-amount">'+money(row.totalAmount)+'<small>'+esc(discountLabel(row))+'</small></span><span class="ep120-row-state"><span class="ep120-pill '+esc(row.status)+'">'+statusLabel(row)+'</span>'+(row.deductionMonth?'<small>'+esc(row.deductionMonth)+' 扣薪</small>':'')+'<small>'+esc(salesPolicyLabel(row))+'</small>'+'</span></button><div class="ep120-row-actions">'+(row.status==='pending'?(scope==='admin'?'<button type="button" class="primary" data-ep120-ship="'+esc(row.id)+'" '+(s.writing?'disabled':'')+'>標示已寄出</button>':'')+'<button type="button" class="secondary" data-ep120-cancel="'+esc(row.id)+'" data-ep120-scope="'+scope+'" '+(s.writing?'disabled':'')+'>取消</button>':'')+'</div></article>').join('')+'</div>';
  const pages=Math.max(1,Math.ceil(s.total/s.pageSize));$('ep120-'+scope+'-pagination').innerHTML=current&&pages>1?'<button type="button" class="secondary" data-ep120-page="'+scope+'" data-page="'+(s.page-1)+'" '+(s.page<=1?'disabled':'')+'>上一頁</button><span>第 '+s.page+'／'+pages+' 頁</span><button type="button" class="secondary" data-ep120-page="'+scope+'" data-page="'+(s.page+1)+'" '+(s.page>=pages?'disabled':'')+'>下一頁</button>':'';
 }
 function detailData(label,value,wide=false){return '<div'+(wide?' class="ep120-wide"':'')+'><dt>'+esc(label)+'</dt><dd>'+esc(value==null||value===''?'—':value)+'</dd></div>';}
@@ -27338,11 +27368,11 @@ function renderDetail(row,history){
  const name=original.employeeName||row.employeeName,store=[original.storeName||row.storeName,original.storeFloor||row.storeFloor].filter(Boolean).join('｜');
  const photos=Array.isArray(row.photoUrls)?row.photoUrls.map(safePhoto):[],hasMissing=Number(row.photoCount||0)>photos.filter(Boolean).length;
  let html='<div class="ep120-meta"><div><span>狀態</span><b>'+esc(statusLabel(row))+'</b></div><div><span>員購單號</span><b>'+esc(row.orderNumber||row.id)+'</b></div></div><h3 class="ep120-section-title">原始回傳資料</h3><dl class="ep120-data">'+
-  detailData('回傳／扣款人員',name)+detailData('訂購日期',original.orderDate||row.orderDate)+detailData('門市',store)+detailData('配送方式','總公司寄出')+
-  detailData('收件人',original.receiverName||row.receiverName)+detailData('電話',original.receiverPhone||row.receiverPhone)+detailData('地址',original.receiverAddress||row.receiverAddress,true)+detailData('購買商品',original.productContent||row.productContent,true)+detailData('備註',original.note??row.note,true)+detailData('員購總金額',money(original.totalAmount??row.totalAmount))+detailData('原始回傳時間',stamp(row.createdAt))+'</dl>';
+  detailData('回傳／扣款人員',name)+detailData('訂購日期',original.orderDate||row.orderDate)+detailData(storeDelivery(row)?'送貨門市':'門市（原始紀錄）',store)+detailData('配送方式','總公司寄出')+
+  detailData('收件人',original.receiverName||row.receiverName)+detailData('電話',original.receiverPhone||row.receiverPhone)+(!storeDelivery(row)?detailData('原收件地址',original.receiverAddress||row.receiverAddress,true):'')+detailData('購買商品',original.productContent||row.productContent,true)+detailData('備註',original.note??row.note,true)+detailData('折扣',discountLabel(row))+detailData(storeDelivery(row)?'折扣後總金額':'員購總金額',money(original.totalAmount??row.totalAmount))+detailData('業績計算',salesPolicyLabel(row))+detailData('原始回傳時間',stamp(row.createdAt))+'</dl>';
  html+='<h3 class="ep120-section-title">上傳照片</h3><div class="ep120-photos">'+photos.map((url,i)=>url?'<div class="ep120-photo"><button type="button" data-ep120-saved-photo="'+i+'"><img src="'+esc(url)+'" alt="員購原始照片 '+(i+1)+'"></button><small>第 '+(i+1)+' 張</small></div>':'').join('')+'</div>';
  if(row.photoWarning||hasMissing)html+='<p class="ep120-status error">'+esc(row.photoWarning||'部分照片預覽暫時無法載入，請重新讀取；原始照片仍保留。')+'</p>';
- html+='<h3 class="ep120-section-title">出貨與薪資扣款</h3><dl class="ep120-data">'+detailData('出貨狀態',statusLabel(row))+detailData('薪資扣款月份',row.deductionMonth||'尚未扣款')+detailData('標示已寄出時間',stamp(row.shippedAt))+detailData('出貨經辦人',row.shippedByName)+(row.status==='cancelled'?detailData('取消時間',stamp(row.cancelledAt))+detailData('取消原因',row.cancelReason):'')+'</dl><p class="ep120-note">標示已寄出即完成，總金額扣在回傳人員當月薪資；員購不計入業績。</p>';
+ html+='<h3 class="ep120-section-title">出貨與薪資扣款</h3><dl class="ep120-data">'+detailData('出貨狀態',statusLabel(row))+detailData('薪資扣款月份',row.deductionMonth||'尚未扣款')+detailData('標示已寄出時間',stamp(row.shippedAt))+detailData('出貨經辦人',row.shippedByName)+(row.status==='cancelled'?detailData('取消時間',stamp(row.cancelledAt))+detailData('取消原因',row.cancelReason):'')+'</dl><p class="ep120-note">標示已寄出即完成，總金額扣在回傳人員當月薪資。'+esc(storeDelivery(row)?Number(row.discountPercent)===90?'9 折員購同時計入本人當月業績。':'75 折員購不列入業績。':'此筆沿用舊制，不列入業績。')+'</p>';
  if(history.length)html+='<h3 class="ep120-section-title">處理紀錄</h3><ul class="ep120-history">'+history.map(h=>'<li>'+esc(({create:'送出員購',ship:'標示已寄出',cancel:'取消員購'})[h.action]||h.action)+'・'+esc(h.actorName||'—')+(h.note?'｜'+esc(h.note):'')+'<small>'+esc(stamp(h.createdAt))+'</small></li>').join('')+'</ul>';
  $('ep120-detail-body').innerHTML=html;
 }
@@ -27357,10 +27387,10 @@ async function mutate(scope,id,action){
  const s=lists[scope],key=listKey(scope),actor=auth(scope),row=s.rows.find(r=>r.id===id);if(!s.ready||s.auth!==actor||s.key!==key||s.writing||!row||row.status!=='pending'||scope==='admin'&&!allowed())return;
  let reason='';if(action==='ship'){
   if(scope!=='admin'||!allowed())return;
-  if(!window.confirm('將 '+row.employeeName+' 的員購 '+money(row.totalAmount)+' 標示為「已寄出」？\n\n標示後即完成，並以處理當下的台灣月份扣在本人薪資。完成後不能改回待寄出。'))return;
+  if(!window.confirm('將 '+row.employeeName+' 的員購 '+money(row.totalAmount)+' 標示為「已寄出」？\n\n標示後即完成，並以處理當下的台灣月份扣在本人薪資。完成後不能改回待寄出。\n'+(storeDelivery(row)&&row.discountPercent===90?'9 折：同時計入本人當月業績。':salesPolicyLabel(row))))return;
  }else{const reply=window.prompt('取消這筆尚未寄出的員購？取消後不會扣薪。\n可填寫取消原因（選填）：','');if(reply===null)return;reason=String(reply).trim();if(reason.length>500){message('ep120-'+scope+'-message','取消原因最多 500 字。',true);return;}}
  s.writing=true;renderList(scope);message('ep120-'+scope+'-message',action==='ship'?'正在標示已寄出並登記薪資扣款…':'正在取消員購…');let acknowledged=false;
- try{const r=await api('employee_purchase_'+action+'120',{scope,purchaseId:id,expectedVersion:row.version,...(action==='cancel'?{reason}:{})});if(actor!==auth(scope))return;const saved=validatedPurchase(r.purchase,scope);if(saved.id!==id||saved.status!==(action==='ship'?'shipped':'cancelled'))throw new Error('處理結果尚未確認，請重新查詢員購。');acknowledged=true;changed();await loadList(scope);if(actor!==auth(scope))return;message('ep120-'+scope+'-message',action==='ship'?'已寄出，員購完成。'+saved.employeeName+' 的 '+money(saved.totalAmount)+' 已列入 '+saved.deductionMonth+' 薪資扣款。':'員購已取消，未列入扣款。',false,true);}
+ try{const r=await api('employee_purchase_'+action+'120',{scope,purchaseId:id,expectedVersion:row.version,...(action==='cancel'?{reason}:{})});if(actor!==auth(scope))return;const saved=validatedPurchase(r.purchase,scope);if(saved.id!==id||saved.status!==(action==='ship'?'shipped':'cancelled'))throw new Error('處理結果尚未確認，請重新查詢員購。');acknowledged=true;changed();await loadList(scope);if(actor!==auth(scope))return;message('ep120-'+scope+'-message',action==='ship'?'已寄出，員購完成。'+saved.employeeName+' 的 '+money(saved.totalAmount)+' 已列入 '+saved.deductionMonth+' 薪資扣款。'+(storeDelivery(saved)&&saved.discountPercent===90?'同時計入本人 '+saved.salesMonth+' 業績。':salesPolicyLabel(saved)+'。'):'員購已取消，未列入扣款。',false,true);}
  catch(error){if(actor!==auth(scope))return;
   if(acknowledged){message('ep120-'+scope+'-message','處理結果已儲存，清單尚未更新；請重新整理即可。',false,true);return;}
   // Read the same record after an uncertain response; never create another deduction from the UI.
@@ -27371,19 +27401,19 @@ async function mutate(scope,id,action){
 function mount(){
  if($('employeePurchaseModal120'))return;
  const parent=document.querySelector('#orderPage .order-entry-panel>.order-title-row');if(parent&&!$('employeePurchaseButton120'))parent.insertAdjacentHTML('beforeend','<button id="employeePurchaseButton120" type="button" class="secondary" data-ep120="open">員購</button>');
- document.body.insertAdjacentHTML('beforeend','<div id="employeePurchaseModal120" class="ep120 ep120-overlay" hidden><section class="ep120-dialog" role="dialog" aria-modal="true" aria-labelledby="ep120-title"><header class="ep120-head"><div><h2 id="ep120-title">員購</h2><p>填寫員購資料，由總公司寄出。</p></div><button id="ep120-close" type="button" class="ep120-close" data-ep120="close" aria-label="關閉員購">×</button></header><div class="ep120-scroll"><nav class="ep120-nav" aria-label="員購頁籤"><button type="button" class="active" data-ep120-view="form" aria-pressed="true">新增員購</button><button type="button" data-ep120-view="history" aria-pressed="false">我的員購紀錄</button></nav><section id="ep120-form-view"><div class="ep120-meta"><div><span>回傳／扣款人員</span><b id="ep120-employee"></b></div><div><span>訂購日期</span><b id="ep120-date"></b></div></div><div id="ep120-form" class="ep120-form">'+
- '<div class="ep120-field"><label for="ep120-storeId">門市 *</label><select id="ep120-storeId"><option value="">請選擇門市</option></select></div><div class="ep120-field"><label for="ep120-delivery">配送方式</label><input id="ep120-delivery" value="總公司寄出" readonly disabled></div>'+
+ document.body.insertAdjacentHTML('beforeend','<div id="employeePurchaseModal120" class="ep120 ep120-overlay" data-employee-form-build="20261203-employee-purchase-ui-v1202" hidden><section class="ep120-dialog" role="dialog" aria-modal="true" aria-labelledby="ep120-title"><header class="ep120-head"><div><h2 id="ep120-title">員購 <small class="ep120-form-version" aria-label="員購表單版本 v120.2">v120.2</small></h2><p>填寫員購資料，由總公司寄出。</p></div><button id="ep120-close" type="button" class="ep120-close" data-ep120="close" aria-label="關閉員購">×</button></header><div class="ep120-scroll"><nav class="ep120-nav" aria-label="員購頁籤"><button type="button" class="active" data-ep120-view="form" aria-pressed="true">新增員購</button><button type="button" data-ep120-view="history" aria-pressed="false">我的員購紀錄</button></nav><section id="ep120-form-view"><div class="ep120-meta"><div><span>回傳／扣款人員</span><b id="ep120-employee"></b></div><div><span>訂購日期</span><b id="ep120-date"></b></div></div><div id="ep120-form" class="ep120-form">'+
+ '<div class="ep120-field"><label for="ep120-storeId">送貨門市 *</label><select id="ep120-storeId"><option value="">請選擇送貨門市</option></select></div><div class="ep120-field"><span id="ep120-delivery-label">配送方式</span><p id="ep120-delivery" class="ep120-fixed" aria-labelledby="ep120-delivery-label">總公司寄出</p></div>'+
  '<div class="ep120-field"><label for="ep120-receiverName">收件人 *</label><input id="ep120-receiverName" maxlength="200" autocomplete="name"></div><div class="ep120-field"><label for="ep120-receiverPhone">電話 *</label><input id="ep120-receiverPhone" maxlength="80" inputmode="tel" autocomplete="tel"></div>'+
- '<div class="ep120-field"><label for="ep120-county">縣市 *</label><select id="ep120-county"></select></div><div class="ep120-field"><label for="ep120-district">行政區 *</label><select id="ep120-district"></select></div><div class="ep120-field ep120-wide"><label for="ep120-addressDetail">詳細地址 *</label><input id="ep120-addressDetail" maxlength="1800" autocomplete="street-address"></div>'+
  '<div class="ep120-field ep120-wide"><label for="ep120-productContent">購買商品／品項 *</label><textarea id="ep120-productContent" rows="3" maxlength="20000" placeholder="填寫品名、規格與數量"></textarea></div><div class="ep120-field ep120-wide"><label for="ep120-note">備註（選填）</label><textarea id="ep120-note" rows="2" maxlength="5000" placeholder="需要補充的出貨事項"></textarea></div>'+
- '<div class="ep120-field ep120-wide"><label for="ep120-totalAmount">總金額 *</label><div class="ep120-money"><span>$</span><input id="ep120-totalAmount" type="number" min="1" max="10000000" step="1" inputmode="numeric" placeholder="請填寫員購總金額"></div><p class="ep120-pay-note">員購金額會直接扣在薪資上。</p><p class="ep120-note">標示已寄出當月扣薪；員購不計入業績。</p></div>'+
+ '<div class="ep120-field"><label for="ep120-discountPercent">折扣 *</label><select id="ep120-discountPercent" aria-describedby="ep120-discount-note"><option value="" disabled>請選擇折扣</option><option value="90">9 折</option><option value="75">75 折</option></select><p id="ep120-discount-note" class="ep120-note" aria-live="polite"></p></div><div class="ep120-field"><label for="ep120-totalAmount">總金額（折扣後） *</label><div class="ep120-money"><span>$</span><input id="ep120-totalAmount" type="number" min="1" max="10000000" step="1" inputmode="numeric" placeholder="請填寫折扣後的實付總金額"></div><p class="ep120-pay-note">員購金額會直接扣在薪資上。</p><p class="ep120-note">以此金額於標示已寄出當月扣薪。</p></div>'+
  '<div class="ep120-field ep120-wide"><span>員購清單照片 *（最多 5 張）</span><div class="ep120-photo-actions"><input id="ep120-camera" type="file" accept="image/*" capture="environment" data-ep120-files><label for="ep120-camera">拍照</label><input id="ep120-gallery" type="file" accept="image/*" multiple data-ep120-files><label for="ep120-gallery">選擇照片</label><span id="ep120-photo-count" class="ep120-note">0／5 張</span></div><div id="ep120-photos" class="ep120-photos"></div></div></div><div id="ep120-form-status" class="ep120-status" role="status" aria-live="polite" hidden></div><div id="ep120-intent-tools" class="ep120-tools"></div><p id="ep120-storage-note" class="ep120-note"></p></section><section id="ep120-history-view" hidden>'+filtersHtml('own')+'</section></div><footer id="ep120-compose-footer" class="ep120-foot"><p class="ep120-note">收件人可修改，薪資扣款仍歸回傳人員本人。</p><button id="ep120-clear" type="button" class="secondary" data-ep120="clear">清空內容</button><button id="ep120-submit" type="button" class="primary" data-ep120="submit" disabled>確認送出員購</button></footer></section></div>');
  document.body.insertAdjacentHTML('beforeend','<div id="employeePurchaseDetail120" class="ep120 ep120-overlay" hidden><section class="ep120-dialog ep120-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="ep120-detail-title"><header class="ep120-head"><div><h2 id="ep120-detail-title">員購資料</h2><p>原始回傳內容、照片與出貨紀錄。</p></div><button id="ep120-detail-close" type="button" class="ep120-close" data-ep120="detail-close" aria-label="關閉員購資料">×</button></header><div class="ep120-scroll"><div id="ep120-detail-status" class="ep120-status" role="status" aria-live="polite" hidden></div><div id="ep120-detail-body"></div></div><footer class="ep120-foot"><button type="button" class="secondary" data-ep120="detail-refresh">重新讀取</button><button type="button" class="secondary" data-ep120="detail-close">關閉</button></footer></section></div>');
- const admin=$('employeePurchaseAdminTab');if(admin){admin.classList.add('ep120');admin.innerHTML='<header class="ep120-heading"><div><span class="ep120-eyebrow">EMPLOYEE PURCHASES</span><h2>員購</h2><p>總公司寄出後即完成，總金額列入回傳人員當月薪資扣款。</p></div><button type="button" class="secondary" data-ep120-reload="admin">重新整理</button></header>'+filtersHtml('admin');}
+ document.body.insertAdjacentHTML('beforeend','<div id="employeePurchaseConsent1201" class="ep120 ep120-overlay" hidden><section class="ep120-dialog ep120-consent-dialog" role="alertdialog" aria-modal="true" aria-labelledby="ep120-consent-title" aria-describedby="ep120-consent-description"><header class="ep120-head"><h2 id="ep120-consent-title">75折不列入業績</h2><button type="button" class="ep120-close" data-ep120="consent-cancel" aria-label="取消 75 折選擇">×</button></header><div class="ep120-scroll"><p id="ep120-consent-description">75 折員購不列入個人或門市業績。員購總金額仍會在標示已寄出當月，扣在回傳人員本人的薪資上。</p></div><footer class="ep120-foot"><button id="ep120-consent-cancel" type="button" class="secondary" data-ep120="consent-cancel">返回重新選擇</button><button type="button" class="primary" data-ep120="consent-agree">我同意</button></footer></section></div>');
+ const admin=$('employeePurchaseAdminTab');if(admin){admin.classList.add('ep120');admin.innerHTML='<header class="ep120-heading"><div><span class="ep120-eyebrow">EMPLOYEE PURCHASES</span><h2>員購</h2><p>總公司寄出後即完成，當月扣薪；9 折計入本人業績，75 折不列入業績。</p></div><button type="button" class="secondary" data-ep120-reload="admin">重新整理</button></header>'+filtersHtml('admin');}
  fillForm();renderList('own');renderList('admin');
 }
 function clearPrivate(){
- clearTimeout(state.saveTimer);state.bootstrapSeq++;state.photoSeq++;state.detailSeq++;state.ready=false;state.bootstrap=null;state.actor='';state.draft=null;state.receiverEdited=false;state.photos=[];state.intent=null;state.detail=null;state.busy=false;state.photosBusy=false;
+ clearTimeout(state.saveTimer);state.bootstrapSeq++;state.photoSeq++;state.detailSeq++;state.ready=false;state.bootstrap=null;state.actor='';state.draft=null;state.receiverEdited=false;state.photos=[];state.intent=null;state.detail=null;state.busy=false;state.photosBusy=false;state.legacyDraft=null;hideConsent();
  for(const scope of ['own','admin']){const s=lists[scope];s.seq++;s.rows=[];s.ready=false;s.total=0;s.auth='';s.writing=false;renderList(scope);}
  for(const id of ['employeePurchaseModal120','employeePurchaseDetail120'])if($(id))$(id).hidden=true;
  if($('ep120-detail-body'))$('ep120-detail-body').innerHTML='';fillForm();message('ep120-form-status','');lockBody();
@@ -27391,6 +27421,8 @@ function clearPrivate(){
 document.addEventListener('click',e=>{
  const b=e.target.closest?.('button');if(b?.disabled)return;
  const action=b?.dataset.ep120;
+ if(action==='consent-agree'){closeConsent(true);return;}if(action==='consent-cancel'){closeConsent(false);return;}
+ if(state.consentOpen){if(e.target===$('employeePurchaseConsent1201'))closeConsent(false);return;}
  if(action==='open'){open();return;}if(action==='close'){close();return;}if(action==='clear'){clearForm();return;}if(action==='submit'){submit();return;}if(action==='check'){checkSubmission();return;}if(action==='retry'){submit(true);return;}if(action==='detail-close'){closeDetail();return;}if(action==='detail-refresh'&&state.detail){openDetail(state.detail.id,state.detail.scope);return;}
  if(b?.dataset.ep120View){view(b.dataset.ep120View);return;}
  if(b?.dataset.ep120Reload){loadList(b.dataset.ep120Reload,true);return;}
@@ -27403,17 +27435,17 @@ document.addEventListener('click',e=>{
  if(b?.hasAttribute('data-ep120-saved-photo')){const url=safePhoto(state.detail?.row?.photoUrls?.[Number(b.dataset.ep120SavedPhoto)]);if(url&&typeof openLightbox==='function')openLightbox(url);return;}
  if(e.target===$('employeePurchaseModal120'))close();else if(e.target===$('employeePurchaseDetail120'))closeDetail();
 });
-document.addEventListener('input',e=>{if(e.target.closest?.('#ep120-form')){if(e.target.id==='ep120-receiverName')state.receiverEdited=true;collect();clearTimeout(state.saveTimer);state.saveTimer=setTimeout(saveDraft,300);}});
+document.addEventListener('input',e=>{if(e.target.closest?.('#ep120-form')){if(e.target.id==='ep120-discountPercent')return;if(e.target.id==='ep120-receiverName')state.receiverEdited=true;collect();clearTimeout(state.saveTimer);state.saveTimer=setTimeout(saveDraft,300);}});
 document.addEventListener('change',e=>{
  if(e.target.matches?.('[data-ep120-files]')){addPhotos(e.target);return;}
- if(e.target.id==='ep120-county'){collect();state.draft.district='';fillDistrict();saveDraft();return;}
+ if(e.target.id==='ep120-discountPercent'){changeDiscount();return;}
  if(e.target.closest?.('#ep120-form'))saveDraft();
  if(e.target.dataset?.ep120List)loadList(e.target.dataset.ep120List,true);
 });
 document.addEventListener('keydown',e=>{
  if(e.key==='Enter'&&e.target.dataset?.ep120Search){e.preventDefault();loadList(e.target.dataset.ep120Search,true);return;}
- const modal=!$('employeePurchaseDetail120')?.hidden?$('employeePurchaseDetail120'):!$('employeePurchaseModal120')?.hidden?$('employeePurchaseModal120'):null;if(!modal)return;
- if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(modal.id==='employeePurchaseDetail120')closeDetail();else close();return;}
+ const modal=state.consentOpen?$('employeePurchaseConsent1201'):!$('employeePurchaseDetail120')?.hidden?$('employeePurchaseDetail120'):!$('employeePurchaseModal120')?.hidden?$('employeePurchaseModal120'):null;if(!modal)return;
+ if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(modal.id==='employeePurchaseConsent1201')closeConsent(false);else if(modal.id==='employeePurchaseDetail120')closeDetail();else close();return;}
  if(e.key==='Tab'){const focusable=Array.from(modal.querySelectorAll('button,input,select,textarea,[tabindex="0"]')).filter(n=>!n.disabled&&n.getClientRects().length),first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}
 },true);
 const previousLogout=window.logout;window.logout=function(){saveDraft();clearPrivate();return typeof previousLogout==='function'?previousLogout.apply(this,arguments):undefined;};
@@ -27421,7 +27453,7 @@ window.addEventListener('pagehide',saveDraft);
 window.addEventListener('focus',()=>{if(state.actor&&state.actor!==identity())clearPrivate();else if(!financialSession()&&state.detail?.scope==='admin')closeDetail();});
 window.addEventListener('storage',()=>{if(state.actor&&state.actor!==identity())clearPrivate();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.actor&&state.actor!==identity())clearPrivate();});
-window.StarredEmployeePurchase120={build:BUILD,allowed,open,loadAdmin:()=>loadList('admin'),openDetail,deductionLabel,deductionLink,isPurchase:source,clear:clearPrivate};
+window.StarredEmployeePurchase120={build:BUILD,featureBuild:FEATURE_BUILD,formBuild:FORM_BUILD,discountLabel,salesPolicyLabel,allowed,open,loadAdmin:()=>loadList('admin'),openDetail,deductionLabel,deductionLink,isPurchase:source,clear:clearPrivate};
 mount();
 })();
 </script>
