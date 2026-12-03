@@ -4507,7 +4507,7 @@ button.danger{border:1px solid #e6c0bc;background:#fff4f2}
 
 <section id="externalAccountPage" class="page">
   <section class="external-account-hero">
-    <div><span>COMPANY ACCOUNT</span><h1>公司帳</h1><p>登記客訂或員購的匯款資料；後台核准後，會列在當月個人業績底部。</p></div>
+    <div><span>COMPANY ACCOUNT</span><h1>公司帳</h1><p>登記客訂的匯款資料；後台核准後，會列在當月個人業績底部。</p></div>
     <div class="external-account-user"><span>目前登記人員</span><b id="externalAccountCurrentUser">LINE 登入後自動帶入</b></div>
   </section>
   <div class="external-account-front-grid">
@@ -4519,10 +4519,7 @@ button.danger{border:1px solid #e6c0bc;background:#fff4f2}
     <section class="panel external-account-entry-card">
       <div class="external-account-section-head"><div><span>01</span><h2>新增公司帳交易</h2></div></div>
       <div class="external-account-form-grid">
-        <fieldset class="ea116-type-choice external-account-wide"><legend>交易類型 *</legend><div>
-          <label class="ea116-choice"><input id="externalAccountPurchaseTypeCustomer" type="radio" name="externalAccountPurchaseType" value="customer_order"><span>客訂</span></label>
-          <label class="ea116-choice"><input id="externalAccountPurchaseTypeEmployee" type="radio" name="externalAccountPurchaseType" value="employee_purchase"><span>員購</span></label>
-        </div></fieldset>
+        <p class="external-account-wide note">客訂匯款登記</p>
         <div class="field"><label for="externalAccountSubmitterName">姓名</label><input id="externalAccountSubmitterName" readonly></div>
         <div class="field external-account-date-field"><label for="externalAccountDate">交易日期 *</label><div class="external-account-date-control"><input id="externalAccountDate" type="date"></div></div>
         <div class="field external-account-wide"><label for="externalAccountStore">目前當班的門市 *</label><select id="externalAccountStore"><option value="">正在讀取門市…</option></select></div>
@@ -16033,6 +16030,7 @@ function eaSyncForm116(prefix){
   if(root)root.querySelectorAll('input,select,textarea,[data-ea116-remove]').forEach(function(input){input.disabled=state.saving||((input.type==='file'||input.hasAttribute('data-ea116-remove'))&&state.processing)});
 }
 function eaTypeFields116(prefix){
+  if(prefix==='externalAccountOwnEdit')return '<div class="field external-account-wide"><label for="'+prefix+'PurchaseTypeLabel">交易類型</label><input id="'+prefix+'PurchaseTypeLabel" readonly><input id="'+prefix+'PurchaseTypeCustomer" type="radio" name="'+prefix+'PurchaseType" value="customer_order" hidden><input id="'+prefix+'PurchaseTypeEmployee" type="radio" name="'+prefix+'PurchaseType" value="employee_purchase" hidden></div>';
   return '<fieldset class="ea116-type-choice external-account-wide"><legend>交易類型 *</legend><div>'+
     '<label class="ea116-choice"><input id="'+prefix+'PurchaseTypeCustomer" type="radio" name="'+prefix+'PurchaseType" value="customer_order"><span>客訂</span></label>'+
     '<label class="ea116-choice"><input id="'+prefix+'PurchaseTypeEmployee" type="radio" name="'+prefix+'PurchaseType" value="employee_purchase"><span>員購</span></label></div></fieldset>';
@@ -16060,6 +16058,7 @@ function eaFillStores116(prefix,item){
 }
 function eaFillExtraFields116(prefix,item){
   document.querySelectorAll('input[name="'+prefix+'PurchaseType"]').forEach(function(input){input.checked=input.value===String(item&&item.purchaseType||'')});
+  var typeLabel=eaEl(prefix+'PurchaseTypeLabel');if(typeLabel)typeLabel.value=item&&item.purchaseType==='employee_purchase'?'原公司帳員購（歷史紀錄）':item&&item.purchaseType==='customer_order'?'客訂':'舊紀錄未填寫';
   eaFillStores116(prefix,item);
   if(eaEl(prefix+'Discount'))eaEl(prefix+'Discount').value=item&&item.discountPercent!=null?String(item.discountPercent):'';
   if(eaEl(prefix+'LastFive'))eaEl(prefix+'LastFive').value=String(item&&item.remittanceLastFive||'');
@@ -16116,7 +16115,7 @@ function eaExtraPayload116(prefix,note,item){
   if(prefix!=='externalAccountEdit'&&ea116.ownIdentity!==eaIdentity().id){eaResetIdentity116(eaIdentity());throw new Error('登入人員已變更，請重新整理公司帳後再填寫。');}
   if(!ea116.ready)throw new Error('公司帳新增欄位尚未就緒，請重新整理；若仍未就緒，請聯絡管理員完成更新。');
   var state=eaPhotoState116(prefix);if(state.processing)throw new Error('照片處理中，完成後再送出。');
-  var type=(document.querySelector('input[name="'+prefix+'PurchaseType"]:checked')||{}).value||'';
+  var type=prefix==='externalAccount'?'customer_order':prefix==='externalAccountOwnEdit'&&item?String(item.purchaseType||''):(document.querySelector('input[name="'+prefix+'PurchaseType"]:checked')||{}).value||'';
   var store=String((eaEl(prefix+'Store')||{}).value||''),discount=String((eaEl(prefix+'Discount')||{}).value||''),lastFive=String((eaEl(prefix+'LastFive')||{}).value||'').trim();
   var legacy=item&&!item.purchaseType&&!type&&!store&&!discount&&!lastFive&&!state.kept.length&&!state.pending.length;
   if(legacy)return {};
@@ -16232,7 +16231,7 @@ function openExternalAccountOwnEdit(id){
   eaEl(prefix+'Amount').value=String(item.customerAmount||'');eaEl(prefix+'Note').value=String(item.note||'');eaFillExtraFields116(prefix,item);
   ea116.ownEditItem=Object.assign({},item);eaSetStatus(prefix+'Status',ea116.ready?'':'公司帳新增欄位尚未就緒，請重新整理後再編輯。',ea116.ready?'':'error');
   ea116.ownEditFocus=document.activeElement;modal.hidden=false;document.body.style.overflow='hidden';
-  eaEl(prefix+'PurchaseTypeCustomer').focus();
+  eaEl(prefix+'Amount').focus();
 }
 function closeExternalAccountOwnEdit(){
   var prefix='externalAccountOwnEdit';if(eaPhotoState116(prefix).saving)return;
@@ -21185,7 +21184,7 @@ function updateMonthText(month){var box=el('ded78OwnMonthHint');if(box)box.textC
 function syncType(type){var isDeduction=type==='deduction',fields=el('ded78Fields'),note=el('expenseNote')?.closest('.field');if(fields)fields.hidden=!isDeduction;if(note)note.hidden=isDeduction;if(isDeduction){updateMonthText(states.own.data?.serverMonth);showOwn(true);if(el('expenseSubmitBtn'))el('expenseSubmitBtn').textContent='送出扣款申請'}}
 function showOwn(deduction){el('expensePage').classList.toggle('ded78-mode',!!deduction);el('ded78OldOwn').hidden=!!deduction;el('ded78OwnPanel').hidden=!deduction;document.querySelectorAll('[data-ded78-own-mode]').forEach(function(b){b.classList.toggle('active',(b.dataset.ded78OwnMode==='deduction')===!!deduction)});if(deduction&&!states.own.ready)load('own')}
 function readAdminSection91(){
-  try{var mode=String(window.StarredStorage89.session.getItem(ADMIN_SECTION_KEY91)||'');return ['expense','deduction','company'].includes(mode)?mode:'expense'}catch(_){return 'expense'}
+  try{var mode=String(window.StarredStorage89.session.getItem(ADMIN_SECTION_KEY91)||'');return ['expense','deduction','company','employee'].includes(mode)?mode:'expense'}catch(_){return 'expense'}
 }
 function rememberAdminSection91(mode){
   // Use the existing quota-safe store. A cache failure must not affect navigation.
@@ -21198,21 +21197,24 @@ function showAdmin(value,options){
   options=options||{};
   // Legacy callers still use true/false for deduction/expense.
   var mode=value===true?'deduction':value===false?'expense':String(value||'expense');
-  if(!['expense','deduction','company'].includes(mode))mode='expense';if(window.StarredPageAccess112&&window.StarredPageAccess112.ready()&&!window.StarredPageAccess112.expenseModeAllowed(mode)){mode=['expense','deduction','company'].find(x=>window.StarredPageAccess112.expenseModeAllowed(x))||'';if(!mode)return false;}
-  if(mode==='company'&&!adminAllowed()){
+  if(!['expense','deduction','company','employee'].includes(mode))mode='expense';if(window.StarredPageAccess112&&window.StarredPageAccess112.ready()&&!window.StarredPageAccess112.expenseModeAllowed(mode)){mode=['expense','deduction','company','employee'].find(x=>window.StarredPageAccess112.expenseModeAllowed(x))||'';if(!mode)return false;}
+  if((mode==='company'||mode==='employee')&&!adminAllowed()){
     if(!options.silent)window.alert('公司帳管理僅開放已登入的會計與系統管理員。');
     return false;
   }
+  if(mode==='employee'&&window.StarredEmployeePurchase120&&!window.StarredEmployeePurchase120.allowed()){if(!options.silent)window.alert('員購管理僅開放具公司帳或扣款權限的會計與系統管理員。');return false;}
   var root=el('expenseAdminTab');if(!root)return false;
-  var original=root.querySelector(':scope > .expense-admin-panel'),deduction=el('ded78AdminPanel'),company=el('externalAccountAdminTab');
+  var original=root.querySelector(':scope > .expense-admin-panel'),deduction=el('ded78AdminPanel'),company=el('externalAccountAdminTab'),employee=el('employeePurchaseAdminTab');
   if(original)original.hidden=mode!=='expense';
   if(deduction)deduction.hidden=mode!=='deduction';
   if(company){company.hidden=mode!=='company';company.classList.toggle('active',mode==='company'&&root.classList.contains('active'))}
+  if(employee){employee.hidden=mode!=='employee';employee.classList.toggle('active',mode==='employee'&&root.classList.contains('active'));}
   root.dataset.expenseAdminSection=mode;
   root.querySelectorAll('[data-ded78-admin-mode]').forEach(function(button){var selected=button.dataset.ded78AdminMode===mode;button.classList.toggle('active',selected);button.setAttribute('aria-pressed',String(selected))});
   if(options.remember!==false)rememberAdminSection91(mode);
   if(!options.skipLoad){
-    if(mode==='deduction')load('admin');
+    if(mode==='employee'&&window.StarredEmployeePurchase120)window.StarredEmployeePurchase120.loadAdmin();
+    else if(mode==='deduction')load('admin');
     else if(mode==='company'&&typeof window.loadExternalAccountAdminReport==='function')window.loadExternalAccountAdminReport();
     else if(mode==='expense'&&typeof window.loadExpenseAdminReport==='function')window.loadExpenseAdminReport();
   }
@@ -21237,17 +21239,17 @@ function render(scope){
     if(s.view==='entries'){
       var linked=data.requests.find(function(item){return item.id===row.requestId});
       var entryDelete=s.ready&&!s.writing&&row.amount>0&&canDelete(scope,linked)?actionButton('delete',row.requestId,'刪除','danger'):'';
-      cells=[esc(row.month)+'<small>'+esc(time(row.createdAt))+'</small>',esc(row.employeeName),row.type==='reversal'?'<span class="ded78-status voided">沖回</span>':'扣款','<span class="ded78-amount '+(row.amount<0?'reversal':'')+'">'+money(row.amount)+'</span>',esc(row.reason),esc(row.actorName)+'<div class="ded78-actions">'+entryDelete+actionButton('history',row.requestId,'歷程')+'</div>'];
+      cells=[esc(row.month)+'<small>'+esc(time(row.createdAt))+'</small>',esc(row.employeeName),window.StarredEmployeePurchase120?window.StarredEmployeePurchase120.deductionLink(row,scope):(row.type==='reversal'?'<span class="ded78-status voided">沖回</span>':'扣款'),'<span class="ded78-amount '+(row.amount<0?'reversal':'')+'">'+money(row.amount)+'</span>',esc(row.reason),esc(row.actorName)+'<div class="ded78-actions">'+entryDelete+actionButton('history',row.requestId,'歷程')+'</div>'];
     }else{
-      var controls=actionButton('history',row.id,'歷程');
-      if(s.ready&&!s.writing){
+      var controls=actionButton('history',row.id,'歷程')+(row.sourceType==='employee_purchase'&&window.StarredEmployeePurchase120?' '+window.StarredEmployeePurchase120.deductionLink(row,scope):'');
+      if(s.ready&&!s.writing&&row.sourceType!=='employee_purchase'){
         if(['pending','rejected'].includes(row.status)){controls=actionButton('edit',row.id,'編輯')+(canDelete(scope,row)?actionButton('delete',row.id,'刪除','danger'):actionButton('cancel',row.id,'取消','danger'))+controls}
         if(scope==='admin'&&adminAllowed()&&row.status==='pending')controls=actionButton('approve',row.id,'核准','primary')+actionButton('reject',row.id,'駁回')+controls;
         if(scope==='admin'&&adminAllowed()&&row.status==='approved')controls=actionButton('delete',row.id,'刪除','danger')+controls;
       }
       var text=esc(row.reason)+(row.note?'<small>備註：'+esc(row.note)+'</small>':'')+(row.reviewNote?'<small class="ded78-warning">審核：'+esc(row.reviewNote)+'</small>':'')+(row.voidReason?'<small class="ded78-warning">沖回：'+esc(row.voidReason)+'</small>':'');
       var target=row.deductionMonth||(['pending','rejected'].includes(row.status)?'核准當月（尚未扣款）':'未入帳');
-      cells=[esc(row.requestDate)+'<small>'+esc(time(row.createdAt))+'</small>',esc(row.employeeName),'<span class="ded78-amount">'+money(row.amount)+'</span>',esc(target)+'<br><span class="ded78-status '+esc(row.status)+'">'+esc(nameOfStatus(row.status))+'</span>'+(row.reversalMonth?'<small>'+esc(row.reversalMonth)+' 沖回</small>':''),text,(row.source==='admin'?'代申請：':'自行申請：')+esc(row.createdByName)+(row.reviewerName?'<small>審核：'+esc(row.reviewerName)+'<br>'+esc(time(row.reviewedAt))+'</small>':'')+'<div class="ded78-actions">'+controls+'</div>'];
+      cells=[esc(row.requestDate)+'<small>'+esc(time(row.createdAt))+'</small>',esc(row.employeeName),'<span class="ded78-amount">'+money(row.amount)+'</span>',esc(target)+'<br><span class="ded78-status '+esc(row.status)+'">'+esc(nameOfStatus(row.status))+'</span>'+(row.reversalMonth?'<small>'+esc(row.reversalMonth)+' 沖回</small>':''),text,(row.sourceType==='employee_purchase'?'員購：':row.source==='admin'?'代申請：':'自行申請：')+esc(row.createdByName)+(row.reviewerName?'<small>審核：'+esc(row.reviewerName)+'<br>'+esc(time(row.reviewedAt))+'</small>':'')+'<div class="ded78-actions">'+controls+'</div>'];
     }
     return '<tr>'+cells.map(function(cell,i){return '<td data-label="'+esc(header[i])+'">'+cell+'</td>'}).join('')+'</tr>';
   }).join('')+'</tbody></table>';
@@ -21299,7 +21301,7 @@ function openEdit(scope,row){
   var employee=fresh?'<label class="ded78-full">選擇員工 *<input id="ded78EmployeeSearch" type="search" placeholder="輸入姓名篩選員工" autocomplete="off"><select id="ded78Employee" required><option value="">請選擇員工</option>'+employeeOptions('','')+'</select></label>':'<div class="ded78-full ded78-note">扣款人員：'+esc(row.employeeName)+'（人員不可變更）</div>';
   modalOpen(title,'<form id="ded78ModalForm"><div class="ded78-form">'+employee+'<label>扣款金額 *<input id="ded78EditAmount" type="number" min="1" max="10000000" step="1" inputmode="numeric" required value="'+esc(row?.amount||'')+'"></label><div class="ded78-note">核准當月入帳<br>目前：'+esc(states[scope].data?.serverMonth||today().slice(0,7))+'</div><label class="ded78-full">扣款原因 *<textarea id="ded78EditReason" rows="3" minlength="2" maxlength="500" required>'+esc(row?.reason||'')+'</textarea></label><label class="ded78-full">店休原因／備註（選填）<textarea id="ded78EditNote" rows="2" maxlength="500">'+esc(row?.note||'')+'</textarea></label></div><p class="ded78-note">送出後為待審核；尚未核准前不會記入扣款明細，也不影響業績。</p>'+modalFooter(fresh?'送出扣款申請':'儲存並送審')+'</form>');
 }
-function canDelete(scope,row){return scope==='admin'&&adminAllowed()&&row&&['pending','rejected','approved'].includes(row.status)}
+function canDelete(scope,row){return row?.sourceType!=='employee_purchase'&&scope==='admin'&&adminAllowed()&&row&&['pending','rejected','approved'].includes(row.status)}
 function openDelete(scope,row){
   if(!canDelete(scope,row)||!states[scope].ready||states[scope].writing)return;
   var approved=row.status==='approved',month=today().slice(0,7),originalMonth=String(row.deductionMonth||'');
@@ -21398,7 +21400,7 @@ async function openHistory(scope,id){
     el('ded78ModalContent').innerHTML='<div class="ded78-note">人員：'+esc(r.employeeName)+'<br>申請編號：'+esc(r.id)+'<br>目前狀態：'+esc(nameOfStatus(r.status))+'</div>'+result.history.map(function(h){var before=h.before_data||{},after=h.after_data||{};return '<article class="ded78-history"><header>'+esc(labels[h.action]||h.action)+'｜'+esc(h.actor_name)+'<small>'+esc(time(h.created_at))+'</small></header><p>金額：'+(h.before_data?money(before.amount)+' → ':'')+money(after.amount)+'<br>原因：'+esc(after.reason||'')+(h.before_data&&before.reason!==after.reason?'<br>原原因：'+esc(before.reason||''):'')+(after.note?'<br>備註：'+esc(after.note):'')+'</p><p>'+esc(h.note||'')+'</p></article>'}).join('');
   }catch(error){if(modalState===token){el('ded78ModalContent').innerHTML='';modalError(String(error&&error.message||error))}}
 }
-function exportRows(scope){var s=states[scope];return rowsFor(scope).map(function(r){return s.view==='entries'?{'扣款月份':r.month,'人員':r.employeeName,'類型':r.type==='reversal'?'沖回':'扣款','金額（正數扣款／負數沖回）':r.amount,'原因':r.reason,'經辦人':r.actorName,'記帳時間':time(r.createdAt),'申請編號':r.requestId}:{'申請日期':r.requestDate,'人員':r.employeeName,'扣款金額':r.amount,'扣款月份':r.deductionMonth||'核准當月（未入帳）','狀態':nameOfStatus(r.status),'原因':r.reason,'備註':r.note,'申請方式':r.source==='admin'?'後台代申請':'自行申請','申請人':r.createdByName,'審核人':r.reviewerName,'審核時間':time(r.reviewedAt),'審核備註':r.reviewNote,'沖回月份':r.reversalMonth,'申請編號':r.id}})}
+function exportRows(scope){var s=states[scope];return rowsFor(scope).map(function(r){return s.view==='entries'?{'扣款月份':r.month,'人員':r.employeeName,'類型':window.StarredEmployeePurchase120?window.StarredEmployeePurchase120.deductionLabel(r):(r.type==='reversal'?'沖回':'扣款'),'金額（正數扣款／負數沖回）':r.amount,'原因':r.reason,'經辦人':r.actorName,'記帳時間':time(r.createdAt),'申請編號':r.requestId}:{'申請日期':r.requestDate,'人員':r.employeeName,'扣款金額':r.amount,'扣款月份':r.deductionMonth||'核准當月（未入帳）','狀態':nameOfStatus(r.status),'原因':r.reason,'備註':r.note,'申請方式':r.sourceType==='employee_purchase'?'員購出貨入帳':r.source==='admin'?'後台代申請':'自行申請','申請人':r.createdByName,'審核人':r.reviewerName,'審核時間':time(r.reviewedAt),'審核備註':r.reviewNote,'沖回月份':r.reversalMonth,'申請編號':r.id}})}
 function exportExcel(scope){
   if(!states[scope].ready)return;
   var rows=exportRows(scope);if(!rows.length){status(scope,'目前沒有可匯出的資料。',true);return}
@@ -21425,7 +21427,7 @@ function printReport(scope){
   var total=states[scope].view==='entries'?'｜本次篩選淨扣款 '+money(rowsFor(scope).reduce(function(sum,r){return sum+r.amount},0)):'';
   popup.document.open();popup.document.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px "Microsoft JhengHei",sans-serif;color:#172f3d}h1{font-size:20px;font-weight:500}table{border-collapse:collapse;width:100%;table-layout:auto}th,td{border:1px solid #c8d2d8;padding:7px;text-align:left;overflow-wrap:anywhere;max-width:280px;font-weight:400}thead{display:table-header-group}tr{break-inside:avoid}th{background:#edf2f5}tr:nth-child(even){background:#f8fafb}.print-actions{margin:14px 0}@media print{.print-actions{display:none}}</style></head><body><h1>星紅織品｜'+esc(title)+'</h1><p>共 '+rows.length+' 筆'+esc(total)+'。扣款獨立對帳，不影響業績；正數扣款，負數沖回。</p><div class="print-actions"><button onclick="window.print()">開始列印</button></div><table><thead><tr>'+headers.map(function(h){return '<th>'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(function(row){return '<tr>'+headers.map(function(h){return '<td>'+esc(row[h])+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></body></html>');popup.document.close();popup.focus();setTimeout(function(){try{if(!popup.closed)popup.print()}catch(_){}},200);
 }
-function panel(scope){var admin=scope==='admin';return '<div id="ded78-'+scope+'" class="ded78" data-ded78-scope="'+scope+'"><header class="ded78-heading"><div><h2>'+(admin?'扣款明細':'我的扣款明細')+'</h2><p>核准才入帳，依台灣時間歸入核准當月；獨立對帳，不影響業績、排行榜或其他費用。</p></div>'+(admin?'<button type="button" class="primary" data-ded78-action="create" data-ded78-needs-ready>＋ 代員工申請扣款</button>':'')+'</header><div class="ded78-filters"><label>扣款月份<input id="ded78-'+scope+'-month" type="month" value="'+today().slice(0,7)+'"></label>'+(admin?'<label>扣款人員<select id="ded78-admin-person"><option value="">全部人員</option></select></label>':'')+'<label class="ded78-search">搜尋<input id="ded78-'+scope+'-search" type="search" placeholder="搜尋姓名、原因、金額"></label><button type="button" class="secondary" data-ded78-action="reload">重新整理</button></div><div id="ded78-'+scope+'-message" class="ded78-message" role="status" aria-live="polite" hidden></div><div class="ded78-summary">'+[['deductionAmount','所選月份核准扣款'],['reversalAmount','所選月份沖回金額'],['netAmount','所選月份淨扣款']].map(function(pair){return '<div><span>'+pair[1]+'</span><b id="ded78-'+scope+'-'+pair[0]+'">—</b></div>'}).join('')+'</div><p class="ded78-note">上方合計依月份與人員計算；搜尋／狀態只篩選下方清單。淨扣款為負數時代表本月應加回。</p><div class="ded78-toolbar"><div class="ded78-switch"><button type="button" data-ded78-view="entries">已入帳扣款明細</button><button type="button" class="active" data-ded78-view="requests">申請／審核紀錄 <span id="ded78-'+scope+'-pending">待審核 —</span></button></div><div class="ded78-actions"><button type="button" class="secondary" data-ded78-action="print" data-ded78-needs-ready>友善列印</button><button type="button" class="secondary" data-ded78-action="export" data-ded78-needs-ready>匯出 Excel</button></div></div><label id="ded78-'+scope+'-status-wrap" class="ded78-status-filter">申請狀態<select id="ded78-'+scope+'-status">'+(admin?'<option value="active" selected>未作廢紀錄</option>':'')+'<option value="">全部狀態</option><option value="pending">待審核</option><option value="approved">已核准</option><option value="rejected">未通過</option><option value="cancelled">已取消</option><option value="voided">已沖回</option></select><span>'+(admin?'預設不顯示已取消／已沖回。查看作廢紀錄請選「全部狀態」；合計仍以完整帳目計算。':'含所有月份尚未核准的待審核申請；核准時才決定扣款月份。')+'</span></label><div id="ded78-'+scope+'-list"></div><div id="ded78-'+scope+'-pagination" class="ded78-pagination"></div></div>'}
+function panel(scope){var admin=scope==='admin';return '<div id="ded78-'+scope+'" class="ded78" data-ded78-scope="'+scope+'"><header class="ded78-heading"><div><h2>'+(admin?'扣款明細':'我的扣款明細')+'</h2><p>一般扣款核准當月入帳；員購於標示已寄出當月入帳。扣款獨立對帳，不影響業績。</p></div>'+(admin?'<button type="button" class="primary" data-ded78-action="create" data-ded78-needs-ready>＋ 代員工申請扣款</button>':'')+'</header><div class="ded78-filters"><label>扣款月份<input id="ded78-'+scope+'-month" type="month" value="'+today().slice(0,7)+'"></label>'+(admin?'<label>扣款人員<select id="ded78-admin-person"><option value="">全部人員</option></select></label>':'')+'<label class="ded78-search">搜尋<input id="ded78-'+scope+'-search" type="search" placeholder="搜尋姓名、原因、金額"></label><button type="button" class="secondary" data-ded78-action="reload">重新整理</button></div><div id="ded78-'+scope+'-message" class="ded78-message" role="status" aria-live="polite" hidden></div><div class="ded78-summary">'+[['deductionAmount','所選月份核准扣款'],['reversalAmount','所選月份沖回金額'],['netAmount','所選月份淨扣款']].map(function(pair){return '<div><span>'+pair[1]+'</span><b id="ded78-'+scope+'-'+pair[0]+'">—</b></div>'}).join('')+'</div><p class="ded78-note">上方合計依月份與人員計算；搜尋／狀態只篩選下方清單。淨扣款為負數時代表本月應加回。</p><div class="ded78-toolbar"><div class="ded78-switch"><button type="button" data-ded78-view="entries">已入帳扣款明細</button><button type="button" class="active" data-ded78-view="requests">申請／審核紀錄 <span id="ded78-'+scope+'-pending">待審核 —</span></button></div><div class="ded78-actions"><button type="button" class="secondary" data-ded78-action="print" data-ded78-needs-ready>友善列印</button><button type="button" class="secondary" data-ded78-action="export" data-ded78-needs-ready>匯出 Excel</button></div></div><label id="ded78-'+scope+'-status-wrap" class="ded78-status-filter">申請狀態<select id="ded78-'+scope+'-status">'+(admin?'<option value="active" selected>未作廢紀錄</option>':'')+'<option value="">全部狀態</option><option value="pending">待審核</option><option value="approved">已核准</option><option value="rejected">未通過</option><option value="cancelled">已取消</option><option value="voided">已沖回</option></select><span>'+(admin?'預設不顯示已取消／已沖回。查看作廢紀錄請選「全部狀態」；合計仍以完整帳目計算。':'含所有月份尚未核准的待審核申請；核准時才決定扣款月份。')+'</span></label><div id="ded78-'+scope+'-list"></div><div id="ded78-'+scope+'-pagination" class="ded78-pagination"></div></div>'}
 function mount(){
   if(el('ded78Fields'))return;
   var typeButtons=document.querySelector('.expense-new-type-buttons');
@@ -21435,7 +21437,8 @@ function mount(){
   var own=document.querySelector('.expense-own-panel'),old=document.createElement('div');old.id='ded78OldOwn';while(own.firstChild)old.appendChild(own.firstChild);own.appendChild(old);
   own.insertAdjacentHTML('afterbegin','<nav class="ded78-switch ded78-outer-switch"><button type="button" class="active" data-ded78-own-mode="expense">費用申請紀錄</button><button type="button" data-ded78-own-mode="deduction">扣款明細 <span id="ded78-own-badge" hidden></span></button></nav>');
   own.insertAdjacentHTML('beforeend','<div id="ded78OwnPanel" hidden>'+panel('own')+'</div>');
-  var admin=el('expenseAdminTab');admin.insertAdjacentHTML('afterbegin','<nav id="expenseAdminSections91" class="ded78-switch ded78-outer-switch" aria-label="費用明細子頁"><button id="expenseAdminDetailsTabBtn91" type="button" class="active" data-ded78-admin-mode="expense" aria-controls="expenseAdminDetailsPanel91" aria-pressed="true">費用明細</button><button id="expenseAdminDeductionTabBtn91" type="button" data-ded78-admin-mode="deduction" aria-controls="ded78AdminPanel" aria-pressed="false">扣款明細 <span id="ded78-admin-badge" hidden></span></button><button id="externalAccountAdminTabBtn" type="button" data-ded78-admin-mode="company" aria-controls="externalAccountAdminTab" aria-pressed="false"'+(adminAllowed()?'':' hidden class="hidden-by-role"')+'>公司帳</button></nav>');
+  var admin=el('expenseAdminTab');admin.insertAdjacentHTML('afterbegin','<nav id="expenseAdminSections91" class="ded78-switch ded78-outer-switch" aria-label="費用明細子頁"><button id="expenseAdminDetailsTabBtn91" type="button" class="active" data-ded78-admin-mode="expense" aria-controls="expenseAdminDetailsPanel91" aria-pressed="true">費用明細</button><button id="expenseAdminDeductionTabBtn91" type="button" data-ded78-admin-mode="deduction" aria-controls="ded78AdminPanel" aria-pressed="false">扣款明細 <span id="ded78-admin-badge" hidden></span></button><button id="externalAccountAdminTabBtn" type="button" data-ded78-admin-mode="company" aria-controls="externalAccountAdminTab" aria-pressed="false"'+(adminAllowed()?'':' hidden class="hidden-by-role"')+'>公司帳</button><button id="employeePurchaseAdminTabBtn" type="button" data-ded78-admin-mode="employee" aria-controls="employeePurchaseAdminTab" aria-pressed="false" hidden>員購</button></nav>');
+  admin.insertAdjacentHTML('beforeend','<section id="employeePurchaseAdminTab" class="panel ep120" role="region" aria-label="員購管理" hidden></section>');
   admin.insertAdjacentHTML('beforeend','<section id="ded78AdminPanel" class="panel" hidden>'+panel('admin')+'</section>');
   document.body.insertAdjacentHTML('beforeend','<div id="ded78Modal" class="ded78-modal ded78" role="dialog" aria-modal="true" aria-labelledby="ded78ModalTitle" hidden><section class="ded78-dialog"><header><h2 id="ded78ModalTitle"></h2><button type="button" class="secondary" data-ded78-close aria-label="關閉扣款視窗">×</button></header><div id="ded78ModalContent"></div><div id="ded78ModalMessage" class="ded78-message error" role="status" aria-live="polite"></div></section></div>');
   updateMonthText();render('own');render('admin');
@@ -21455,6 +21458,7 @@ document.addEventListener('click',function(event){
   if(action==='reload'){load(scope);return}if(action==='export'){exportExcel(scope);return}if(action==='print'){printReport(scope);return}
   if(action==='history'){openHistory(scope,b.dataset.id);return}if(action==='create'){openEdit('admin',null);return}
   if(!s.ready||s.writing)return;var row=s.data.requests.find(function(r){return r.id===b.dataset.id});if(!row)return;
+  if(row.sourceType==='employee_purchase'){status(scope,'員購扣款由出貨紀錄管理，請點員購查看原始資料。',true);return;}
   if(action==='edit')openEdit(scope,row);else if(action==='delete')openDelete(scope,row);else openAction(scope,action,row);
 });
 document.addEventListener('input',function(event){if(event.target.id==='ded78EmployeeSearch'){var selected=el('ded78Employee').value;el('ded78Employee').innerHTML='<option value="">請選擇員工</option>'+employeeOptions(event.target.value,selected);return}var scope=event.target.closest('[data-ded78-scope]')?.dataset.ded78Scope;if(scope&&event.target.id.endsWith('-search'))resetPage(scope)});
@@ -21466,10 +21470,11 @@ var prevShowAdmin=window.showAdminTab;
 window.showAdminTab=function(tab){
   var result=prevShowAdmin.apply(this,arguments);
   if(tab==='expenseAdmin'&&el('expenseAdminTab')?.classList.contains('active')){
-    var mode=readAdminSection91();if(mode==='company'&&!adminAllowed())mode='expense';
+    var mode=readAdminSection91();if((mode==='company'||mode==='employee')&&!adminAllowed())mode='expense';
     showAdmin(mode,{skipLoad:true});
     if(adminAllowed())load('admin');else{states.admin.data=null;states.admin.ready=false;render('admin')}
     if(mode==='company'&&typeof window.loadExternalAccountAdminReport==='function')window.loadExternalAccountAdminReport();
+    if(mode==='employee'&&window.StarredEmployeePurchase120)window.StarredEmployeePurchase120.loadAdmin();
   }
   return result;
 };
@@ -21586,7 +21591,7 @@ function resetUI(t){
   el('ded781Rows').innerHTML='';el('ded781Pagination').innerHTML='';el('ded781Totals').innerHTML='';
   el('ded781Period').textContent='扣款月份：'+(t.months.length===1?t.months[0]:(t.months[0]||'—')+' ～ '+(t.months[t.months.length-1]||'—'));
   el('ded781Heading').textContent=t.months.length>1?'查詢月份扣款明細':'當月扣款明細';
-  el('ded781Notice').textContent='按核准／沖回的入帳月份整月列示，不依原事件日期，也不受業績店點篩選影響。未核准不扣款；原業績與排行榜不變。';
+  el('ded781Notice').textContent='按核准／沖回的入帳月份整月列示，不依原事件日期，也不受業績店點篩選影響。一般扣款核准後入帳；員購於標示已寄出當月入帳，不列業績。';
   var card=el('salesPersonDeductionCard781');card.querySelector('span').textContent=t.months.length>1?'查詢月份淨扣款':'當月淨扣款';
   buttons(true);
 }
@@ -21609,7 +21614,7 @@ async function readMonths(t){
       if(amount>0)positive+=amount;else negative-=amount;
       var request=requests.get(String(r.requestId));
       if(request&&String(request.employeeLineUserId)!==t.person)throw new Error('扣款申請人員資料不一致。');
-      return {id:String(r.id),requestId:String(r.requestId),employeeLineUserId:t.person,employeeName:String(r.employeeName||t.name),month:month,type:r.type,amount:amount,reason:String(r.reason||''),note:String(request?.note||''),reviewNote:String(request?.reviewNote||''),actorName:String(r.actorName||''),createdAt:String(r.createdAt||'')};
+      return {id:String(r.id),requestId:String(r.requestId),employeeLineUserId:t.person,employeeName:String(r.employeeName||t.name),month:month,type:r.type,sourceType:String(r.sourceType||''),purchaseId:String(r.purchaseId||''),amount:amount,reason:String(r.reason||''),note:String(request?.note||''),reviewNote:String(request?.reviewNote||''),actorName:String(r.actorName||''),createdAt:String(r.createdAt||'')};
     });
     if(positive!==Number(result.summary.deductionAmount)||negative!==Number(result.summary.reversalAmount)||positive-negative!==Number(result.summary.netAmount))throw new Error('扣款合計與明細不一致，請重新讀取；本次不顯示部分金額。');
     results[index]=rows;
@@ -21645,7 +21650,7 @@ function render(t){
   el('salesPersonSettlement781').classList.toggle('sales-high-value',t.settlement>=10000);window.StarredPerformance85.fit();
   var pages=Math.max(1,Math.ceil(t.rows.length/pageSize));t.page=Math.max(1,Math.min(t.page,pages));
   var rows=t.rows.slice((t.page-1)*pageSize,t.page*pageSize);
-  el('ded781Rows').innerHTML=!rows.length?'<p class="ded781-empty">此人員在上述月份沒有已入帳扣款或沖回。未核准的申請不列入結算。</p>':'<table class="ded781-table"><thead><tr><th>入帳月份／時間</th><th>類型</th><th>扣款／沖回</th><th>原因／備註</th><th>經辦人</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td data-label="入帳月份／時間">'+esc(r.month)+'<small>'+esc(stamp(r.createdAt))+'</small></td><td data-label="類型">'+(r.type==='reversal'?'沖回（加回）':'核准扣款')+'</td><td data-label="扣款／沖回" class="ded781-money '+(r.amount<0?'reversal':'')+'">'+esc(money(r.amount))+'</td><td data-label="原因／備註" class="ded781-reason">'+esc(r.reason)+(r.note?'<small>備註：'+esc(r.note)+'</small>':'')+(r.reviewNote?'<small>審核備註：'+esc(r.reviewNote)+'</small>':'')+'</td><td data-label="經辦人">'+esc(r.actorName||'—')+'</td></tr>'}).join('')+'</tbody></table>';
+  el('ded781Rows').innerHTML=!rows.length?'<p class="ded781-empty">此人員在上述月份沒有已入帳扣款或沖回。未核准的申請不列入結算。</p>':'<table class="ded781-table"><thead><tr><th>入帳月份／時間</th><th>類型</th><th>扣款／沖回</th><th>原因／備註</th><th>經辦人</th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td data-label="入帳月份／時間">'+esc(r.month)+'<small>'+esc(stamp(r.createdAt))+'</small></td><td data-label="類型">'+(window.StarredEmployeePurchase120?window.StarredEmployeePurchase120.deductionLink(r,'admin'):(r.type==='reversal'?'沖回（加回）':'核准扣款'))+'</td><td data-label="扣款／沖回" class="ded781-money '+(r.amount<0?'reversal':'')+'">'+esc(money(r.amount))+'</td><td data-label="原因／備註" class="ded781-reason">'+esc(r.reason)+(r.note?'<small>備註：'+esc(r.note)+'</small>':'')+(r.reviewNote?'<small>審核備註：'+esc(r.reviewNote)+'</small>':'')+'</td><td data-label="經辦人">'+esc(r.actorName||'—')+'</td></tr>'}).join('')+'</tbody></table>';
   el('ded781Pagination').innerHTML=t.rows.length>pageSize?'<button type="button" class="secondary" data-ded781-action="prev" '+(t.page<=1?'disabled':'')+'>上一頁</button><span>共 '+t.rows.length+' 筆｜第 '+t.page+' / '+pages+' 頁；列印、Excel 包含全部明細</span><button type="button" class="secondary" data-ded781-action="next" '+(t.page>=pages?'disabled':'')+'>下一頁</button>':'';
   el('ded781Totals').innerHTML='<div><span>核准扣款</span><b>'+esc(money(t.deduction))+'</b></div><div><span>沖回金額（加回）</span><b>'+esc(money(t.reversal))+'</b></div><div><span>淨扣款</span><b>'+esc(money(t.net))+'</b></div><div class="ded781-calculation"><span>扣款後結算</span><b>'+esc(money(t.totals.before))+' − ('+esc(money(t.net))+') ＝ '+esc(money(t.settlement))+'</b><small>業績總額扣除查詢月份淨扣款；其他費用由會計另外計薪，不包含在此結算。</small></div>';
   buttons(exportBusy);
@@ -21659,7 +21664,7 @@ function printHtml(){
   var t=snapshot(),heading=t.months.length===1?t.months[0]:t.months[0]+' ～ '+t.months[t.months.length-1];
   var html='<section class="ded781-print"><h2>扣款明細｜'+esc(heading)+'</h2><p class="section-note">按入帳月份整月列示，不依原事件日期／店點篩選。未核准不扣款；正數扣款，負數沖回。</p>';
   html+='<div class="print-summary"><div><span>核准扣款</span><b>'+esc(money(t.deduction))+'</b></div><div><span>沖回金額（加回）</span><b>'+esc(money(t.reversal))+'</b></div><div><span>淨扣款</span><b style="color:#b83535">'+esc(money(t.net))+'</b></div><div><span>扣款後結算</span><b>'+esc(money(t.settlement))+'</b></div></div>';
-  html+=t.rows.length?'<table><thead><tr><th>月份／入帳時間</th><th>類型</th><th>扣款／沖回</th><th>原因／備註</th><th>經辦人</th></tr></thead><tbody>'+t.rows.map(function(r){return '<tr><td>'+esc(r.month)+'<br>'+esc(stamp(r.createdAt))+'</td><td>'+(r.type==='reversal'?'沖回（加回）':'核准扣款')+'</td><td style="text-align:right;color:'+(r.amount<0?'#287856':'#b83535')+'">'+esc(money(r.amount))+'</td><td>'+esc(r.reason)+(r.note?'<br>備註：'+esc(r.note):'')+(r.reviewNote?'<br>審核備註：'+esc(r.reviewNote):'')+'</td><td>'+esc(r.actorName||'—')+'</td></tr>'}).join('')+'</tbody></table>':'<p class="empty">上述月份沒有已入帳扣款或沖回。</p>';
+  html+=t.rows.length?'<table><thead><tr><th>月份／入帳時間</th><th>類型</th><th>扣款／沖回</th><th>原因／備註</th><th>經辦人</th></tr></thead><tbody>'+t.rows.map(function(r){return '<tr><td>'+esc(r.month)+'<br>'+esc(stamp(r.createdAt))+'</td><td>'+(window.StarredEmployeePurchase120?esc(window.StarredEmployeePurchase120.deductionLabel(r)):(r.type==='reversal'?'沖回（加回）':'核准扣款'))+'</td><td style="text-align:right;color:'+(r.amount<0?'#287856':'#b83535')+'">'+esc(money(r.amount))+'</td><td>'+esc(r.reason)+(r.note?'<br>備註：'+esc(r.note):'')+(r.reviewNote?'<br>審核備註：'+esc(r.reviewNote):'')+'</td><td>'+esc(r.actorName||'—')+'</td></tr>'}).join('')+'</tbody></table>':'<p class="empty">上述月份沒有已入帳扣款或沖回。</p>';
   return html+'<p class="section-note">業績總額 '+esc(money(t.totals.before))+' − 淨扣款 ('+esc(money(t.net))+') ＝ 扣款後結算 '+esc(money(t.settlement))+'。業績總額含公司帳、不含其他費用；其他費用由會計另計，非薪資總額。</p></section>';
 }
 function unionRows(rows){var headers=[];rows.forEach(function(r){Object.keys(r).forEach(function(k){if(!headers.includes(k))headers.push(k)})});return rows.map(function(r){var o={};headers.forEach(function(k){o[k]=r[k]==null?'':r[k]});return o})}
@@ -21688,7 +21693,7 @@ async function exportWorkbook(originalRows,title,t){
       [summaryCell85('淨扣款'),summaryCell85('核准扣款')+'-'+summaryCell85('沖回金額'),t.net],
       [summaryCell85('扣款後結算'),summaryCell85('業績總額（扣款前）')+'-'+summaryCell85('淨扣款'),t.settlement]
     ];
-    var ledger=t.rows.map(function(r){return {'扣款月份':r.month,'人員':r.employeeName,'類型':r.type==='reversal'?'沖回（加回）':'核准扣款','金額（正數扣款／負數沖回）':r.amount,'原因':r.reason,'備註':r.note,'審核備註':r.reviewNote,'經辦人':r.actorName,'入帳時間':stamp(r.createdAt),'申請編號':r.requestId,'記帳編號':r.id}});
+    var ledger=t.rows.map(function(r){return {'扣款月份':r.month,'人員':r.employeeName,'類型':window.StarredEmployeePurchase120?window.StarredEmployeePurchase120.deductionLabel(r):(r.type==='reversal'?'沖回（加回）':'核准扣款'),'金額（正數扣款／負數沖回）':r.amount,'原因':r.reason,'備註':r.note,'審核備註':r.reviewNote,'經辦人':r.actorName,'入帳時間':stamp(r.createdAt),'申請編號':r.requestId,'記帳編號':r.id}});
     var detail=unionRows(originalRows);if(!detail.length)detail=[{'說明':'此區間沒有業績、費用或公司帳；扣款與結算請見另兩張工作表。'}];
     if(!ledger.length)ledger=[{'說明':'上述月份沒有已入帳扣款或沖回。'}];
     var specs=[{name:'結算摘要',rows:summary,widths:[26,38,60]},{name:'業績明細',rows:detail,widths:Object.keys(detail[0]).map(function(k){return /說明|備註/.test(k)?42:/時間|更新/.test(k)?23:18})},{name:'扣款明細',rows:ledger,widths:[15,18,17,23,46,32,32,18,24,40,40]}];
@@ -21819,7 +21824,7 @@ function mount(){
  });
 }
 function close(){sequence++;active=null;if(!el('mySalesDetailModal783'))return;resetPreview();status('');el('mySalesDetailModal783').hidden=true;el('mySalesTitle783').textContent='我的業績明細';document.body.classList.remove('my783-open');if(lastFocus?.isConnected)lastFocus.focus()}
-function keyDown(e){if(!el('mySalesDetailModal783')||el('mySalesDetailModal783').hidden)return;if(e.key==='Escape'){e.preventDefault();close();return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'){e.preventDefault();print();return}if(e.key==='Tab'){var list=Array.from(el('mySalesDetailModal783').querySelectorAll('button,input')).filter(function(n){return !n.disabled&&n.offsetParent!==null});try{var frame=el('mySalesReportFrame783');if(!frame.hidden&&frame.contentDocument)list=list.concat(Array.from(frame.contentDocument.querySelectorAll('[data-my784-toggle]')).filter(function(n){return !n.disabled&&n.getClientRects().length>0}))}catch(_){}var first=list[0],last=list[list.length-1],focused=(e.target&&e.target.ownerDocument||document).activeElement;if(e.shiftKey&&focused===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&focused===last){e.preventDefault();first?.focus()}}}
+function keyDown(e){if(!el('mySalesDetailModal783')||el('mySalesDetailModal783').hidden)return;if(e.key==='Escape'){e.preventDefault();close();return}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'){e.preventDefault();print();return}if(e.key==='Tab'){var list=Array.from(el('mySalesDetailModal783').querySelectorAll('button,input')).filter(function(n){return !n.disabled&&n.offsetParent!==null});try{var frame=el('mySalesReportFrame783');if(!frame.hidden&&frame.contentDocument)list=list.concat(Array.from(frame.contentDocument.querySelectorAll('[data-my784-toggle],[data-my120-purchase]')).filter(function(n){return !n.disabled&&n.getClientRects().length>0}))}catch(_){}var first=list[0],last=list[list.length-1],focused=(e.target&&e.target.ownerDocument||document).activeElement;if(e.shiftKey&&focused===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&focused===last){e.preventDefault();first?.focus()}}}
 function number(v){var n=Number(v);if(!Number.isFinite(n))throw new Error('明細金額格式不正確，請重新整理。');return n}
 function validate(data,t){
  if(!data||!data.success||data.mySalesApiBuild!==BUILD)throw new Error('「我的業績明細」後端尚未更新，請先部署 v78.3 line-api。既有功能不受影響。');
@@ -21874,6 +21879,7 @@ function bindCompactRows784(doc,t){
  doc.addEventListener('click',function(event){
    if(!current(t))return;
    var target=event.target&&event.target.closest?event.target:null;
+   var purchase=target&&target.closest('[data-my120-purchase]');if(purchase){event.preventDefault();event.stopPropagation();if(window.StarredEmployeePurchase120)window.StarredEmployeePurchase120.openDetail(purchase.dataset.my120Purchase,'own');return;}
    var row=target&&target.closest('tr[data-my784-row]');
    if(!row)return;
    var button=row.querySelector('[data-my784-toggle]');
@@ -21893,6 +21899,7 @@ function bindCompactRows784(doc,t){
  });
 }
 function compactCell784(c){
+ if(c&&c.purchaseId120)return cellHtml120(c);
  var text=String(c&&c.text||''),note='（已扣除退貨）';
  var high=c&&c.kind==='money'&&Number(c.value)>=10000?' high-value':'';
  var cls=c&&c.kind==='deduction'?' deduction':c&&c.kind==='reversal'?' reversal':'';
@@ -21924,8 +21931,12 @@ function compactTable784(headers,rows,cls){
  return out+'</tbody></table></div>';
 }
 function cell(text,kind,value){return {text:text==null?'':String(text),kind:kind||'',value:value}}
+function purchaseCell120(row){var c=cell(window.StarredEmployeePurchase120?window.StarredEmployeePurchase120.deductionLabel(row):(row.type==='reversal'?'沖回（加回）':'核准扣款'));if(row.sourceType==='employee_purchase'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(row.purchaseId||'')))c.purchaseId120=String(row.purchaseId);return c;}
+function cellHtml120(c){return c.purchaseId120?'<button type="button" class="my120-purchase" data-my120-purchase="'+esc(c.purchaseId120)+'">'+esc(c.text)+'</button><span class="my120-purchase-print">'+esc(c.text)+'</span>':esc(c.text);}
+function purchaseCss120(){return '.my120-purchase{font:inherit!important;font-size:14px!important;font-weight:400;border:0;background:transparent;padding:4px 2px;min-height:36px;color:#315f79;text-decoration:underline;cursor:pointer}.my120-purchase-print{display:none}.my120-purchase:focus-visible{outline:2px solid #85afca}@media print{.my120-purchase{display:none!important}.my120-purchase-print{display:inline!important}}';}
+
 function table(title,headers,rows,note,cls){
- return '<section class="'+esc(cls||'')+'"><h2>'+esc(title)+'</h2>'+(note?'<p class="section-note my784-full-note">'+esc(note)+'</p>':'')+(cls==='sales-detail'?'<p class="my784-mobile-hint">營業額已扣退貨；點日期或整列展開完整明細。</p>':'')+(rows.length?'<table class="my784-full-table"><thead><tr>'+headers.map(function(h){return '<th>'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(function(row){return '<tr>'+row.map(function(c,i){return '<td data-label="'+esc(headers[i])+'" class="'+esc(c.kind)+(c.kind==='money'&&Number(c.value)>=10000?' high-value':'')+'">'+esc(c.text)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table>'+compactTable784(headers,rows,cls):'<p class="empty">目前沒有資料。</p>')+'</section>';
+ return '<section class="'+esc(cls||'')+'"><h2>'+esc(title)+'</h2>'+(note?'<p class="section-note my784-full-note">'+esc(note)+'</p>':'')+(cls==='sales-detail'?'<p class="my784-mobile-hint">營業額已扣退貨；點日期或整列展開完整明細。</p>':'')+(rows.length?'<table class="my784-full-table"><thead><tr>'+headers.map(function(h){return '<th>'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(function(row){return '<tr>'+row.map(function(c,i){return '<td data-label="'+esc(headers[i])+'" class="'+esc(c.kind)+(c.kind==='money'&&Number(c.value)>=10000?' high-value':'')+'">'+cellHtml120(c)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table>'+compactTable784(headers,rows,cls):'<p class="empty">目前沒有資料。</p>')+'</section>';
 }
 function cards(items){return '<div class="print-summary">'+items.map(function(i){return '<div><span>'+esc(i[0])+'</span><b class="'+(i[2]?'high-value':'')+'">'+esc(money(i[1]))+'</b></div>'}).join('')+'</div>'}
 function reportHtml(data,seq){
@@ -21934,20 +21945,21 @@ function reportHtml(data,seq){
  var type=function(v){return {move_out:'撤櫃',move_in:'進櫃',other:'其他',overtime:'移櫃／加班',expense:'費用'}[v]||v};
  var expenses=data.expenses.slice().sort(function(a,b){return String(b.requestDate).localeCompare(String(a.requestDate))}).map(function(i){var p=pay(i,rates),adjust=i.isDeletionAdjustment,description=adjust?i.deletionNote:i.requestType==='expense'?i.reason:[bridge.storeText(i),window.StarredExpenseTime81.rangeText(i)].filter(Boolean).join('・'),review=[adjust?'刪除人：'+(i.deletedByName||'—'):'核准人：'+(i.reviewerName||'—'),i.note?'申請：'+i.note:'',i.reviewNote?'後台：'+i.reviewNote:''].filter(Boolean).join('；');return [cell(i.requestDate),cell(adjust?'刪除沖減':type(i.requestType)),cell(description),cell(p.hours),cell(p.rate?money(p.rate):'—'),cell(p.amount===null?'—':money(p.amount)),cell(p.formula),cell(review)]});
  var external=data.externalAccounts.slice().sort(function(a,b){return String(b.transactionDate).localeCompare(String(a.transactionDate))}).map(function(i){return [cell(i.transactionDate),cell(money(i.customerAmount)),cell([i.isDeletionAdjustment?i.deletionNote:'',i.note||''].filter(Boolean).join('；')||'—'),cell(i.isDeletionAdjustment?'刪除人：'+(i.deletedByName||'—'):i.reviewerName||'—'),cell(stamp(i.isDeletionAdjustment?i.deletedAt:i.reviewedAt))]});
- var deductions=data.deductions.slice().sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt))}).map(function(i){return [cell(i.month+'\n'+stamp(i.createdAt)),cell(i.type==='reversal'?'沖回（加回）':'核准扣款'),cell(money(i.amount),i.amount<0?'reversal':'deduction'),cell([i.reason,i.note?'備註：'+i.note:'',i.reviewNote?'審核備註：'+i.reviewNote:''].filter(Boolean).join('\n')),cell(i.actorName||'—')]});
+ var deductions=data.deductions.slice().sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt))}).map(function(i){return [cell(i.month+'\n'+stamp(i.createdAt)),purchaseCell120(i),cell(money(i.amount),i.amount<0?'reversal':'deduction'),cell([i.reason,i.note?'備註：'+i.note:'',i.reviewNote?'審核備註：'+i.reviewNote:''].filter(Boolean).join('\n')),cell(i.actorName||'—')]});
  var html='<header class="report-head"><div><h1>'+esc(data.person.name)+'｜個人業績明細</h1><p>查詢區間：'+esc(data.dateFrom)+' ～ '+esc(data.dateTo)+'</p></div><time>資料讀取時間：'+esc(stamp(data.generatedAt))+'</time></header>';
  html+=cards([['原始營業總額',s.gross,s.gross>=10000],['退貨',s.returns,false],['公司帳（計入業績）',s.external,s.external>=10000],['其他費用（薪資另計）',s.other,false],['業績總額',s.before,s.before>=10000]]);
  html+='<p class="section-note">業績總額＝原始營業總額－退貨＋公司帳；其他費用：'+esc(window.StarredPerformance85.expenseNote(s))+'。</p>';
  html+=table('業績明細',['日期','類型','店點','營業額','退貨','原發票日','上班備註','最後更新'],detail,'同一人、同日、同店的退貨已併入退貨欄；營業額為扣除退貨後金額，請勿再扣一次。紅字以扣後金額滿 10,000 元判斷；退貨歸屬及歸列月份不變。','sales-detail');
  html+=table('核准撤櫃／進櫃／其他／費用',['日期','類型','店點／申請內容','工時','時薪','核准金額','計算方式','核准／備註'],expenses,'核准費用及作業金額由會計另計薪資，不加入業績總額或扣款後結算。','support-detail');
  html+=table('核准公司帳',['交易日期','公司帳金額','備註','核准／經辦人','核准／異動時間'],external,'核准後加入業績總額；跨月刪除沖減另列在異動當月。','external-detail');
- html+='<section class="deduction-detail"><h2>扣款明細｜'+esc(data.month)+'</h2><p class="section-note">按入帳月份整月列示，不依原事件日期。未核准不扣款；正數扣款，負數沖回。</p>'+cards([['核准扣款',s.deduction,false],['沖回金額（加回）',s.reversal,false],['淨扣款',s.netDeduction,false],['扣款後結算',s.settlement,false]])+'</section>';
+ html+='<section class="deduction-detail"><h2>扣款明細｜'+esc(data.month)+'</h2><p class="section-note">按入帳月份整月列示，不依原事件日期。一般扣款核准後入帳；員購於標示已寄出當月入帳。正數扣款，負數沖回。</p>'+cards([['核准扣款',s.deduction,false],['沖回金額（加回）',s.reversal,false],['淨扣款',s.netDeduction,false],['扣款後結算',s.settlement,false]])+'</section>';
  html+=table('已入帳扣款／沖回',['月份／入帳時間','類型','扣款／沖回','原因／備註','經辦人'],deductions,'','ledger-detail');
  html+='<p class="calculation">業績總額 '+esc(money(s.before))+' − 淨扣款 ('+esc(money(s.netDeduction))+') ＝ 扣款後結算 '+esc(money(s.settlement))+'。業績總額含公司帳、不含其他費用；其他費用由會計另計，非薪資總額。</p>';
- return '<!doctype html><html lang="zh-Hant" data-my783-seq="'+Number(seq)+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>　</title><style>'+reportCss()+'</style></head><body><main class="print-sheet">'+html+'</main></body></html>';
+ return '<!doctype html><html lang="zh-Hant" data-my783-seq="'+Number(seq)+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>　</title><style>'+reportCss()+purchaseCss120()+'</style></head><body><main class="print-sheet">'+html+'</main></body></html>';
 }
 function reportCss(){return '@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;background:#fff;color:#284655;font:14px "Microsoft JhengHei","Noto Sans TC",sans-serif;line-height:1.45}body{overflow-wrap:anywhere}.print-sheet{padding:16px;max-width:1600px;margin:auto}.report-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;border-bottom:2px solid #34576b;padding-bottom:6px;margin-bottom:7px}.report-head h1{font-size:19px;font-weight:400;margin:0}.report-head p{margin:3px 0 0;color:#6f8593}.report-head time{font-size:12px;color:#6f8593}.print-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 9px}.print-summary>div{background:#f4f7f8;border:1px solid #cbd6dc;padding:7px;text-align:center;min-width:0}.print-summary span{display:block;color:#6f8593;font-size:12px}.print-summary b{display:block;color:#284655;font-size:16px;font-weight:400;font-variant-numeric:tabular-nums}.print-summary:has(>div:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}.print-summary b.high-value,.high-value{color:#c62828!important}section{margin-bottom:12px}h2{font-size:16px;font-weight:400;margin:0 0 4px}p.section-note,.calculation{font-size:12px;color:#718896;margin:0 0 7px}table{width:100%;border-collapse:collapse;table-layout:auto}th,td{padding:5px 6px;border:1px solid #b8c6ce;vertical-align:top;text-align:left;font-size:14px;font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere}th{background:#dfe7eb}tbody tr:nth-child(even) td{background:#f0f3f5}.money{min-width:114px;font-variant-numeric:tabular-nums}.deduction{color:#a43c35}.reversal{color:#2a7353}.empty{padding:12px;border:1px dashed #bccbd4;font-size:13px;color:#7a909e;margin:7px 0 12px}tr{break-inside:avoid}.sales-detail th:first-child{width:100px}.sales-detail th:nth-child(3){width:24%}.sales-detail th:nth-child(4){width:16%}.sales-detail th:last-child{width:15%}.calculation{border-top:1px solid #d6e0e5;padding-top:8px}.my784-mobile-wrap,.my784-mobile-hint{display:none}[hidden]{display:none!important} @media screen and (max-width:640px){ html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;max-width:100%;overflow-x:hidden} .print-sheet{padding:9px 8px} .report-head{display:block;padding-bottom:5px;margin-bottom:7px} .report-head h1{font-size:18px}.report-head time{display:block;margin-top:3px;font-size:12px}.report-head p{font-size:13px} .print-summary,.print-summary:has(>div:nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:9px}.print-summary>div{padding:6px 4px}.print-summary b{font-size:17px}.print-summary span{font-size:12px} section{margin-bottom:12px}h2{font-size:16px;margin:0 0 5px}p.section-note,.calculation{font-size:12px;line-height:1.45} .my784-full-table,.my784-full-note{display:none!important} .my784-mobile-hint{display:block;font-size:12px;line-height:1.4;margin:0 0 6px;color:#677f8d} .my784-mobile-wrap{display:block;width:100%;min-width:0} table.my784-mobile-list{display:table;width:100%;table-layout:fixed;border-collapse:collapse;border:1px solid #c6d2da;font-size:14px} .my784-mobile-list>thead{display:table-header-group}.my784-mobile-list>tbody{display:table-row-group} .my784-mobile-list>thead>tr,.my784-mobile-list>tbody>tr{display:table-row;border-radius:0;padding:0;margin:0} .my784-mobile-list th,.my784-mobile-list td{display:table-cell;font-size:14px;font-weight:400;line-height:1.4;padding:5px 5px;border:1px solid #cbd6de;vertical-align:middle;white-space:normal;overflow-wrap:anywhere} .my784-mobile-list th{padding:6px 5px;background:#e7eef2;color:#294a5e;white-space:nowrap} .my784-mobile-list td:before{display:none;content:none} .my784-mobile-list .my784-row{cursor:pointer} .my784-mobile-list .my784-row>td{background:#fff} .my784-mobile-list .my784-row.my784-stripe>td{background:#f2f5f7} .my784-mobile-list .my784-row.my784-open-row>td{background:#eaf3f8;border-bottom-color:#a3bdce} .my784-mobile-list .my784-col-date{width:47px}.my784-mobile-list .my784-col-net{width:100px}.my784-mobile-list .my784-col-returns{width:62px} .my784-mobile-list.my784-wide-returns .my784-col-returns{width:78px} .my784-mobile-list .my784-col-type{width:52px}.my784-mobile-list .my784-col-amount{width:86px} .my784-mobile-list.my784-ledger-detail .my784-col-type{width:58px} .my784-mobile-list.my784-external-detail .my784-col-amount{width:94px} .my784-mobile-list .my784-date{text-align:center;padding-left:1px;padding-right:1px;white-space:nowrap;font-variant-numeric:tabular-nums} .my784-toggle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:40px;width:100%;padding:0;border:0;border-radius:3px;background:transparent;color:inherit;font:inherit;font-size:14px;font-weight:400;line-height:1.25;cursor:pointer;touch-action:manipulation} .my784-toggle:focus-visible{outline:2px solid #315f79;outline-offset:-2px} .my784-chevron{font-size:12px;line-height:11px;color:#7491a1;transition:transform .15s}.my784-open-row .my784-chevron{transform:rotate(180deg)} .my784-clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.4;white-space:normal} .my784-mobile-list .my784-net,.my784-mobile-list .my784-returns,.my784-mobile-list .my784-amount{text-align:right;font-variant-numeric:tabular-nums} .my784-number{white-space:nowrap}.my784-return-note{display:block;font-size:12px;font-weight:400;line-height:1.35;color:#677e8c;margin-top:2px;white-space:nowrap;letter-spacing:0} .my784-type-note{display:block;font-size:12px;color:#94634c;line-height:1.3} .my784-mobile-list>tbody>tr.my784-extra-row>td{padding:7px 9px;background:#f6f9fb;border-top:0} .my784-extra-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0} .my784-extra-fields>div{display:grid;grid-template-columns:85px minmax(0,1fr);gap:8px;padding:4px 0;border-bottom:1px dashed #d6e0e6} .my784-extra-fields>div:last-child{border:0}.my784-extra-fields dt{font-size:13px;color:#69818f;font-weight:400}.my784-extra-fields dd{margin:0;font-size:14px;font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere} .my784-extra-fields .my784-return-note{white-space:normal}.empty{padding:8px;margin:5px 0 9px}.calculation{padding-top:7px} }@media print{html,body{font-size:12px;line-height:1.25}.print-sheet{padding:0;max-width:none;margin:0}.report-head h1{font-size:14px}.report-head p,.report-head time{font-size:12px}.print-summary{gap:4px;margin-bottom:6px}.print-summary>div{padding:4px}.print-summary b{font-size:13px}section{margin-bottom:8px}h2{font-size:14px}th,td{font-size:12px;padding:3px 4px}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}.report-head,h2,.print-summary{break-inside:avoid}h2{break-after:avoid}.empty{padding:8px}.money{min-width:0}.calculation{font-size:12px}}'}
 mount();document.addEventListener('keydown',keyDown);
+window.addEventListener('employee-purchase-posted120',function(){if(active&&current(active))load();});
 window.addEventListener('storage',function(e){if(/current_line_user/.test(String(e.key||''))&&active&&active.identity!==identity())close()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&active&&active.identity!==identity())close()});
 var oldLogout=window.logout;window.logout=function(){close();return typeof oldLogout==='function'?oldLogout.apply(this,arguments):undefined};
@@ -25022,8 +25034,8 @@ function can(key){
  if(key==='backup')return can('orderBackup')||can('salesBackup');
  return state.meta.effective[key]===true;
 }
-function expenseModeAllowed(mode){return mode==='expense'?can('expenseAdmin'):mode==='company'?(can('externalAccountAdmin')||can('salesReport')):mode==='deduction'?(can('deductionAdmin')||can('salesReport')):false;}
-function expenseRootAllowed(){return ['expense','company','deduction'].some(expenseModeAllowed);}
+function expenseModeAllowed(mode){return mode==='expense'?can('expenseAdmin'):mode==='company'?(can('externalAccountAdmin')||can('salesReport')):mode==='deduction'?(can('deductionAdmin')||can('salesReport')):mode==='employee'?(['admin','accounting'].includes(role())&&(can('externalAccountAdmin')||can('deductionAdmin'))):false;}
+function expenseRootAllowed(){return ['expense','company','deduction','employee'].some(expenseModeAllowed);}
 function allowedTab(key,notify=false){
  if(state.navDepth>0&&key==='dashboard'&&state.rootTab!=='dashboard')return true;
  const allowed=key==='orderBackup'?can('backup'):key==='expenseAdmin'?expenseRootAllowed():can(key);
@@ -25062,7 +25074,7 @@ function sync(){
  setClass(backupOrders,'access112-denied',logged&&!can('orderBackup'));
  setClass(backupSales,'access112-denied',logged&&!can('salesBackup'));
  if(loaded)setClass($('salesBackupSectionBtn'),'hidden-by-role',!can('salesBackup'));
- for(const [mode,buttonId,panelId] of [['expense','expenseAdminDetailsTabBtn91','expenseAdminDetailsPanel91'],['deduction','expenseAdminDeductionTabBtn91','ded78AdminPanel'],['company','externalAccountAdminTabBtn','externalAccountAdminTab']]){
+ for(const [mode,buttonId,panelId] of [['expense','expenseAdminDetailsTabBtn91','expenseAdminDetailsPanel91'],['deduction','expenseAdminDeductionTabBtn91','ded78AdminPanel'],['company','externalAccountAdminTabBtn','externalAccountAdminTab'],['employee','employeePurchaseAdminTabBtn','employeePurchaseAdminTab']]){
   const allowed=expenseModeAllowed(mode),button=$(buttonId);
   setClass(button,'access112-denied',logged&&!allowed);
   setClass($(panelId),'access112-denied',logged&&!allowed);
@@ -25200,7 +25212,7 @@ function navigate(tab){
  if(tab==='orderBackup'&&!can('orderBackup')&&can('salesBackup')&&typeof window.showBackupSection==='function')window.showBackupSection('sales');
  if(tab==='expenseAdmin'&&window.StarredDeduction78){
   const currentMode=$('expenseAdminTab')?.dataset.expenseAdminSection||'expense';
-  if(!expenseModeAllowed(currentMode))window.StarredDeduction78.showAdmin(['expense','company','deduction'].find(expenseModeAllowed));
+  if(!expenseModeAllowed(currentMode))window.StarredDeduction78.showAdmin(['expense','company','deduction','employee'].find(expenseModeAllowed));
  }
  if(tab==='lineUser')window.starredApi('admin_line_users112',{}).then(r=>{checkReply(r);if(!can('lineUser'))return;if(Array.isArray(r.lineUsers)){lineUsers=r.lineUsers.map(cloudUserToLocal);renderLineUsers();sync();}}).catch(e=>notice('LINE 使用者尚未更新：'+String(e.message||e)));
 }
@@ -27033,5 +27045,385 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 </script>
 
+
+<style id="employee-purchase-v120-style">
+/* v120: employee purchases; scoped to this feature only. */
+#orderPage .order-entry-panel>.order-title-row{display:flex!important;align-items:flex-start!important;justify-content:space-between!important;gap:12px!important;flex-wrap:nowrap!important}
+#orderPage .order-entry-panel>.order-title-row>div{min-width:0}
+#employeePurchaseButton120{flex:0 0 auto!important;width:auto!important;min-width:78px!important;min-height:44px!important;padding:10px 16px!important;font-size:15px!important;white-space:nowrap!important;border-color:#b9cbd6!important;background:#f3f7fa!important;color:#31566d!important}
+.ep120{color:#294c60;font-family:inherit;font-size:14px;line-height:1.55;min-width:0}
+.ep120 *{box-sizing:border-box}
+.ep120 [hidden],.ep120[hidden]{display:none!important}
+.ep120 button,.ep120 input,.ep120 select,.ep120 textarea{font:inherit;font-size:15px;min-width:0}
+.ep120 button{min-height:42px;border-radius:10px;cursor:pointer;padding:9px 14px}
+.ep120 button:disabled{cursor:default;opacity:.55}
+.ep120 button:focus-visible,.ep120 input:focus-visible,.ep120 select:focus-visible,.ep120 textarea:focus-visible{outline:3px solid #a4c4d8;outline-offset:2px}
+.ep120-overlay{position:fixed;inset:0;z-index:310000;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(29,48,60,.44)}
+#employeePurchaseDetail120{z-index:330000}
+.ep120-dialog{width:min(950px,100%);max-height:94vh;max-height:94dvh;background:#fff;border:1px solid #d5e0e7;border-radius:20px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 22px 70px rgba(27,48,61,.19)}
+.ep120-dialog.ep120-detail-dialog{width:min(850px,100%)}
+.ep120-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:21px 24px 16px;border-bottom:1px solid #dbe5eb;flex:0 0 auto}
+.ep120-head h2,.ep120-heading h2{font-size:23px;margin:0 0 5px;font-weight:700;color:#2b4a5c}
+.ep120-head p,.ep120-heading p{font-size:14px;margin:0;color:#6c8492}
+.ep120-close{flex:0 0 auto;width:42px;height:42px;padding:0!important;font-size:26px!important;background:#f7fafc;color:#54758a;border:1px solid #d2dfe7;line-height:1}
+.ep120-scroll{overflow:auto;padding:18px 24px 22px;min-height:0;overscroll-behavior:contain}
+.ep120-nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;border-bottom:1px solid #e0e8ed;padding-bottom:12px}
+.ep120-nav button{background:#f2f6f9;border:1px solid #d3e0e8;color:#547186;flex:0 1 auto}
+.ep120-nav button.active{background:#315b73;border-color:#315b73;color:#fff}
+.ep120-meta{display:flex;gap:16px 30px;flex-wrap:wrap;padding:11px 13px;background:#f6f9fb;border:1px solid #e0e7ec;border-radius:10px;margin:0 0 18px}
+.ep120-meta span{color:#718896;margin-right:8px}
+.ep120-meta b{font-weight:500;color:#294c60}
+.ep120-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 18px}
+.ep120-form>.ep120-wide{grid-column:1/-1}
+.ep120-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ep120-field>label,.ep120-field>span:first-child{font-weight:500;font-size:14px;color:#355a70}
+.ep120 input:not([type=file]),.ep120 select,.ep120 textarea{width:100%;border:1px solid #c8dbe7;border-radius:10px;padding:10px 12px;background:#fff;color:#294c60;min-height:44px}
+.ep120 input[readonly]{background:#f4f7f9;color:#57778a}
+.ep120 textarea{resize:vertical;min-height:95px}
+.ep120-money{position:relative}
+.ep120-money>span{position:absolute;left:13px;top:10px;color:#78909e}
+.ep120-money>input{padding-left:30px!important}
+.ep120-note{font-size:14px;color:#6b8493;line-height:1.6;margin:0}
+.ep120-pay-note{color:#91583d;font-size:14px;margin:1px 0 0}
+.ep120-status{font-size:14px;white-space:pre-line;overflow-wrap:anywhere;line-height:1.65;padding:11px 13px;border-radius:10px;background:#eef5f9;border:1px solid #d4e4ee;color:#43677c;margin:12px 0}
+.ep120-status.error{background:#fff5ee;border-color:#edccb3;color:#945a34}
+.ep120-status.success{background:#eef7f6;border-color:#c8dfdc;color:#3d6f68}
+.ep120-status:empty{display:none}
+.ep120-foot{display:flex;justify-content:flex-end;align-items:center;gap:9px;flex-wrap:wrap;border-top:1px solid #dce6ec;padding:15px 24px;background:#fafcfd;flex:0 0 auto}
+.ep120-foot .ep120-note{margin-right:auto;max-width:400px}
+.ep120-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.ep120-tools:empty{display:none}
+.ep120-photo-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ep120-photo-actions input[type=file]{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.ep120-photo-actions label{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 13px;border:1px solid #cbdde8;border-radius:10px;background:#f3f7fa;cursor:pointer;color:#41677f}
+.ep120-photo-actions input:focus-visible+label{outline:3px solid #a4c4d8;outline-offset:2px}
+.ep120-photos{display:flex;gap:10px;flex-wrap:wrap;margin-top:9px;min-width:0}
+.ep120-photo{position:relative;width:100px;flex:0 0 100px}
+.ep120-photo>button:first-child{width:100px;height:100px;padding:0;border:1px solid #d2dfe7;background:#f2f6f9;overflow:hidden}
+.ep120-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.ep120-photo .ep120-remove{position:absolute;right:-5px;top:-5px;min-height:28px;width:28px;height:28px;border:1px solid #c7d6df;background:#fff;color:#7b4d41;padding:0;line-height:1;font-size:18px;border-radius:50%}
+.ep120-photo small{display:block;text-align:center;color:#718997;font-size:14px}
+.ep120-empty{color:#78909e;border:1px dashed #d3e0e7;border-radius:10px;padding:18px 14px;text-align:center;font-size:14px}
+.ep120-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.ep120-eyebrow{display:block;letter-spacing:.14em;font-size:12px;color:#7b94a4;margin-bottom:5px}
+.ep120-filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:12px 0 14px}
+.ep120-filters label{display:flex;flex-direction:column;gap:5px;flex:0 1 155px;font-size:14px;color:#5b788b}
+.ep120-filters .ep120-search{flex:1 1 220px}
+.ep120-filters input,.ep120-filters select{min-height:42px;padding:8px 10px}
+.ep120-list{border:1px solid #d6e2e9;border-radius:12px;overflow:hidden;background:#fff}
+.ep120-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 14px;border-bottom:1px solid #e2e9ee}
+.ep120-row:last-child{border-bottom:0}
+.ep120-row:nth-child(even){background:#f8fafb}
+.ep120-open{border:0;background:transparent;text-align:left;display:grid;grid-template-columns:100px minmax(100px,.7fr) minmax(150px,1.6fr) 108px 110px;gap:12px;align-items:center;color:inherit;padding:0!important;min-height:44px;width:100%;font-weight:400}
+.ep120-open:hover .ep120-name{text-decoration:underline}
+.ep120-open>span{min-width:0;overflow-wrap:anywhere}
+.ep120-date,.ep120-amount{font-variant-numeric:tabular-nums}
+.ep120-amount{text-align:right;font-weight:500}
+.ep120-open small{display:block;color:#758e9e;font-size:13px;font-weight:400;line-height:1.55}
+.ep120-product{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ep120-row-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.ep120-row-actions>button{font-size:14px;padding:7px 11px}
+.ep120-pill{display:inline-flex;align-items:center;justify-content:center;border:1px solid #d7e4ed;border-radius:7px;padding:4px 8px;background:#eef4f9;color:#57768c;font-size:14px;white-space:nowrap}
+.ep120-pill.shipped{background:#edf6f5;color:#45756d;border-color:#d1e4e0}
+.ep120-pill.cancelled{background:#f4f3f4;color:#85818a;border-color:#dfdde1}
+.ep120-pagination{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;color:#678292;font-size:14px}
+.ep120-list-caption{color:#6e8796;font-size:14px;margin:0 0 8px}
+.ep120-data{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 18px;border:1px solid #d9e3e9;border-radius:12px;overflow:hidden}
+.ep120-data>div{padding:11px 14px;border-bottom:1px solid #e2e9ee;min-width:0}
+.ep120-data>div.ep120-wide{grid-column:1/-1}
+.ep120-data dt{font-size:14px;color:#6d8797;margin-bottom:4px}
+.ep120-data dd{font-size:15px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#2f5369}
+.ep120-section-title{font-size:17px;font-weight:600;margin:20px 0 10px}
+.ep120-history{list-style:none;margin:0;padding:0;border-top:1px solid #dce5eb}
+.ep120-history li{padding:10px 0;border-bottom:1px solid #e1e8ed;color:#4f7186}
+.ep120-history small{display:block;color:#8197a4;font-size:13px}
+.ep120-ledger-link{border:0!important;background:transparent!important;padding:0!important;min-height:32px!important;color:#315f79!important;text-decoration:underline;font:inherit!important;cursor:pointer;white-space:normal!important}
+body.ep120-lock{overflow:hidden!important}
+@media(max-width:1000px){.ep120-open{grid-template-columns:85px minmax(90px,.8fr) minmax(130px,1.4fr) 95px}.ep120-open>.ep120-row-state{grid-column:2/-1}.ep120-row{align-items:start}.ep120-row-actions{max-width:115px}.ep120-row-actions>button{width:100%}}
+@media(max-width:760px){.ep120-row{grid-template-columns:1fr;gap:9px}.ep120-open{grid-template-columns:80px minmax(0,1fr) 94px;gap:5px 10px}.ep120-open>.ep120-date{grid-column:1;grid-row:1}.ep120-open>.ep120-name{grid-column:2;grid-row:1}.ep120-open>.ep120-amount{grid-column:3;grid-row:1}.ep120-open>.ep120-product{grid-column:1/3;grid-row:2}.ep120-open>.ep120-row-state{grid-column:3;grid-row:2;text-align:right}.ep120-row-actions{max-width:none}.ep120-row-actions>button{width:auto;min-width:85px}}
+@media(max-width:640px){
+ #employeePurchaseButton120{min-width:72px!important;padding:9px 12px!important}
+ .ep120-overlay{padding:8px;align-items:center}
+ .ep120-dialog{max-height:96vh;max-height:96dvh;border-radius:15px}
+ .ep120-head{padding:16px 15px 13px;gap:10px}.ep120-head h2{font-size:21px}.ep120-scroll{padding:15px}
+ .ep120-form{grid-template-columns:1fr;gap:13px}.ep120-form>.ep120-wide{grid-column:auto}
+ .ep120 input:not([type=file]),.ep120 select,.ep120 textarea{font-size:16px}
+ .ep120-foot{padding:12px 15px;gap:8px}.ep120-foot .ep120-note{flex-basis:100%;max-width:none}
+ .ep120-foot button{flex:1 1 115px;min-width:0!important}
+ .ep120-meta{gap:8px 16px}.ep120-filters label{flex:1 1 125px}.ep120-filters .ep120-search{flex-basis:100%}
+ .ep120-row{grid-template-columns:1fr;gap:9px;padding:11px 12px}
+ .ep120-open{grid-template-columns:80px minmax(0,1fr) 94px;gap:5px 10px}
+ .ep120-open>.ep120-date{grid-column:1;grid-row:1}.ep120-open>.ep120-name{grid-column:2;grid-row:1}.ep120-open>.ep120-amount{grid-column:3;grid-row:1}
+ .ep120-open>.ep120-product{grid-column:1/3;grid-row:2;font-size:14px}.ep120-open>.ep120-row-state{grid-column:3;grid-row:2;text-align:right}
+ .ep120-row-actions{max-width:none;justify-content:flex-end}.ep120-row-actions>button{width:auto;min-width:85px}
+ .ep120-open small{font-size:13px}.ep120-pill{font-size:13px;padding:3px 6px}
+ .ep120-data{grid-template-columns:1fr}.ep120-data>div.ep120-wide{grid-column:auto}
+ .ep120-heading h2{font-size:21px}.ep120-pagination{gap:8px}
+}
+</style>
+<script id="employee-purchase-v120-module">
+/* v120 employee purchases: own shipping form, isolated intent, financial list and source details. */
+(function(){
+'use strict';
+const BUILD='20261203-employee-purchase-v120';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>'$'+Number(v||0).toLocaleString('zh-TW');
+const stamp=v=>{const d=new Date(v);return v&&Number.isFinite(d.getTime())?d.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'—';};
+const dateOK=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+const uuidOK=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v||''));
+const fingerprintOK=v=>/^[0-9a-f]{64}$/.test(String(v||''));
+const photoDataOK=v=>/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(String(v||''))&&v.length<=1400000;
+const state={actor:'',ready:false,bootstrap:null,bootstrapSeq:0,busy:false,photosBusy:false,photoSeq:0,draft:null,receiverEdited:false,photos:[],intent:null,view:'form',lastFocus:null,storageWarning:false,detail:null,detailSeq:0,detailFocus:null,saveTimer:0};
+const lists={own:{rows:[],total:0,page:1,pageSize:10,seq:0,ready:false,auth:'',writing:false},admin:{rows:[],total:0,page:1,pageSize:30,seq:0,ready:false,auth:'',writing:false}};
+function profile(){return typeof getCurrentLineUser==='function'?getCurrentLineUser()||{}:{};}
+function identity(){const v=window.starredVerifiedLineUser||{},p=profile();return v.isEnabled===false||p.enabled===false?'':String(v.lineUserId||p.id||'');}
+function employeeName(){const v=window.starredVerifiedLineUser||{},p=profile();return String(v.employeeName||p.employeeName||p.name||v.lineDisplayName||p.displayName||'').trim();}
+function financialSession(){const u=typeof currentUser!=='undefined'?currentUser:null;return !!(u?.adminSessionToken&&u.enabled!==false&&typeof isAdminLoginValid==='function'&&isAdminLoginValid()&&['admin','accounting'].includes(typeof normalizeCurrentAdminRole==='function'?normalizeCurrentAdminRole(u.role):u.role));}
+function allowed(){const a=window.StarredPageAccess112;return financialSession()&&!!a?.ready()&&(a.can('externalAccountAdmin')||a.can('deductionAdmin'));}
+function detailAllowed(scope){return scope==='own'?!!identity():financialSession()&&!!window.StarredPageAccess112?.ready()&&(allowed()||window.StarredPageAccess112.can('salesReport'));}
+function auth(scope){return identity()+(scope==='admin'?'|'+String(typeof currentUser!=='undefined'?currentUser?.adminSessionToken||'':''):'');}
+function source(row){return row?.sourceType==='employee_purchase';}
+function deductionLabel(row){return source(row)?(row.type==='reversal'?'員購沖回':'員購'):(row.type==='reversal'?'沖回（加回）':'核准扣款');}
+function deductionLink(row,scope){return source(row)&&uuidOK(row.purchaseId)?'<button type="button" class="ep120-ledger-link" data-ep120-detail="'+esc(row.purchaseId)+'" data-ep120-scope="'+esc(scope||'own')+'">'+esc(deductionLabel(row))+'</button>':esc(deductionLabel(row));}
+function statusLabel(row){return row.status==='shipped'?'已寄出・完成':row.status==='cancelled'?'已取消':'待寄出';}
+function ownKey(kind,actor=state.actor){return 'starred_employee_purchase_v120_'+kind+'_'+actor;}
+function readStored(kind){try{return JSON.parse(window.StarredStorage89.session.getItem(ownKey(kind))||'null');}catch(_){return null;}}
+function writeStored(kind,value){if(!state.actor)return false;try{const ok=window.StarredStorage89.session.setItem(ownKey(kind),JSON.stringify(value));if(ok===false)state.storageWarning=true;return ok!==false;}catch(_){state.storageWarning=true;return false;}}
+function removeStored(kind){try{window.StarredStorage89.session.removeItem(ownKey(kind));}catch(_){}}
+function blankDraft(){return {orderDate:'',storeId:'',receiverName:employeeName(),receiverPhone:'',county:'',district:'',addressDetail:'',productContent:'',note:'',totalAmount:''};}
+function collect(){const d=state.draft||blankDraft();for(const key of ['storeId','receiverName','receiverPhone','county','district','addressDetail','productContent','note','totalAmount']){const node=$('ep120-'+key);if(node)d[key]=String(node.value||'');}state.draft=d;return d;}
+function saveDraft(){clearTimeout(state.saveTimer);if(!state.actor||state.actor!==identity()||!state.draft)return;collect();writeStored('draft',{actor:state.actor,draft:state.draft,photos:state.photos});}
+function saveIntent(){if(state.intent)return writeStored('intent',state.intent);removeStored('intent');return true;}
+function message(id,text,bad=false,success=false){const node=$(id);if(!node)return;node.textContent=text||'';node.classList.toggle('error',!!bad);node.classList.toggle('success',!!success);node.hidden=!text;}
+function lockBody(){document.body.classList.toggle('ep120-lock',!$('employeePurchaseModal120')?.hidden||!$('employeePurchaseDetail120')?.hidden);}
+function safePhoto(url){try{const u=new URL(String(url||'')),api=new URL(STARRED_LINE_API_URL);return u.protocol==='https:'&&u.origin===api.origin&&u.pathname.startsWith('/storage/v1/object/sign/employee-purchase-photos/')?u.href:'';}catch(_){return '';}}
+function validatedPurchase(row,scope){
+ if(!row||!uuidOK(row.id)||!['pending','shipped','cancelled'].includes(row.status)||!Number.isSafeInteger(row.version)||row.version<1||!dateOK(String(row.orderDate||''))||!Number.isSafeInteger(row.totalAmount)||row.totalAmount<1||row.totalAmount>10000000||row.deliveryMethod!=='company_shipping'||!row.employeeLineUserId||!row.employeeName)throw new Error('員購資料不完整，請重新整理後再查看。');
+ if(scope==='own'&&String(row.employeeLineUserId)!==identity())throw new Error('員購人員不一致，已停止顯示。');
+ if(row.status==='shipped'&&(!/^\d{4}-\d{2}$/.test(String(row.deductionMonth||''))||!row.shippedAt))throw new Error('員購扣款月份尚未確認，請重新讀取。');
+ return row;
+}
+async function api(action,payload={},timeout=30000){
+ let timer;try{
+  const result=await Promise.race([window.starredApi(action,payload),new Promise((_,reject)=>{timer=setTimeout(()=>{const e=new Error('尚未取得伺服器確認，請保留畫面並先查詢結果。');e.outcomeUnknown=true;reject(e);},timeout);})]);
+  if(!result||result.success!==true||result.build!==BUILD)throw new Error('員購功能尚未完整更新，請先完成 v120 SQL 與後端更新。');
+  return result;
+ }finally{clearTimeout(timer);}
+}
+function resetForActor(){
+ const actor=identity();if(state.actor===actor)return;
+ clearTimeout(state.saveTimer);state.bootstrapSeq++;state.photoSeq++;state.detailSeq++;state.ready=false;state.bootstrap=null;state.busy=false;state.photosBusy=false;state.actor=actor;state.draft=blankDraft();state.receiverEdited=false;state.photos=[];state.intent=null;state.storageWarning=false;state.detail=null;
+ for(const scope of ['own','admin']){const list=lists[scope];list.seq++;list.rows=[];list.ready=false;list.total=0;list.auth='';list.writing=false;renderList(scope);}
+ if(actor){const d=readStored('draft'),i=readStored('intent');if(d?.actor===actor&&d.draft&&typeof d.draft==='object'){for(const key of Object.keys(state.draft)){if(typeof d.draft[key]==='string')state.draft[key]=d.draft[key];}state.receiverEdited=!!state.draft.receiverName;if(Array.isArray(d.photos)&&d.photos.length<=5&&d.photos.every(photoDataOK))state.photos=d.photos;}
+  if(i?.actor===actor&&uuidOK(i.id)&&fingerprintOK(i.fingerprint)&&['prepared','unknown','confirmed'].includes(i.status))state.intent=i;
+ }
+ fillForm();if($('employeePurchaseDetail120'))$('employeePurchaseDetail120').hidden=true;lockBody();
+}
+function unknown(){return state.intent?.status==='unknown';}
+function setBusy(){
+ const form=$('ep120-form');if(form)form.querySelectorAll('input,select,textarea,button').forEach(n=>{n.disabled=state.busy||state.photosBusy||unknown();});
+ const ready=state.ready&&state.actor===identity();
+ if($('ep120-submit')){$('ep120-submit').disabled=!ready||state.busy||state.photosBusy||unknown();$('ep120-submit').textContent=state.busy?'正在確認…':'確認送出員購';}
+ if($('ep120-clear'))$('ep120-clear').disabled=state.busy||state.photosBusy||unknown();
+ if($('ep120-close'))$('ep120-close').disabled=state.busy;
+ if($('ep120-check'))$('ep120-check').disabled=state.busy;
+ if($('ep120-retry'))$('ep120-retry').disabled=state.busy||state.photosBusy;
+ const phone=$('ep120-delivery');if(phone)phone.disabled=true;
+ const storage=$('ep120-storage-note');if(storage)storage.textContent=state.storageWarning?'目前只能保留在這個畫面，請先完成送出或查詢結果再關閉瀏覽器。':'';
+}
+function fillStores(){const select=$('ep120-storeId');if(!select)return;const selected=state.draft?.storeId||'';const rows=state.bootstrap?.stores||[];select.innerHTML='<option value="">請選擇門市</option>'+rows.map(s=>'<option value="'+esc(s.id)+'">'+esc([s.name,s.floor].filter(Boolean).join('｜'))+'</option>').join('');if(rows.some(s=>String(s.id)===selected))select.value=selected;else if(selected){const option=document.createElement('option');option.value=selected;option.textContent='原選擇門市（請重新確認）';select.appendChild(option);select.value=selected;}}
+function fillDistrict(){const county=state.draft?.county||'',node=$('ep120-district');if(!node)return;const table=typeof taiwanAddressData!=='undefined'?taiwanAddressData:{};node.innerHTML='<option value="">請選擇行政區</option>'+(table[county]||[]).map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');node.value=state.draft?.district||'';}
+function fillForm(){
+ const d=state.draft||blankDraft();fillStores();
+ const county=$('ep120-county');if(county){const table=typeof taiwanAddressData!=='undefined'?taiwanAddressData:{};county.innerHTML='<option value="">請選擇縣市</option>'+Object.keys(table).map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');county.value=d.county;}
+ fillDistrict();for(const key of ['receiverName','receiverPhone','addressDetail','productContent','note','totalAmount'])if($('ep120-'+key))$('ep120-'+key).value=d[key]||'';
+ if($('ep120-employee'))$('ep120-employee').textContent=state.bootstrap?.identity?.name||employeeName()||'尚未完成登入';
+ if($('ep120-date'))$('ep120-date').textContent=d.orderDate||'載入中';
+ renderPhotos();renderIntent();setBusy();
+}
+function renderPhotos(){const node=$('ep120-photos');if(!node)return;node.innerHTML=state.photos.length?state.photos.map((src,i)=>'<div class="ep120-photo"><button type="button" data-ep120-preview="'+i+'" aria-label="查看第 '+(i+1)+' 張照片"><img src="'+esc(src)+'" alt="員購清單照片 '+(i+1)+'"></button><button type="button" class="ep120-remove" data-ep120-remove="'+i+'" aria-label="移除第 '+(i+1)+' 張照片">×</button><small>'+(i+1)+'</small></div>').join(''):'<p class="ep120-note">尚未加入照片</p>';if($('ep120-photo-count'))$('ep120-photo-count').textContent=state.photos.length+'／5 張';}
+function renderIntent(){const tools=$('ep120-intent-tools');if(!tools)return;tools.innerHTML='';const i=state.intent;if(i?.status==='unknown'){
+  tools.innerHTML='<button type="button" class="secondary" id="ep120-check" data-ep120="check">查詢送出結果</button>';
+  message('ep120-form-status','上一筆員購尚未取得雲端確認。請先查詢送出結果，原內容與識別碼已保留；不要另外建立一筆。\n送出識別碼：'+i.id,true);
+ }else if(i?.status==='confirmed'){
+  const receipt=i.receiptStatus==='shipped'?'員購已寄出並完成。\n薪資扣款月份：'+String(i.receiptDeductionMonth||'請於紀錄確認'):i.receiptStatus==='cancelled'?'員購已取消，不會列入薪資扣款。':'員購已送出，等待總公司寄出。\n標示已寄出時才會列入當月薪資扣款。';
+  message('ep120-form-status',receipt+'\n員購單號：'+String(i.orderNumber||i.purchaseId||''),false,true);
+ }
+}
+function view(name){state.view=name==='history'?'history':'form';$('ep120-form-view').hidden=state.view!=='form';$('ep120-history-view').hidden=state.view!=='history';$('ep120-compose-footer').hidden=state.view!=='form';document.querySelectorAll('[data-ep120-view]').forEach(b=>{const selected=b.dataset.ep120View===state.view;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));});if(state.view==='history')loadList('own');}
+async function bootstrap(){
+ resetForActor();const actor=identity(),seq=++state.bootstrapSeq;state.ready=false;setBusy();if(!actor){message('ep120-form-status','請先完成 LINE 登入，再填寫員購。',true);return false;}
+ message('ep120-form-status','正在讀取本人與門市資料…');
+ try{const r=await api('employee_purchase_bootstrap120');if(seq!==state.bootstrapSeq||actor!==identity())return false;
+  if(r.ready!==true||r.identity?.id!==actor||!r.identity.name||!dateOK(String(r.serverDate||''))||!Array.isArray(r.stores)||r.stores.some(s=>!s.id||!s.name))throw new Error('員購資料尚未就緒，請聯絡管理員完成更新。');
+  state.bootstrap=r;state.ready=true;if(!state.draft.orderDate)state.draft.orderDate=r.serverDate;
+  if(!state.receiverEdited||!state.draft.receiverName)state.draft.receiverName=r.identity.name;
+  if(!state.draft.storeId){const selected=$('orderStore')?.value||profile().storeId||'';if(r.stores.some(s=>String(s.id)===String(selected)))state.draft.storeId=String(selected);}
+  fillForm();saveDraft();if(!state.intent)message('ep120-form-status','');return true;
+ }catch(error){if(seq===state.bootstrapSeq&&actor===identity())message('ep120-form-status',String(error?.message||error),true);return false;}finally{if(seq===state.bootstrapSeq)setBusy();}
+}
+async function open(){mount();resetForActor();state.lastFocus=document.activeElement;$('employeePurchaseModal120').hidden=false;lockBody();view('form');fillForm();$('ep120-close').focus();await bootstrap();}
+function close(){if(state.busy)return;saveDraft();state.photoSeq++;state.photosBusy=false;state.bootstrapSeq++;$('employeePurchaseModal120').hidden=true;lockBody();if(state.lastFocus?.isConnected)state.lastFocus.focus();}
+function clearForm(){if(state.busy||state.photosBusy||unknown())return;state.draft=blankDraft();state.draft.receiverName=state.bootstrap?.identity?.name||employeeName();state.receiverEdited=false;state.draft.orderDate=state.bootstrap?.serverDate||'';state.photos=[];state.intent=null;removeStored('draft');removeStored('intent');fillForm();message('ep120-form-status','');$('ep120-receiverName')?.focus();}
+async function addPhotos(input){
+ const files=Array.from(input.files||[]);input.value='';if(!files.length||state.busy||state.photosBusy||unknown())return;
+ const actor=state.actor,seq=++state.photoSeq,remaining=5-state.photos.length;if(files.length>remaining){message('ep120-form-status','照片最多 5 張，請重新選擇 '+Math.max(remaining,0)+' 張以內。',true);return;}
+ state.photosBusy=true;setBusy();message('ep120-form-status','正在處理照片…');const additions=[];
+ try{for(const file of files){if(file.size>30*1024*1024)throw new Error('單張原始照片超過 30 MB，請縮小後再加入。');const image=await compressOrderPhoto(file);if(!photoDataOK(image))throw new Error('照片無法壓縮到可上傳大小，請重新拍照或選取較小檔案。');additions.push(image);}
+  if(seq!==state.photoSeq||actor!==identity())return;state.photos.push(...additions);renderPhotos();saveDraft();message('ep120-form-status','');
+ }catch(error){if(seq===state.photoSeq&&actor===identity())message('ep120-form-status',String(error?.message||error),true);}finally{if(seq===state.photoSeq){state.photosBusy=false;setBusy();}}
+}
+function purchasePayload(){
+ const d=collect(),r=state.bootstrap;if(!state.ready||!r||state.actor!==identity()||r.identity.id!==identity())throw new Error('本人資料尚未確認，請重新開啟員購。');
+ if(!dateOK(d.orderDate)||d.orderDate>r.serverDate)throw new Error('員購日期不正確，請清除後重新填寫。');
+ if(!r.stores.some(s=>String(s.id)===d.storeId))throw new Error('請選擇員購門市。');
+ const missing=[['receiverName','收件人'],['receiverPhone','電話'],['county','縣市'],['district','行政區'],['addressDetail','詳細地址'],['productContent','商品內容']].filter(([k])=>!d[k].trim()).map(([,label])=>label);if(missing.length)throw new Error('請補寫：'+missing.join('、'));
+ const amount=Number(d.totalAmount);if(!/^[1-9]\d*$/.test(d.totalAmount)||!Number.isSafeInteger(amount)||amount>10000000)throw new Error('總金額請填寫 1～10,000,000 元的整數。');
+ if(!state.photos.length||state.photos.length>5||!state.photos.every(photoDataOK))throw new Error('請加入 1～5 張員購清單照片。');
+ return {purchase:{storeId:d.storeId,orderDate:d.orderDate,receiverName:d.receiverName.trim(),receiverPhone:d.receiverPhone.trim(),receiverAddress:d.county+d.district+d.addressDetail.trim(),productContent:d.productContent.trim(),note:d.note.trim(),totalAmount:amount,deliveryMethod:'company_shipping'},photoDataList:state.photos.slice()};
+}
+async function digest(value){if(!window.crypto?.subtle||!crypto.randomUUID)throw new Error('請使用正式 HTTPS 網址開啟員購功能。');const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');}
+function acceptReceipt(r,intent){
+ const row=validatedPurchase(r.purchase,'own');if(r.submissionId!==intent.id)throw new Error('送出識別碼不一致，請先查詢原員購的送出結果。');
+ intent.status='confirmed';intent.purchaseId=row.id;intent.orderNumber=row.orderNumber;intent.receiptStatus=row.status;intent.receiptDeductionMonth=String(row.deductionMonth||'');state.intent=intent;saveIntent();
+ // Persist the acknowledgement before clearing fields or refreshing a list.
+ state.draft=blankDraft();state.draft.receiverName=state.bootstrap?.identity?.name||employeeName();state.receiverEdited=false;state.draft.orderDate=state.bootstrap?.serverDate||'';state.photos=[];fillForm();saveDraft();renderIntent();
+ lists.own.ready=false;lists.admin.ready=false;return row;
+}
+async function submit(retry=false){
+ if(state.busy||state.photosBusy||unknown()&&!retry)return;const actor=identity(),wasUnknown=unknown();let intent=state.intent,dispatched=false;state.busy=true;setBusy();
+ try{const payload=purchasePayload(),fp=await digest({actor,purchase:payload.purchase,photoDataList:payload.photoDataList});if(actor!==identity())throw new Error('登入人員已變更，請重新開啟員購。');
+  if(intent?.status==='unknown'&&(intent.actor!==actor||intent.fingerprint!==fp))throw new Error('上一筆員購尚未確認，請先查詢結果；不能修改內容後用另一筆送出。');
+  if(intent?.status==='confirmed'&&intent.fingerprint===fp){message('ep120-form-status','相同員購已送出。請先在「我的員購紀錄」核對，單號：'+String(intent.orderNumber||intent.purchaseId),false,true);return;}
+  if(!intent||intent.actor!==actor||intent.fingerprint!==fp||intent.status==='confirmed')intent={id:crypto.randomUUID(),actor,fingerprint:fp,status:'prepared',createdAt:new Date().toISOString()};
+  state.intent=intent;saveDraft();if(!saveIntent())throw new Error('目前無法保存送出識別碼，尚未傳送。請保留畫面並確認瀏覽器可用儲存空間。');payload.submissionId=intent.id;payload.clientFingerprint=intent.fingerprint;
+  intent.status='unknown';if(!saveIntent()){intent.status=wasUnknown?'unknown':'prepared';throw new Error('無法保存送出狀態，這次尚未傳送；請保留原資料與識別碼。');}dispatched=true;message('ep120-form-status','正在傳送員購與照片，請稍候…');
+  const r=await api('employee_purchase_create120',payload,90000);if(actor!==identity())return;acceptReceipt(r,intent);
+  loadList('own');
+ }catch(error){if(actor!==identity())return;
+  if(intent?.status==='confirmed')message('ep120-form-status','員購已送出，單號：'+String(intent.orderNumber||intent.purchaseId)+'。清單尚未更新，請稍後重新整理。',false,true);
+  else if(dispatched){if(error?.writeNotStarted===true&&!wasUnknown&&intent.status!=='confirmed'){intent.status='prepared';saveIntent();message('ep120-form-status',String(error?.message||error),true);}else{intent.status='unknown';saveIntent();renderIntent();message('ep120-form-status','尚未確認送出結果：'+String(error?.message||error)+'\n原資料與識別碼已保留，請先查詢結果。',true);}}
+  else message('ep120-form-status',String(error?.message||error),true);
+ }finally{if(actor===identity()){state.busy=false;setBusy();}}
+}
+async function checkSubmission(){
+ const intent=state.intent,actor=identity();if(state.busy||!intent||intent.actor!==actor||intent.status!=='unknown')return;state.busy=true;setBusy();message('ep120-form-status','正在查詢原員購的送出結果…');
+ try{const r=await api('employee_purchase_submission_status120',{submissionId:intent.id,clientFingerprint:intent.fingerprint});if(actor!==identity()||state.intent!==intent)return;if(r.submissionId!==intent.id||typeof r.found!=='boolean')throw new Error('查詢結果不完整，請保留原送出識別碼。');
+  if(r.found===true){acceptReceipt(r,intent);loadList('own');}else{if(r.purchase)throw new Error('送出結果不一致，請稍後重新查詢。');message('ep120-form-status','尚未找到已完成的員購，原請求仍可能處理中。可再次查詢；確認網路後，也可使用同一識別碼重試原資料。',true);$('ep120-intent-tools').innerHTML='<button type="button" class="secondary" id="ep120-check" data-ep120="check">再查一次</button><button type="button" class="secondary" id="ep120-retry" data-ep120="retry">重試原資料</button>';}
+ }catch(error){if(actor===identity())message('ep120-form-status','尚未確認結果：'+String(error?.message||error)+'\n送出識別碼：'+intent.id,true);}finally{if(actor===identity()){state.busy=false;setBusy();}}
+}
+function listQuery(scope){return {scope,month:String($('ep120-'+scope+'-month')?.value||''),status:String($('ep120-'+scope+'-status')?.value||''),query:String($('ep120-'+scope+'-query')?.value||'').trim(),page:lists[scope].page,pageSize:lists[scope].pageSize};}
+function listKey(scope){return auth(scope)+'|'+JSON.stringify(listQuery(scope));}
+function filtersHtml(scope){return '<div class="ep120-filters"><label>訂購月份<input id="ep120-'+scope+'-month" type="month" data-ep120-list="'+scope+'"></label><label>出貨狀態<select id="ep120-'+scope+'-status" data-ep120-list="'+scope+'"><option value="">全部狀態</option><option value="pending">待寄出</option><option value="shipped">已寄出・完成</option><option value="cancelled">已取消</option></select></label><label class="ep120-search">搜尋<input id="ep120-'+scope+'-query" type="search" placeholder="姓名、商品、員購單號" data-ep120-search="'+scope+'"></label><button type="button" class="secondary" data-ep120-reload="'+scope+'">查詢</button></div><div id="ep120-'+scope+'-message" class="ep120-status" role="status" aria-live="polite" hidden></div><p id="ep120-'+scope+'-caption" class="ep120-list-caption"></p><div id="ep120-'+scope+'-list"></div><div id="ep120-'+scope+'-pagination" class="ep120-pagination"></div>';}
+async function loadList(scope,reset=false){
+ mount();if(scope==='admin'&&!allowed()){const s=lists.admin;s.seq++;s.ready=false;s.rows=[];renderList(scope);message('ep120-admin-message','員購管理僅開放具公司帳或扣款權限的會計與系統管理員。',true);return false;}
+ const s=lists[scope];if(reset)s.page=1;const key=listKey(scope),actor=auth(scope),seq=++s.seq,q=listQuery(scope);s.ready=false;s.auth=actor;s.key=key;renderList(scope);message('ep120-'+scope+'-message','正在讀取員購紀錄…');
+ try{const r=await api('employee_purchase_list120',q);if(seq!==s.seq||key!==listKey(scope)||actor!==auth(scope))return false;
+  if(scope==='admin'&&(!allowed()||r.canManage!==true))throw new Error('目前帳號沒有員購管理權限。');
+  if(!Array.isArray(r.rows)||!Number.isSafeInteger(r.total)||r.total<0||r.page!==q.page||r.pageSize!==q.pageSize||r.rows.length>q.pageSize||r.total<r.rows.length)throw new Error('員購分頁資料不完整，請重新整理。');
+  const seen=new Set();r.rows.forEach(row=>{validatedPurchase(row,scope);if(seen.has(row.id)||(q.month&&row.orderDate.slice(0,7)!==q.month)||(q.status&&row.status!==q.status))throw new Error('員購清單與篩選條件不一致，請重新整理。');seen.add(row.id);});
+  s.rows=r.rows;s.total=r.total;s.ready=true;s.serverMonth=r.serverMonth;renderList(scope);message('ep120-'+scope+'-message','');return true;
+ }catch(error){if(seq===s.seq&&actor===auth(scope)){s.rows=[];s.ready=false;renderList(scope);message('ep120-'+scope+'-message',String(error?.message||error),true);}return false;}
+}
+function renderList(scope){
+ const s=lists[scope],node=$('ep120-'+scope+'-list');if(!node)return;const current=s.ready&&s.auth===auth(scope)&&s.key===listKey(scope)&&(scope!=='admin'||allowed());
+ if($('ep120-'+scope+'-caption'))$('ep120-'+scope+'-caption').textContent=current?'共 '+s.total+' 筆；點選資料列查看原始回傳與照片。':'';
+ node.innerHTML=!current?'<div class="ep120-empty">請查詢或重新整理員購紀錄。</div>':!s.rows.length?'<div class="ep120-empty">目前沒有符合條件的員購。</div>':'<div class="ep120-list">'+s.rows.map(row=>'<article class="ep120-row"><button type="button" class="ep120-open" data-ep120-detail="'+esc(row.id)+'" data-ep120-scope="'+scope+'"><span class="ep120-date">'+esc(row.orderDate)+'<small>'+esc(row.orderNumber||'')+'</small></span><span class="ep120-name">'+esc(row.employeeName)+'<small>'+esc([row.storeName,row.storeFloor].filter(Boolean).join('｜'))+'</small></span><span class="ep120-product">'+esc(row.productContent)+'</span><span class="ep120-amount">'+money(row.totalAmount)+'</span><span class="ep120-row-state"><span class="ep120-pill '+esc(row.status)+'">'+statusLabel(row)+'</span>'+(row.deductionMonth?'<small>'+esc(row.deductionMonth)+' 扣薪</small>':'')+'</span></button><div class="ep120-row-actions">'+(row.status==='pending'?(scope==='admin'?'<button type="button" class="primary" data-ep120-ship="'+esc(row.id)+'" '+(s.writing?'disabled':'')+'>標示已寄出</button>':'')+'<button type="button" class="secondary" data-ep120-cancel="'+esc(row.id)+'" data-ep120-scope="'+scope+'" '+(s.writing?'disabled':'')+'>取消</button>':'')+'</div></article>').join('')+'</div>';
+ const pages=Math.max(1,Math.ceil(s.total/s.pageSize));$('ep120-'+scope+'-pagination').innerHTML=current&&pages>1?'<button type="button" class="secondary" data-ep120-page="'+scope+'" data-page="'+(s.page-1)+'" '+(s.page<=1?'disabled':'')+'>上一頁</button><span>第 '+s.page+'／'+pages+' 頁</span><button type="button" class="secondary" data-ep120-page="'+scope+'" data-page="'+(s.page+1)+'" '+(s.page>=pages?'disabled':'')+'>下一頁</button>':'';
+}
+function detailData(label,value,wide=false){return '<div'+(wide?' class="ep120-wide"':'')+'><dt>'+esc(label)+'</dt><dd>'+esc(value==null||value===''?'—':value)+'</dd></div>';}
+function renderDetail(row,history){
+ const original=row.submittedData&&typeof row.submittedData==='object'?row.submittedData:row;
+ const name=original.employeeName||row.employeeName,store=[original.storeName||row.storeName,original.storeFloor||row.storeFloor].filter(Boolean).join('｜');
+ const photos=Array.isArray(row.photoUrls)?row.photoUrls.map(safePhoto):[],hasMissing=Number(row.photoCount||0)>photos.filter(Boolean).length;
+ let html='<div class="ep120-meta"><div><span>狀態</span><b>'+esc(statusLabel(row))+'</b></div><div><span>員購單號</span><b>'+esc(row.orderNumber||row.id)+'</b></div></div><h3 class="ep120-section-title">原始回傳資料</h3><dl class="ep120-data">'+
+  detailData('回傳／扣款人員',name)+detailData('訂購日期',original.orderDate||row.orderDate)+detailData('門市',store)+detailData('配送方式','總公司寄出')+
+  detailData('收件人',original.receiverName||row.receiverName)+detailData('電話',original.receiverPhone||row.receiverPhone)+detailData('地址',original.receiverAddress||row.receiverAddress,true)+detailData('購買商品',original.productContent||row.productContent,true)+detailData('備註',original.note??row.note,true)+detailData('員購總金額',money(original.totalAmount??row.totalAmount))+detailData('原始回傳時間',stamp(row.createdAt))+'</dl>';
+ html+='<h3 class="ep120-section-title">上傳照片</h3><div class="ep120-photos">'+photos.map((url,i)=>url?'<div class="ep120-photo"><button type="button" data-ep120-saved-photo="'+i+'"><img src="'+esc(url)+'" alt="員購原始照片 '+(i+1)+'"></button><small>第 '+(i+1)+' 張</small></div>':'').join('')+'</div>';
+ if(row.photoWarning||hasMissing)html+='<p class="ep120-status error">'+esc(row.photoWarning||'部分照片預覽暫時無法載入，請重新讀取；原始照片仍保留。')+'</p>';
+ html+='<h3 class="ep120-section-title">出貨與薪資扣款</h3><dl class="ep120-data">'+detailData('出貨狀態',statusLabel(row))+detailData('薪資扣款月份',row.deductionMonth||'尚未扣款')+detailData('標示已寄出時間',stamp(row.shippedAt))+detailData('出貨經辦人',row.shippedByName)+(row.status==='cancelled'?detailData('取消時間',stamp(row.cancelledAt))+detailData('取消原因',row.cancelReason):'')+'</dl><p class="ep120-note">標示已寄出即完成，總金額扣在回傳人員當月薪資；員購不計入業績。</p>';
+ if(history.length)html+='<h3 class="ep120-section-title">處理紀錄</h3><ul class="ep120-history">'+history.map(h=>'<li>'+esc(({create:'送出員購',ship:'標示已寄出',cancel:'取消員購'})[h.action]||h.action)+'・'+esc(h.actorName||'—')+(h.note?'｜'+esc(h.note):'')+'<small>'+esc(stamp(h.createdAt))+'</small></li>').join('')+'</ul>';
+ $('ep120-detail-body').innerHTML=html;
+}
+async function openDetail(id,scope='own'){
+ mount();if(!uuidOK(id)||!detailAllowed(scope))return;const seq=++state.detailSeq,actor=auth(scope);state.detailFocus=document.activeElement;state.detail={id,scope,auth:actor,row:null};$('employeePurchaseDetail120').hidden=false;$('ep120-detail-title').textContent='員購資料';$('ep120-detail-body').innerHTML='';message('ep120-detail-status','正在讀取原始資料與照片…');lockBody();$('ep120-detail-close').focus();
+ try{const r=await api('employee_purchase_detail120',{scope,purchaseId:id});if(seq!==state.detailSeq||actor!==auth(scope)||!detailAllowed(scope))return;const row=validatedPurchase(r.purchase,scope);if(row.id!==id||!Array.isArray(r.history)||!row.submittedData)throw new Error('原始員購資料尚未完整載入，請重新讀取。');state.detail.row=row;$('ep120-detail-title').textContent=row.employeeName+'｜員購資料';renderDetail(row,r.history);message('ep120-detail-status','');}
+ catch(error){if(seq===state.detailSeq&&actor===auth(scope))message('ep120-detail-status',String(error?.message||error),true);}
+}
+function closeDetail(){state.detailSeq++;state.detail=null;$('employeePurchaseDetail120').hidden=true;$('ep120-detail-body').innerHTML='';message('ep120-detail-status','');lockBody();if(state.detailFocus?.isConnected)state.detailFocus.focus();}
+function changed(){lists.own.ready=false;lists.admin.ready=false;window.StarredPersonDeduction781?.changed();window.dispatchEvent(new CustomEvent('employee-purchase-posted120'));if(typeof window.StarredDeduction78?.load==='function'){if($('ded78AdminPanel')&&!$('ded78AdminPanel').hidden)window.StarredDeduction78.load('admin');if($('ded78OwnPanel')&&!$('ded78OwnPanel').hidden)window.StarredDeduction78.load('own');}}
+async function mutate(scope,id,action){
+ const s=lists[scope],key=listKey(scope),actor=auth(scope),row=s.rows.find(r=>r.id===id);if(!s.ready||s.auth!==actor||s.key!==key||s.writing||!row||row.status!=='pending'||scope==='admin'&&!allowed())return;
+ let reason='';if(action==='ship'){
+  if(scope!=='admin'||!allowed())return;
+  if(!window.confirm('將 '+row.employeeName+' 的員購 '+money(row.totalAmount)+' 標示為「已寄出」？\n\n標示後即完成，並以處理當下的台灣月份扣在本人薪資。完成後不能改回待寄出。'))return;
+ }else{const reply=window.prompt('取消這筆尚未寄出的員購？取消後不會扣薪。\n可填寫取消原因（選填）：','');if(reply===null)return;reason=String(reply).trim();if(reason.length>500){message('ep120-'+scope+'-message','取消原因最多 500 字。',true);return;}}
+ s.writing=true;renderList(scope);message('ep120-'+scope+'-message',action==='ship'?'正在標示已寄出並登記薪資扣款…':'正在取消員購…');let acknowledged=false;
+ try{const r=await api('employee_purchase_'+action+'120',{scope,purchaseId:id,expectedVersion:row.version,...(action==='cancel'?{reason}:{})});if(actor!==auth(scope))return;const saved=validatedPurchase(r.purchase,scope);if(saved.id!==id||saved.status!==(action==='ship'?'shipped':'cancelled'))throw new Error('處理結果尚未確認，請重新查詢員購。');acknowledged=true;changed();await loadList(scope);if(actor!==auth(scope))return;message('ep120-'+scope+'-message',action==='ship'?'已寄出，員購完成。'+saved.employeeName+' 的 '+money(saved.totalAmount)+' 已列入 '+saved.deductionMonth+' 薪資扣款。':'員購已取消，未列入扣款。',false,true);}
+ catch(error){if(actor!==auth(scope))return;
+  if(acknowledged){message('ep120-'+scope+'-message','處理結果已儲存，清單尚未更新；請重新整理即可。',false,true);return;}
+  // Read the same record after an uncertain response; never create another deduction from the UI.
+  try{const r=await api('employee_purchase_detail120',{scope,purchaseId:id});if(actor!==auth(scope))return;const current=validatedPurchase(r.purchase,scope);if(current.id===id&&current.status===(action==='ship'?'shipped':'cancelled')){changed();await loadList(scope);message('ep120-'+scope+'-message',action==='ship'?'已確認員購完成，扣款月份：'+current.deductionMonth+'。':'已確認員購取消，未扣薪。',false,true);return;}}catch(_){}
+  s.ready=false;renderList(scope);message('ep120-'+scope+'-message','尚未確認處理結果：'+String(error?.message||error)+'\n請重新查詢原員購狀態，再決定下一步。',true);
+ }finally{if(actor===auth(scope)){s.writing=false;renderList(scope);}}
+}
+function mount(){
+ if($('employeePurchaseModal120'))return;
+ const parent=document.querySelector('#orderPage .order-entry-panel>.order-title-row');if(parent&&!$('employeePurchaseButton120'))parent.insertAdjacentHTML('beforeend','<button id="employeePurchaseButton120" type="button" class="secondary" data-ep120="open">員購</button>');
+ document.body.insertAdjacentHTML('beforeend','<div id="employeePurchaseModal120" class="ep120 ep120-overlay" hidden><section class="ep120-dialog" role="dialog" aria-modal="true" aria-labelledby="ep120-title"><header class="ep120-head"><div><h2 id="ep120-title">員購</h2><p>填寫員購資料，由總公司寄出。</p></div><button id="ep120-close" type="button" class="ep120-close" data-ep120="close" aria-label="關閉員購">×</button></header><div class="ep120-scroll"><nav class="ep120-nav" aria-label="員購頁籤"><button type="button" class="active" data-ep120-view="form" aria-pressed="true">新增員購</button><button type="button" data-ep120-view="history" aria-pressed="false">我的員購紀錄</button></nav><section id="ep120-form-view"><div class="ep120-meta"><div><span>回傳／扣款人員</span><b id="ep120-employee"></b></div><div><span>訂購日期</span><b id="ep120-date"></b></div></div><div id="ep120-form" class="ep120-form">'+
+ '<div class="ep120-field"><label for="ep120-storeId">門市 *</label><select id="ep120-storeId"><option value="">請選擇門市</option></select></div><div class="ep120-field"><label for="ep120-delivery">配送方式</label><input id="ep120-delivery" value="總公司寄出" readonly disabled></div>'+
+ '<div class="ep120-field"><label for="ep120-receiverName">收件人 *</label><input id="ep120-receiverName" maxlength="200" autocomplete="name"></div><div class="ep120-field"><label for="ep120-receiverPhone">電話 *</label><input id="ep120-receiverPhone" maxlength="80" inputmode="tel" autocomplete="tel"></div>'+
+ '<div class="ep120-field"><label for="ep120-county">縣市 *</label><select id="ep120-county"></select></div><div class="ep120-field"><label for="ep120-district">行政區 *</label><select id="ep120-district"></select></div><div class="ep120-field ep120-wide"><label for="ep120-addressDetail">詳細地址 *</label><input id="ep120-addressDetail" maxlength="1800" autocomplete="street-address"></div>'+
+ '<div class="ep120-field ep120-wide"><label for="ep120-productContent">購買商品／品項 *</label><textarea id="ep120-productContent" rows="3" maxlength="20000" placeholder="填寫品名、規格與數量"></textarea></div><div class="ep120-field ep120-wide"><label for="ep120-note">備註（選填）</label><textarea id="ep120-note" rows="2" maxlength="5000" placeholder="需要補充的出貨事項"></textarea></div>'+
+ '<div class="ep120-field ep120-wide"><label for="ep120-totalAmount">總金額 *</label><div class="ep120-money"><span>$</span><input id="ep120-totalAmount" type="number" min="1" max="10000000" step="1" inputmode="numeric" placeholder="請填寫員購總金額"></div><p class="ep120-pay-note">員購金額會直接扣在薪資上。</p><p class="ep120-note">標示已寄出當月扣薪；員購不計入業績。</p></div>'+
+ '<div class="ep120-field ep120-wide"><span>員購清單照片 *（最多 5 張）</span><div class="ep120-photo-actions"><input id="ep120-camera" type="file" accept="image/*" capture="environment" data-ep120-files><label for="ep120-camera">拍照</label><input id="ep120-gallery" type="file" accept="image/*" multiple data-ep120-files><label for="ep120-gallery">選擇照片</label><span id="ep120-photo-count" class="ep120-note">0／5 張</span></div><div id="ep120-photos" class="ep120-photos"></div></div></div><div id="ep120-form-status" class="ep120-status" role="status" aria-live="polite" hidden></div><div id="ep120-intent-tools" class="ep120-tools"></div><p id="ep120-storage-note" class="ep120-note"></p></section><section id="ep120-history-view" hidden>'+filtersHtml('own')+'</section></div><footer id="ep120-compose-footer" class="ep120-foot"><p class="ep120-note">收件人可修改，薪資扣款仍歸回傳人員本人。</p><button id="ep120-clear" type="button" class="secondary" data-ep120="clear">清空內容</button><button id="ep120-submit" type="button" class="primary" data-ep120="submit" disabled>確認送出員購</button></footer></section></div>');
+ document.body.insertAdjacentHTML('beforeend','<div id="employeePurchaseDetail120" class="ep120 ep120-overlay" hidden><section class="ep120-dialog ep120-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="ep120-detail-title"><header class="ep120-head"><div><h2 id="ep120-detail-title">員購資料</h2><p>原始回傳內容、照片與出貨紀錄。</p></div><button id="ep120-detail-close" type="button" class="ep120-close" data-ep120="detail-close" aria-label="關閉員購資料">×</button></header><div class="ep120-scroll"><div id="ep120-detail-status" class="ep120-status" role="status" aria-live="polite" hidden></div><div id="ep120-detail-body"></div></div><footer class="ep120-foot"><button type="button" class="secondary" data-ep120="detail-refresh">重新讀取</button><button type="button" class="secondary" data-ep120="detail-close">關閉</button></footer></section></div>');
+ const admin=$('employeePurchaseAdminTab');if(admin){admin.classList.add('ep120');admin.innerHTML='<header class="ep120-heading"><div><span class="ep120-eyebrow">EMPLOYEE PURCHASES</span><h2>員購</h2><p>總公司寄出後即完成，總金額列入回傳人員當月薪資扣款。</p></div><button type="button" class="secondary" data-ep120-reload="admin">重新整理</button></header>'+filtersHtml('admin');}
+ fillForm();renderList('own');renderList('admin');
+}
+function clearPrivate(){
+ clearTimeout(state.saveTimer);state.bootstrapSeq++;state.photoSeq++;state.detailSeq++;state.ready=false;state.bootstrap=null;state.actor='';state.draft=null;state.receiverEdited=false;state.photos=[];state.intent=null;state.detail=null;state.busy=false;state.photosBusy=false;
+ for(const scope of ['own','admin']){const s=lists[scope];s.seq++;s.rows=[];s.ready=false;s.total=0;s.auth='';s.writing=false;renderList(scope);}
+ for(const id of ['employeePurchaseModal120','employeePurchaseDetail120'])if($(id))$(id).hidden=true;
+ if($('ep120-detail-body'))$('ep120-detail-body').innerHTML='';fillForm();message('ep120-form-status','');lockBody();
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest?.('button');if(b?.disabled)return;
+ const action=b?.dataset.ep120;
+ if(action==='open'){open();return;}if(action==='close'){close();return;}if(action==='clear'){clearForm();return;}if(action==='submit'){submit();return;}if(action==='check'){checkSubmission();return;}if(action==='retry'){submit(true);return;}if(action==='detail-close'){closeDetail();return;}if(action==='detail-refresh'&&state.detail){openDetail(state.detail.id,state.detail.scope);return;}
+ if(b?.dataset.ep120View){view(b.dataset.ep120View);return;}
+ if(b?.dataset.ep120Reload){loadList(b.dataset.ep120Reload,true);return;}
+ if(b?.dataset.ep120Page){const scope=b.dataset.ep120Page;lists[scope].page=Number(b.dataset.page)||1;loadList(scope);return;}
+ if(b?.dataset.ep120Detail){openDetail(b.dataset.ep120Detail,b.dataset.ep120Scope||'own');return;}
+ if(b?.dataset.ep120Ship){mutate('admin',b.dataset.ep120Ship,'ship');return;}
+ if(b?.dataset.ep120Cancel){mutate(b.dataset.ep120Scope||'own',b.dataset.ep120Cancel,'cancel');return;}
+ if(b?.hasAttribute('data-ep120-remove')&&!state.busy&&!state.photosBusy&&!unknown()){state.photos.splice(Number(b.dataset.ep120Remove),1);renderPhotos();saveDraft();return;}
+ if(b?.hasAttribute('data-ep120-preview')){const url=state.photos[Number(b.dataset.ep120Preview)];if(url&&photoDataOK(url)&&typeof openLightbox==='function')openLightbox(url);return;}
+ if(b?.hasAttribute('data-ep120-saved-photo')){const url=safePhoto(state.detail?.row?.photoUrls?.[Number(b.dataset.ep120SavedPhoto)]);if(url&&typeof openLightbox==='function')openLightbox(url);return;}
+ if(e.target===$('employeePurchaseModal120'))close();else if(e.target===$('employeePurchaseDetail120'))closeDetail();
+});
+document.addEventListener('input',e=>{if(e.target.closest?.('#ep120-form')){if(e.target.id==='ep120-receiverName')state.receiverEdited=true;collect();clearTimeout(state.saveTimer);state.saveTimer=setTimeout(saveDraft,300);}});
+document.addEventListener('change',e=>{
+ if(e.target.matches?.('[data-ep120-files]')){addPhotos(e.target);return;}
+ if(e.target.id==='ep120-county'){collect();state.draft.district='';fillDistrict();saveDraft();return;}
+ if(e.target.closest?.('#ep120-form'))saveDraft();
+ if(e.target.dataset?.ep120List)loadList(e.target.dataset.ep120List,true);
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.dataset?.ep120Search){e.preventDefault();loadList(e.target.dataset.ep120Search,true);return;}
+ const modal=!$('employeePurchaseDetail120')?.hidden?$('employeePurchaseDetail120'):!$('employeePurchaseModal120')?.hidden?$('employeePurchaseModal120'):null;if(!modal)return;
+ if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(modal.id==='employeePurchaseDetail120')closeDetail();else close();return;}
+ if(e.key==='Tab'){const focusable=Array.from(modal.querySelectorAll('button,input,select,textarea,[tabindex="0"]')).filter(n=>!n.disabled&&n.getClientRects().length),first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}
+},true);
+const previousLogout=window.logout;window.logout=function(){saveDraft();clearPrivate();return typeof previousLogout==='function'?previousLogout.apply(this,arguments):undefined;};
+window.addEventListener('pagehide',saveDraft);
+window.addEventListener('focus',()=>{if(state.actor&&state.actor!==identity())clearPrivate();else if(!financialSession()&&state.detail?.scope==='admin')closeDetail();});
+window.addEventListener('storage',()=>{if(state.actor&&state.actor!==identity())clearPrivate();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.actor&&state.actor!==identity())clearPrivate();});
+window.StarredEmployeePurchase120={build:BUILD,allowed,open,loadAdmin:()=>loadList('admin'),openDetail,deductionLabel,deductionLink,isPurchase:source,clear:clearPrivate};
+mount();
+})();
+</script>
 </body>
 </html>
