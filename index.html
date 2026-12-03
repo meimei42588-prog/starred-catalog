@@ -16,6 +16,7 @@
 <!-- UI PATCH v97: explicit typhoon store/date closures, batch selection, no-pay protection and safe reopening. -->
 <!-- UI PATCH v96: explicit daily-wage amount editor; base rankings_v94; existing payDetailsVersion 80 / v93 line-api unchanged. -->
 <!-- UI PATCH: 20261007-ranking-four-views-top-three-v94; base: overnight_nextmonth_v93/index.html; v93 API and SQL unchanged. -->
+<!-- UI PATCH v118: private Google Drive and store-tracking links; v117.1 report bridge and posting-month logic preserved. -->
 <!-- UI PATCH v117.1: expose posting-date/month helpers through the existing sales report bridge for isolated overnight and print modules. API/SQL rules remain v117/v93. -->
 <!-- UI PATCH v117: 隔夜帳業績與薪資結算依實際入帳日；沿用 v93 資料庫交易契約。 -->
 <!-- UI PATCH v92: admin LINE users compact list; base v91. No API, SQL, login, payroll, ledger or order contract changes. -->
@@ -4229,6 +4230,13 @@ button.danger{border:1px solid #e6c0bc;background:#fff4f2}
 #orderPage .order-text-only98 .customer-grid b{white-space:pre-wrap!important;overflow-wrap:anywhere}
 #orderBackupTableBody td:nth-child(6),#orderBackupTableBody td:nth-child(10){white-space:pre-wrap}
 </style>
+<style id="google-cloud-v118-style">
+.google-cloud118{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 18px;padding:18px 20px;background:#f8fafc;border:1px solid #d8e2ea;border-radius:18px;color:#29485a}
+.google-cloud118 h3{font-size:17px;margin:0 0 5px}.google-cloud118 p{font-size:14px;line-height:1.6;margin:0;color:#617b8c}
+.google-cloud118-links{display:flex;flex-wrap:wrap;gap:10px;flex-shrink:0}.google-cloud118-links a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border:1px solid #cadbe6;border-radius:12px;background:#fff;color:#29485a;text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap}
+.google-cloud118-links a:hover{background:#edf4f8}.google-cloud118-links a:focus-visible{outline:3px solid #6e9ebc;outline-offset:2px}
+@media(max-width:720px){.google-cloud118{align-items:stretch;flex-direction:column;padding:16px;gap:12px}.google-cloud118-links{display:grid;grid-template-columns:1fr 1fr;gap:8px}.google-cloud118-links a{white-space:normal;text-align:center;padding:10px 8px}}
+</style>
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
@@ -4667,6 +4675,13 @@ button.danger{border:1px solid #e6c0bc;background:#fff4f2}
           <button type="button" id="salesBackupSectionBtn" data-backup-section="sales" onclick="showBackupSection('sales',this)">業績備份</button>
         </nav>
       </div>
+      <aside class="google-cloud118" aria-labelledby="googleCloud118Title">
+        <div><h3 id="googleCloud118Title">Google 雲端備份與店點管理</h3><p>店點清單保留進撤櫃日期；最近同步時間與備份結果，請查看試算表的「同步狀態」。</p></div>
+        <div class="google-cloud118-links">
+          <a href="https://drive.google.com/drive/folders/1d61xoDyDlMFe1RkQTBis3oPrUBzrgJjL" target="_blank" rel="noopener noreferrer">開啟雲端備份</a>
+          <a href="https://docs.google.com/spreadsheets/d/1ZXGzrFRaxN5nbNnx_GMGHmzTQSJzwT0JRR8IFwUwFfg/edit" target="_blank" rel="noopener noreferrer">店點營業管理表</a>
+        </div>
+      </aside>
       <section id="orderBackupSection" class="panel order-backup-panel backup-subsection active">
         <div class="backup-heading">
           <div>
@@ -17878,7 +17893,7 @@ function install(){var r=rates();if(el('expenseMoveOutRate'))el('expenseMoveOutR
 'use strict';
 var PAGE_KEY='starred_active_page_v49',ADMIN_KEY='starred_active_admin_tab_v49',SALES_KEY='starred_active_sales_view_v49';
 var allowedPages=['home','order','sales','expense','externalAccount','employeeRules','admin'];
-var allowedAdminTabs=['dashboard','activity','store','capacity','account','lineUser','orderAdmin','expenseAdmin','externalAccountAdmin','salesReport','employeeRulesAdmin','lineGroupMessages','leaveAdmin'];
+var allowedAdminTabs=['dashboard','activity','store','capacity','account','lineUser','orderAdmin','expenseAdmin','externalAccountAdmin','salesReport','employeeRulesAdmin','lineGroupMessages','leaveAdmin','lineBroadcast'];
 var allowedSalesViews=['daily','proxy','store','person','personDetail','workdays','returns','requests'];
 function read(key){try{return String(window.StarredStorage89.session.getItem(key)||'')}catch(_){return ''}}
 function write(key,value){try{window.StarredStorage89.session.setItem(key,String(value||''))}catch(_){}}
@@ -17889,14 +17904,14 @@ var previousShowAdminTab=window.showAdminTab;
 if(typeof previousShowAdminTab==='function')window.showAdminTab=function(tab){tab=String(tab||'');if(ready&&allowedAdminTabs.includes(tab))write(ADMIN_KEY,tab);return previousShowAdminTab.apply(this,arguments)};
 var previousShowSalesView=window.showSalesReportView;
 if(typeof previousShowSalesView==='function')window.showSalesReportView=function(view,button){view=String(view||'');if(ready&&allowedSalesViews.includes(view))write(SALES_KEY,view);return previousShowSalesView.apply(this,arguments)};
-function adminButton(tab){var map={dashboard:'dashboardTabBtn',activity:'activityTabBtn',store:'storeTabBtn',capacity:'capacityTabBtn',account:'accountTabBtn',lineUser:'lineUserTabBtn',orderAdmin:'orderAdminTabBtn',expenseAdmin:'expenseAdminTabBtn',externalAccountAdmin:'externalAccountAdminTabBtn',salesReport:'salesReportTabBtn',employeeRulesAdmin:'employeeRulesAdminTabBtn',lineGroupMessages:'lineGroupMessagesTabBtn',leaveAdmin:'leaveAdminTabBtn'};return document.getElementById(map[tab]||'')}
+function adminButton(tab){var map={dashboard:'dashboardTabBtn',activity:'activityTabBtn',store:'storeTabBtn',capacity:'capacityTabBtn',account:'accountTabBtn',lineUser:'lineUserTabBtn',orderAdmin:'orderAdminTabBtn',expenseAdmin:'expenseAdminTabBtn',externalAccountAdmin:'externalAccountAdminTabBtn',salesReport:'salesReportTabBtn',employeeRulesAdmin:'employeeRulesAdminTabBtn',lineGroupMessages:'lineGroupMessagesTabBtn',leaveAdmin:'leaveAdminTabBtn',lineBroadcast:'lineBroadcastTabBtn'};return document.getElementById(map[tab]||'')}
 function restore(){
   var requested='';try{requested=typeof window.getStarredRequestedPage==='function'?String(window.getStarredRequestedPage()||''):String(new URLSearchParams(location.search).get('page')||'')}catch(_){}
   var page=requested==='sales'?'sales':(allowedPages.includes(savedPage)?savedPage:'');
   if(page&&typeof window.showPage==='function')window.showPage(page);
   if(page==='admin'&&typeof isAdminLoginValid==='function'&&isAdminLoginValid()){
     var tab=allowedAdminTabs.includes(savedAdmin)?savedAdmin:'dashboard',button=adminButton(tab);
-    if(!button||button.classList.contains('hidden-by-role'))tab='dashboard';
+    if(!button||(button.classList.contains('hidden-by-role')&&tab!=='lineBroadcast'))tab='dashboard';
     if(typeof window.showAdminTab==='function')window.showAdminTab(tab);
     if(tab==='salesReport'&&allowedSalesViews.includes(savedSales)){
       var salesButton=document.querySelector('[data-sales-view="'+savedSales+'"]');
@@ -24980,6 +24995,10 @@ const pages=[
     "補貨／追加整理"
   ],
   [
+    "lineBroadcast",
+    "LINE 群發"
+  ],
+  [
     "lineUser",
     "LINE 使用者"
   ],
@@ -25014,7 +25033,7 @@ function allowedTab(key,notify=false){
 function canWrite(key){
  if(!can(key))return false;
  if(role()==='admin')return true;
- if(['salesReport','salesBackup','externalAccountAdmin','deductionAdmin'].includes(key))return role()==='accounting';
+ if(['salesReport','salesBackup','externalAccountAdmin','deductionAdmin','lineBroadcast'].includes(key))return role()==='accounting';
  if(key==='lineUser'||key==='account')return false;
  if(key==='leaveAdmin')return state.meta.legacyLeaveAccess===true;
  return true;
@@ -25067,7 +25086,7 @@ function sync(){
 }
 function scheduleSync(){if(syncFrame)return;syncFrame=requestAnimationFrame(()=>{syncFrame=0;sync();});}
 function accept(meta){
- if(!meta||String(meta.id)!==String(current()?.id)||!meta.effective||!meta.overrides||!Number.isSafeInteger(meta.version)||pages.some(([k])=>typeof meta.effective[k]!=='boolean'))throw new Error('頁面權限回應不完整，暫不開放後台區域。');
+ if(!meta||String(meta.id)!==String(current()?.id)||!meta.effective||!meta.overrides||!Number.isSafeInteger(meta.version)||pages.some(([k])=>typeof meta.effective[k]!=='boolean'))throw new Error('頁面權限回應不完整，請先部署 v119 line-api，再重新登入後台。');
  state.auth=identity();state.meta=meta;state.loadedAt=Date.now();state.error='';
  if(current()){currentUser.role=meta.role;currentUser.enabled=meta.enabled;}
  sync();
@@ -25120,7 +25139,7 @@ function mountDialog(){
  $('adminAccessCancel112').addEventListener('click',closeEditor);
  $('adminAccessReset112').addEventListener('click',()=>{if(editing?.record&&!editing.busy&&!editing.record.locked){editing.draft={};editing.dirty=true;paintEditor();}});
  $('adminAccessSave112').addEventListener('click',saveEditor);
- $('adminAccessFields112').addEventListener('change',e=>{const k=e.target.dataset.ac112Key;if(editing&&!editing.busy&&keys.has(k)&&k!=='account'){editing.draft[k]=e.target.checked;editing.dirty=true;}});
+ $('adminAccessFields112').addEventListener('change',e=>{const k=e.target.dataset.ac112Key;if(editing&&!editing.busy&&keys.has(k)&&k!=='account'&&k!=='lineBroadcast'){editing.draft[k]=e.target.checked;editing.dirty=true;}});
 }
 function closeEditor(){if(editing?.busy)return;editing=null;if($('adminAccessDialog112')?.open)$('adminAccessDialog112').close();}
 function paintEditor(){
@@ -25129,8 +25148,8 @@ function paintEditor(){
  $('adminAccessTitle112').textContent=(r.name||r.username)+'｜頁面權限';
  $('adminAccessDescription112').textContent=r.locked?'系統管理員固定可查看全部區域，避免鎖住設定入口。':'帳號 '+r.username+'。勾選代表可查看；未變更的項目沿用原規則。刪改及審核權限不會因勾選而提升。'+(r.enabled?'':'此帳號目前停用，勾選不會重新啟用。');
  $('adminAccessFields112').innerHTML=pages.map(([k,label])=>{
-  const has=Object.prototype.hasOwnProperty.call(editing.draft,k),value=r.locked?true:has?editing.draft[k]:r.defaults[k],locked=r.locked||k==='account';
-  const hint=locked?(k==='account'&&!r.locked?'僅系統管理員可使用':'系統保留'):has?'個別設定':k==='leaveAdmin'?'未個別設定時，仍依各 LINE 使用者的既有休假權限':'沿用角色預設';
+  const fixed119=k==='lineBroadcast',has=!fixed119&&Object.prototype.hasOwnProperty.call(editing.draft,k),value=fixed119?(r.locked||r.role==='accounting'):r.locked?true:has?editing.draft[k]:r.defaults[k],locked=r.locked||k==='account'||fixed119;
+  const hint=k==='lineBroadcast'?'僅系統管理員與會計可使用':locked?(k==='account'&&!r.locked?'僅系統管理員可使用':'系統保留'):has?'個別設定':k==='leaveAdmin'?'未個別設定時，仍依各 LINE 使用者的既有休假權限':'沿用角色預設';
   return '<label class="ac112-view-row '+(locked?'is-locked':'')+'"><span>'+esc(label)+'<small>'+esc(hint)+'</small></span><input type="checkbox" data-ac112-key="'+esc(k)+'" '+(value?'checked ':'')+(locked||editing.busy?'disabled ':'')+'aria-label="允許查看'+esc(label)+'"></label>';
  }).join('');
  $('adminAccessSave112').disabled=r.locked||editing.busy;
@@ -25150,16 +25169,17 @@ async function openEditor(id){
   if(!Array.isArray(data.accounts))throw new Error('帳號清單未完整回傳');
   state.records=new Map(data.accounts.map(r=>[String(r.id),r]));const r=state.records.get(String(id));
   if(!r||!r.overrides||!r.defaults||!Number.isSafeInteger(r.version))throw new Error('找不到完整的帳號權限資料');
-  m.record=r;m.draft={...r.overrides};m.busy=false;paintEditor();
+  m.record=r;m.draft={...r.overrides};delete m.draft.lineBroadcast;m.busy=false;paintEditor();
  }catch(error){if(editing===m){m.busy=false;$('adminAccessMessage112').textContent=String(error?.message||error);$('adminAccessFields112').textContent='尚未載入設定，本次不會覆寫任何權限。';}}
 }
 async function saveEditor(){
  const m=editing;if(!m||m.busy||!m.record||m.record.locked||m.auth!==identity())return;
  m.busy=true;paintEditor();$('adminAccessMessage112').textContent='';
  try{
+  delete m.draft.lineBroadcast;
   const result=await window.starredApi('admin_page_access_save112',{adminId:m.record.id,expectedVersion:m.record.version,overrides:m.draft});checkReply(result);
   if(editing!==m||m.auth!==identity())return;
-  if(String(result.adminId)!==String(m.record.id)||!Number.isSafeInteger(result.version)||!result.overrides||pages.some(([k])=>result.overrides[k]!==m.draft[k]))throw new Error('權限儲存回應不完整，請保留設定並核對，不要重複建立帳號。');
+  if(String(result.adminId)!==String(m.record.id)||!Number.isSafeInteger(result.version)||!result.overrides||pages.some(([k])=>k!=='lineBroadcast'&&result.overrides[k]!==m.draft[k]))throw new Error('權限儲存回應不完整，請保留設定並核對，不要重複建立帳號。');
   m.record={...m.record,overrides:result.overrides,version:result.version,updatedAt:result.updatedAt};state.records.set(String(m.record.id),m.record);
   m.busy=false;closeEditor();renderAccounts112();
   if(typeof showActivityFeedback111==='function')showActivityFeedback111('權限已儲存','已更新「'+m.record.name+'」的查看區域。對方切換頁面或下次權限檢查時會更新；尚未完成的表單不會因此被清空。');
@@ -25173,6 +25193,7 @@ function navigate(tab){
   if(!first){sync();return;}
   tab=first[0];
  }
+ if(tab==='lineBroadcast'&&window.StarredLineBroadcast119){window.StarredLineBroadcast119.enter();return;}
  state.navDepth++;state.rootTab=tab;
  try{if(typeof oldShow==='function')oldShow.call(window,tab);}
  finally{state.navDepth--;if(!state.navDepth)state.rootTab='';sync();}
@@ -25968,5 +25989,556 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
 }
 
 </style>
+<!-- LINE group reminders and scheduled messages v119 -->
+<style id="line-broadcast-v119-style">
+/* v119: LINE group scheduling, scoped to the new page and its dialogs. */
+#lineBroadcastTabBtn{font-size:14px!important}
+#lineBroadcastTab,.lb119-dialog{--lb-ink:#2e485b;--lb-muted:#687d8d;--lb-line:#d8e1e7;--lb-soft:#f4f6f8;--lb-accent:#385b73;color:var(--lb-ink);font-family:inherit;font-size:15px;font-weight:400;line-height:1.55}
+#lineBroadcastTab *,.lb119-dialog *{box-sizing:border-box}
+#lineBroadcastTab [hidden],.lb119-dialog [hidden]{display:none!important}
+#lineBroadcastTab h2,#lineBroadcastTab h3,#lineBroadcastTab h4,.lb119-dialog h3{font-weight:650;line-height:1.4;margin:0}
+#lineBroadcastTab h2{font-size:24px}
+#lineBroadcastTab h3,.lb119-dialog h3{font-size:19px}
+#lineBroadcastTab p,.lb119-dialog p{margin:6px 0;font-size:14px;line-height:1.6}
+#lineBroadcastTab small,.lb119-dialog small{font-size:14px;line-height:1.5;font-weight:400}
+#lineBroadcastTab button,.lb119-dialog button{font-family:inherit;font-size:14px!important;font-weight:400!important;min-height:42px!important;height:auto!important;border-radius:10px!important;padding:9px 15px!important;line-height:1.4!important;white-space:normal!important;cursor:pointer;margin:0;box-shadow:none!important}
+#lineBroadcastTab button:disabled,.lb119-dialog button:disabled{cursor:not-allowed;opacity:.5}
+#lineBroadcastTab .lb119-primary,.lb119-dialog .lb119-primary{background:var(--lb-accent)!important;color:#fff!important;border:1px solid var(--lb-accent)!important}
+#lineBroadcastTab .lb119-secondary,.lb119-dialog .lb119-secondary{background:#f1f5f7!important;color:var(--lb-ink)!important;border:1px solid #cfdce5!important}
+#lineBroadcastTab .lb119-danger,.lb119-dialog .lb119-danger{background:#fff5f3!important;border:1px solid #e5c9c4!important;color:#985349!important}
+#lineBroadcastTab input:not([type=checkbox]),#lineBroadcastTab textarea,#lineBroadcastTab select,.lb119-dialog input:not([type=checkbox]){font-family:inherit;width:100%;min-width:0;font-size:16px!important;font-weight:400!important;line-height:1.5!important;color:var(--lb-ink);padding:10px 12px!important;border:1px solid #cbd8e2!important;border-radius:10px!important;background:#fff;min-height:44px!important;height:auto!important;box-shadow:none!important}
+#lineBroadcastTab textarea{resize:vertical;min-height:160px!important}
+#lineBroadcastTab input[type=checkbox],.lb119-dialog input[type=checkbox]{appearance:auto!important;width:20px!important;height:20px!important;min-height:20px!important;flex:0 0 20px;margin:0!important;padding:0!important;accent-color:#456880;cursor:pointer}
+#lineBroadcastTab :focus-visible,.lb119-dialog :focus-visible{outline:3px solid #8eb5cf!important;outline-offset:3px}
+#lineBroadcastTab .lb119-shell{max-width:1380px;margin:0 auto;display:grid;gap:20px}
+#lineBroadcastTab .lb119-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:21px 24px;border:1px solid var(--lb-line);border-top:4px solid #7c88a0;border-radius:18px;background:#fff}
+#lineBroadcastTab .lb119-kicker{display:block;letter-spacing:2px;font-size:14px;color:#8093a0;margin-bottom:6px}
+#lineBroadcastTab .lb119-muted,.lb119-dialog .lb119-muted{color:var(--lb-muted)}
+#lineBroadcastTab .lb119-heading p{margin-bottom:0;color:var(--lb-muted)}
+#lineBroadcastTab .lb119-heading button{flex-shrink:0}
+#lineBroadcastTab .lb119-status,.lb119-dialog .lb119-status{padding:11px 14px;border:1px solid #d8e2e9;border-radius:11px;background:#edf3f7;color:#486779;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+#lineBroadcastTab .lb119-status:empty,.lb119-dialog .lb119-status:empty{display:none}
+#lineBroadcastTab .lb119-status.error,.lb119-dialog .lb119-status.error{background:#fff4ed;border-color:#e9c9af;color:#935d36}
+#lineBroadcastTab .lb119-status.success,.lb119-dialog .lb119-status.success{background:#f0f6f5;border-color:#c8dcd7;color:#41665a}
+#lineBroadcastTab .lb119-planning{padding:13px 16px;border:1px solid #e4ccae;background:#fff8ef;border-radius:11px;font-size:14px;color:#8b653c}
+#lineBroadcastTab .lb119-planning summary{cursor:pointer;font-size:14px;line-height:1.6}
+#lineBroadcastTab .lb119-planning ul{margin:10px 0 0;padding-left:22px}
+#lineBroadcastTab .lb119-planning li{font-size:14px;line-height:1.65;margin:7px 0;overflow-wrap:anywhere}
+#lineBroadcastTab .lb119-section{padding:22px 24px;border:1px solid var(--lb-line);border-radius:18px;background:#fff}
+#lineBroadcastTab .lb119-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
+#lineBroadcastTab .lb119-section-head p{color:var(--lb-muted);margin-bottom:0}
+#lineBroadcastTab .lb119-chip{display:inline-block;white-space:nowrap;padding:5px 10px;background:#eef2f6;border:1px solid #d7e0e8;border-radius:7px;font-size:14px;font-weight:400}
+#lineBroadcastTab .lb119-chip.on{background:#edf5f2;border-color:#c9ddd5;color:#426659}
+#lineBroadcastTab .lb119-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 22px}
+#lineBroadcastTab .lb119-field{display:flex;flex-direction:column;gap:7px;min-width:0;font-size:14px;font-weight:400!important}
+#lineBroadcastTab .lb119-wide{grid-column:1/-1}
+#lineBroadcastTab .lb119-inline{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#lineBroadcastTab .lb119-inline label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:400}
+#lineBroadcastTab .lb119-inline input[type=time]{width:138px}
+#lineBroadcastTab .lb119-switch-row{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;font-weight:400}
+#lineBroadcastTab .lb119-checklist{display:grid;gap:0;border:1px solid var(--lb-line);border-radius:11px;max-height:206px;overflow:auto;background:#fff}
+#lineBroadcastTab .lb119-choice{display:flex;align-items:center;gap:10px;padding:11px 13px;margin:0;border-bottom:1px solid #e5ebef;font-size:15px!important;font-weight:400!important;cursor:pointer;min-height:46px;overflow-wrap:anywhere}
+#lineBroadcastTab .lb119-choice:last-child{border-bottom:0}
+#lineBroadcastTab .lb119-choice:hover{background:#f5f7f9}
+#lineBroadcastTab .lb119-choice span{flex:1;min-width:0}
+#lineBroadcastTab .lb119-choice small{display:block;color:var(--lb-muted)}
+#lineBroadcastTab .lb119-choice.unavailable{background:#faf6f3;color:#8d7064}
+#lineBroadcastTab .lb119-empty{padding:17px 15px;color:var(--lb-muted);font-size:14px;line-height:1.7;background:#f7f9fa;border-radius:10px}
+#lineBroadcastTab .lb119-hint{font-size:14px;color:var(--lb-muted);line-height:1.7;margin:8px 0 0}
+#lineBroadcastTab .lb119-actions,.lb119-dialog .lb119-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:18px}
+#lineBroadcastTab .lb119-actions .lb119-left{margin-right:auto}
+#lineBroadcastTab .lb119-summary{padding:12px 15px;border-radius:10px;background:#f2f5f7;color:#536e80;margin-top:17px;font-size:14px;line-height:1.7}
+#lineBroadcastTab .lb119-title-preview{padding:14px 17px;background:#f6f8fa;border:1px solid #dce5ec;border-radius:11px;font-size:22px;font-weight:700;overflow-wrap:anywhere;line-height:1.5}
+#lineBroadcastTab .lb119-photo-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#lineBroadcastTab .lb119-photo-picker{display:inline-flex;align-items:center;justify-content:center;border:1px solid #cad7e1;border-radius:10px;background:#f1f5f7;padding:9px 15px;min-height:42px;cursor:pointer;font-size:14px;font-weight:400}
+#lineBroadcastTab .lb119-photo-picker input{position:absolute;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;opacity:0;clip-path:inset(50%)}
+#lineBroadcastTab .lb119-photo-picker:focus-within{outline:3px solid #8eb5cf;outline-offset:3px}
+#lineBroadcastTab .lb119-photos{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+#lineBroadcastTab .lb119-photo{width:110px;position:relative;margin:0}
+#lineBroadcastTab .lb119-photo img{display:block;object-fit:contain;background:#f3f5f7;width:110px;height:110px;border:1px solid #d3dee6;border-radius:9px}
+#lineBroadcastTab .lb119-photo figcaption{font-size:14px;color:var(--lb-muted);padding-top:5px}
+#lineBroadcastTab .lb119-photo button{position:absolute;right:-6px;top:-6px;min-height:30px!important;width:30px;height:30px!important;padding:0!important;background:white;border:1px solid #bdcbd6!important;border-radius:50%!important;font-size:20px!important;color:#526b7c}
+#lineBroadcastTab .lb119-filter{display:flex;align-items:end;gap:12px;justify-content:space-between;margin-bottom:15px}
+#lineBroadcastTab .lb119-filter label{width:200px;max-width:100%;font-size:14px;font-weight:400}
+#lineBroadcastTab .lb119-filter label select{margin-top:6px}
+#lineBroadcastTab .lb119-table-wrap{border:1px solid var(--lb-line);border-radius:12px;overflow:hidden}
+#lineBroadcastTab .lb119-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+#lineBroadcastTab .lb119-table th,#lineBroadcastTab .lb119-table td{text-align:left;padding:13px 12px;border:0;border-bottom:1px solid #e1e7ed;vertical-align:top;line-height:1.6;overflow-wrap:anywhere}
+#lineBroadcastTab .lb119-table th{font-size:14px;font-weight:500;background:#edf2f6;color:#5b7486}
+#lineBroadcastTab .lb119-table th:nth-child(1){width:20%}#lineBroadcastTab .lb119-table th:nth-child(2){width:29%}#lineBroadcastTab .lb119-table th:nth-child(3){width:23%}#lineBroadcastTab .lb119-table th:nth-child(4){width:12%}#lineBroadcastTab .lb119-table th:nth-child(5){width:16%}
+#lineBroadcastTab .lb119-table tr:last-child td{border-bottom:0}
+#lineBroadcastTab .lb119-table td>strong{display:block;font-size:15px;font-weight:600}
+#lineBroadcastTab .lb119-table td>small{display:block;color:var(--lb-muted);margin-top:3px}
+#lineBroadcastTab .lb119-row-actions{display:flex;gap:6px;flex-wrap:wrap}
+#lineBroadcastTab .lb119-row-actions button{font-size:14px!important;min-height:36px!important;padding:6px 10px!important}
+#lineBroadcastTab .lb119-state{display:inline-block;padding:3px 7px;border-radius:6px;background:#edf2f5;color:#577082;font-size:14px;white-space:nowrap}
+#lineBroadcastTab .lb119-state.sent{background:#edf5f1;color:#47715d}
+#lineBroadcastTab .lb119-state.failed,#lineBroadcastTab .lb119-state.partial,#lineBroadcastTab .lb119-state.uncertain{background:#fff1e9;color:#986037}
+#lineBroadcastTab .lb119-state.cancelled{background:#f1f2f4;color:#7c8691}
+#lineBroadcastTab .lb119-pagination{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:15px}
+#lineBroadcastTab .lb119-pagination span{font-size:14px;color:var(--lb-muted)}
+.lb119-dialog{width:min(760px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:92vh;max-height:92dvh;padding:0;border:1px solid #cddae4;border-radius:20px;background:#fff;box-shadow:0 25px 80px #24384c44}
+.lb119-dialog:not([open]){display:none!important}
+.lb119-dialog::backdrop{background:rgba(31,46,59,.45);backdrop-filter:blur(3px)}
+.lb119-dialog .lb119-dialog-shell{display:flex;flex-direction:column;max-height:90vh;max-height:90dvh}
+.lb119-dialog header{padding:20px 23px 14px;background:#f7f9fa;border-bottom:1px solid var(--lb-line)}
+.lb119-dialog header p{color:var(--lb-muted)}
+.lb119-dialog .lb119-dialog-body{padding:18px 23px;overflow:auto;min-height:0}
+.lb119-dialog footer{padding:13px 23px 18px;border-top:1px solid var(--lb-line);background:#f8fafb}
+.lb119-dialog .lb119-actions{margin-top:12px}
+.lb119-dialog .lb119-review-meta{display:grid;gap:10px;margin:0 0 17px;font-size:15px}
+.lb119-dialog .lb119-review-meta>div{display:grid;grid-template-columns:100px minmax(0,1fr);gap:10px}
+.lb119-dialog .lb119-review-meta dt{font-size:14px;color:var(--lb-muted)}
+.lb119-dialog .lb119-review-meta dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.lb119-dialog .lb119-phone{background:#e9eff4;padding:18px;border-radius:13px}
+.lb119-dialog .lb119-bubble{max-width:390px;width:100%;margin:0 auto;background:#fff;border-radius:16px;border:1px solid #d4dee7;overflow:hidden}
+.lb119-dialog .lb119-flex-body{padding:20px}
+.lb119-dialog .lb119-flex-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:16px;color:#2d4558;margin:0}
+.lb119-dialog .lb119-flex-image{display:block;width:100%;height:auto;max-width:100%;object-fit:contain;margin-top:12px;border-radius:7px}
+.lb119-dialog .lb119-flex-box{display:flex;flex-direction:column;gap:8px;min-width:0}
+.lb119-dialog .lb119-flex-rule{border:0;border-top:1px solid #e1e7ec;margin:9px 0}
+.lb119-dialog .lb119-deliveries{padding:0;margin:15px 0 0;list-style:none;border:1px solid var(--lb-line);border-radius:10px;overflow:hidden}
+.lb119-dialog .lb119-deliveries li{padding:11px 13px;border-bottom:1px solid #e1e7ed;font-size:14px}
+.lb119-dialog .lb119-deliveries li:last-child{border-bottom:0}
+.lb119-dialog .lb119-deliveries small{display:block;color:var(--lb-muted);margin-top:4px;overflow-wrap:anywhere}
+.lb119-dialog .lb119-confirm-check{display:flex;align-items:center;gap:9px;margin-top:16px;font-size:14px;cursor:pointer}
+@media(max-width:900px){
+ #lineBroadcastTab .lb119-section,#lineBroadcastTab .lb119-heading{padding:18px}
+ #lineBroadcastTab .lb119-table,#lineBroadcastTab .lb119-table tbody{display:block;width:100%}
+ #lineBroadcastTab .lb119-table thead{display:none}
+ #lineBroadcastTab .lb119-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px;padding:15px;border-bottom:1px solid #dce4eb}
+ #lineBroadcastTab .lb119-table tr:last-child{border-bottom:0}
+ #lineBroadcastTab .lb119-table td{display:block;padding:0;border:0;min-width:0}
+ #lineBroadcastTab .lb119-table td:before{content:attr(data-label);display:block;font-size:14px;color:#748898;margin-bottom:3px}
+ #lineBroadcastTab .lb119-table td:nth-child(2){grid-column:1/-1;grid-row:1}
+ #lineBroadcastTab .lb119-table td:nth-child(2):before{display:none}
+ #lineBroadcastTab .lb119-table td:nth-child(3),#lineBroadcastTab .lb119-table td:nth-child(5){grid-column:1/-1}
+}
+@media(max-width:640px){
+ #lineBroadcastTab .lb119-shell{gap:16px}
+ #lineBroadcastTab .lb119-heading{align-items:flex-start;gap:12px}
+ #lineBroadcastTab .lb119-heading h2{font-size:22px}
+ #lineBroadcastTab .lb119-heading button{padding:8px 10px!important}
+ #lineBroadcastTab .lb119-grid{grid-template-columns:minmax(0,1fr);gap:17px}
+ #lineBroadcastTab .lb119-actions,.lb119-dialog .lb119-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ #lineBroadcastTab .lb119-actions button,.lb119-dialog .lb119-actions button{width:100%;margin:0!important}
+ #lineBroadcastTab .lb119-actions .lb119-left{margin-right:0}
+ #lineBroadcastTab .lb119-actions .lb119-primary:only-child{grid-column:2}
+ #lineBroadcastTab #lb119Schedule{grid-column:1/-1}
+ #lineBroadcastTab .lb119-section-head{gap:9px}
+ #lineBroadcastTab .lb119-section-head h3{font-size:18px}
+ #lineBroadcastTab .lb119-filter{align-items:flex-start;gap:10px}
+ #lineBroadcastTab .lb119-filter p{align-self:flex-end;font-size:14px}
+ #lineBroadcastTab .lb119-title-preview{font-size:21px;padding:12px}
+ .lb119-dialog header,.lb119-dialog .lb119-dialog-body,.lb119-dialog footer{padding-left:16px;padding-right:16px}
+ .lb119-dialog .lb119-review-meta>div{grid-template-columns:76px minmax(0,1fr);gap:8px}
+ .lb119-dialog .lb119-phone{padding:12px}
+ .lb119-dialog .lb119-flex-body{padding:17px}
+}
+
+</style>
+<script id="line-broadcast-v119-core">
+/* v119: deterministic validation and Taipei dates for LINE group scheduling. */
+(function(root){
+'use strict';
+const BUILD='20261203-line-broadcast-v119';
+const LIMITS=Object.freeze({title:120,storeName:80,text:4000,images:5,groups:20,imageBytes:1048576,imagePixels:1024});
+const JOB_STATES=new Set(['draft','scheduled','sending','sent','partial','failed','cancelled','uncertain']);
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function text(value,max,label){const s=String(value??'').trim();if(!s)throw Error('請填寫'+label+'。');if(s.length>max)throw Error(label+'最多 '+max+' 字。');return s;}
+function validDateTime(value){
+ const s=String(value||'');if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s))throw Error('請選擇完整的發送日期與時間。');
+ const [y,m,d,h,n]=s.match(/\d+/g).map(Number);
+ if(y<2020||m<1||m>12||d<1||d>31||h>23||n>59)throw Error('發送日期與時間不正確。');
+ const local=new Date(Date.UTC(y,m-1,d,h,n));
+ if(local.toISOString().slice(0,16)!==s)throw Error('發送日期不存在，請重新選擇。');
+ return new Date(local.getTime()-8*3600000).toISOString();
+}
+function inputDateTime(value){if(!value)return '';const d=new Date(value);return Number.isFinite(d.getTime())?new Date(d.getTime()+8*3600000).toISOString().slice(0,16):'';}
+function formatDateTime(value){const s=inputDateTime(value);return s?s.replace(/-/g,'/').replace('T',' '):'尚未設定';}
+function futureDateTime(value,now=Date.now()){
+ const iso=validDateTime(value),time=Date.parse(iso);
+ if(time<now+60000)throw Error('發送時間需至少在 1 分鐘後，請重新選擇。');
+ if(time>now+366*86400000)throw Error('請選擇未來 366 天內的發送時間。');
+ return iso;
+}
+function imageURL(value){
+ const raw=String(value||'').trim();if(raw.length>2000)throw Error('照片網址過長，請重新上傳。');
+ let u;try{u=new URL(raw);}catch(_){throw Error('照片網址格式不正確。');}
+ if(u.protocol!=='https:'||u.username||u.password)throw Error('照片需使用有效的 HTTPS 網址。');
+ return raw;
+}
+function groupIds(values,groups){
+ if(!Array.isArray(values))throw Error('請勾選要發送的 LINE 群組。');
+ const ids=[...new Set(values.map(String))];
+ if(!ids.length)throw Error('請至少勾選 1 個 LINE 群組。');
+ if(ids.length>LIMITS.groups)throw Error('一次最多選擇 '+LIMITS.groups+' 個群組。');
+ const known=new Map((groups||[]).map(g=>[String(g.groupId),g]));
+ if(ids.some(id=>!known.has(id)||known.get(id).isJoined!==true))throw Error('所選群組已無法發送，請重新整理並確認官方帳號仍在群組內。');
+ return ids.sort();
+}
+function draft(input,groups,{scheduled=false,now=Date.now()}={}){
+ const images=Array.isArray(input.images)?input.images.map(imageURL):[];
+ if(images.length>LIMITS.images)throw Error('每則訊息最多 '+LIMITS.images+' 張照片。');
+ const value={title:text(input.title,LIMITS.title,'訊息標題'),storeName:text(input.storeName,LIMITS.storeName,'門市名稱'),text:text(input.text,LIMITS.text,'訊息內容'),images,groupIds:groupIds(input.groupIds,groups),scheduledAt:scheduled?futureDateTime(input.scheduledLocal,now):(input.scheduledLocal?validDateTime(input.scheduledLocal):null),status:scheduled?'scheduled':'draft'};
+ if(input.id){value.id=String(input.id);if(!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<1)throw Error('這筆排程版本尚未確認，請從清單重新開啟。');value.expectedVersion=input.expectedVersion;}
+ return value;
+}
+function settings(input,groups,stores){
+ const sendTime=String(input.sendTime||'');
+ if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(sendTime))throw Error('請選擇有效的提醒時間。');
+ const ids=input.enabled?groupIds(input.groupIds,groups):[...new Set((input.groupIds||[]).map(String))].sort();
+ const storeIds=[...new Set((input.storeIds||[]).map(Number))].sort((a,b)=>a-b),known=new Set((stores||[]).map(s=>Number(s.id)));
+ if(storeIds.some(id=>!Number.isSafeInteger(id)||id<1||!known.has(id)))throw Error('門市名單已變更，請重新整理後再設定。');
+ if(!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<0)throw Error('提醒設定版本尚未確認，請重新整理。');
+ return {enabled:input.enabled===true,groupIds:ids,storeIds,sendTime,expectedVersion:input.expectedVersion};
+}
+function fingerprint(value){return JSON.stringify(value);}
+function groupNames(ids,groups){const known=new Map((groups||[]).map(g=>[String(g.groupId),g.groupName]));return (ids||[]).map(id=>String(known.get(String(id))||'已移除的群組'));}
+function statusLabel(s){return ({draft:'草稿',scheduled:'待發送',sending:'發送中',sent:'LINE 已接受',partial:'部分失敗',failed:'發送失敗',cancelled:'已取消',uncertain:'待核對',pending:'待發送',retry:'等待重試'})[s]||'待核對';}
+function checkReply(r){if(!r||r.success!==true||r.build!==BUILD)throw Error('群發功能尚未完整更新，請先完成 v119 後端與資料庫設定。');return r;}
+function validateJob(j){if(!j||!j.id||!JOB_STATES.has(j.status)||!Number.isSafeInteger(j.version)||!Array.isArray(j.groupIds)||!Array.isArray(j.images)||!Array.isArray(j.deliveries))throw Error('排程紀錄不完整，請重新整理核對。');return j;}
+root.StarredLineBroadcastCore119=Object.freeze({BUILD,LIMITS,JOB_STATES,esc,validDateTime,inputDateTime,formatDateTime,futureDateTime,imageURL,groupIds,draft,settings,fingerprint,groupNames,statusLabel,checkReply,validateJob});
+})(typeof window!=='undefined'?window:globalThis);
+
+</script>
+<script id="line-broadcast-v119-module">
+/* v119: LINE group reminders and scheduled messages. No delivery occurs in the browser. */
+(function(){
+'use strict';
+const C=window.StarredLineBroadcastCore119,$=id=>document.getElementById(id);
+if(!C)throw Error('LINE 群發核心尚未載入。');
+const state={auth:'',bootstrap:null,settings:null,groups:[],stores:[],jobs:[],page:1,total:0,pageSize:20,filter:'all',loading:false,listSeq:0,bootSeq:0,navSeq:0,configDirty:false,dirty:false,editing:null,images:[],uploading:false,saving:false,review:null,intents:new Map(),uncertain:null,configIntent:null};
+const current=()=>typeof currentUser!=='undefined'?currentUser:null;
+const identity=()=>current()?.adminSessionToken&&typeof isAdminLoginValid==='function'&&isAdminLoginValid()?String(current().id)+'|'+String(current().adminSessionToken):'';
+const access=()=>window.StarredPageAccess112;
+const roleOK=()=>['admin','accounting'].includes(String(current()?.role||''));
+const allowed=()=>!!(identity()&&roleOK()&&access()?.ready()&&access().can('lineBroadcast'));
+const canWrite=()=>allowed()&&access().canWrite('lineBroadcast');
+const active=()=>$('lineBroadcastTab')?.classList.contains('active')===true;
+const uuid=()=>crypto.randomUUID();
+const say=(id,message='',type='')=>{const box=$(id);if(box){box.textContent=message;box.className='lb119-status'+(type?' '+type:'');}};
+function api(action,body){if(!canWrite()&&!['bootstrap119','list119','preview119'].includes(action))return Promise.reject(Error('目前帳號沒有 LINE 群發操作權限。'));return window.starredApi('line_broadcast_'+action,body||{}).then(C.checkReply);}
+function summaryNames(ids){return C.groupNames(ids,state.groups).join('、');}
+function selectedGroups(container){return Array.from($(container)?.querySelectorAll('input[type=checkbox]:checked')||[]).map(n=>n.value);}
+function sessionRead(key){try{return window.StarredStorage89?.session.getItem(key)||'';}catch(_){return '';}}
+function sessionWrite(key,value){try{window.StarredStorage89?.session.setItem(key,value);}catch(_){}}
+function setBusy(on){state.saving=on;syncControls();}
+function syncControls(){
+ const enabled=canWrite()&&!!state.bootstrap;
+ const locked=state.saving||state.uploading;
+ for(const id of ['lb119ConfigSave','lb119DraftSave','lb119Schedule','lb119Clear'])if($(id))$(id).disabled=!enabled||locked;
+ if($('lb119PhotoInput'))$('lb119PhotoInput').disabled=!enabled||locked||state.images.length>=C.LIMITS.images;
+ if($('lb119Refresh'))$('lb119Refresh').disabled=state.loading||locked;
+ if($('lb119ReviewAccept'))$('lb119ReviewAccept').disabled=state.saving||!$('lb119ReviewCheck')?.checked;
+ if($('lb119ReviewClose'))$('lb119ReviewClose').disabled=state.saving;
+ if($('lb119ConfirmAccept'))$('lb119ConfirmAccept').disabled=state.saving;
+ if($('lb119ConfirmClose'))$('lb119ConfirmClose').disabled=state.saving;
+}
+function renderGroups(container,checked){
+ const root=$(container);if(!root)return;
+ const wanted=new Set((checked||[]).map(String));
+ root.innerHTML=state.groups.length?state.groups.map(g=>'<label class="lb119-choice'+(g.isJoined?'':' unavailable')+'"><input type="checkbox" value="'+C.esc(g.groupId)+'" data-lb119-joined="'+(g.isJoined?'1':'0')+'"'+(wanted.has(String(g.groupId))?' checked':'')+'><span>'+C.esc(g.groupName||'LINE 群組')+(g.isJoined?'':'<small>官方帳號目前不在此群組</small>')+'</span></label>').join(''):'<div class="lb119-empty">目前沒有可選的群組。請先將官方帳號加入指定群組，並在群組傳送一則訊息，再回來重新整理。</div>';
+}
+function renderStores(checked){
+ const wanted=new Set((checked||[]).map(Number));
+ $('lb119Stores').innerHTML=state.stores.length?state.stores.map(s=>'<label class="lb119-choice"><input type="checkbox" value="'+C.esc(s.id)+'"'+(wanted.has(Number(s.id))?' checked':'')+'><span>'+C.esc([s.name,s.floor].filter(Boolean).join('｜'))+'</span></label>').join(''):'<div class="lb119-empty">門市名單尚未讀取。</div>';
+ $('lb119Stores').hidden=$('lb119AllStores').checked;
+ $('lb119StoreNames').innerHTML=state.stores.map(s=>'<option value="'+C.esc(s.name)+'"></option>').join('');
+}
+function applySettings(settings){
+ state.settings=settings;state.configDirty=false;
+ $('lb119AutoEnabled').checked=settings.enabled===true;
+ $('lb119SendTime').value=settings.sendTime||'09:00';
+ $('lb119AllStores').checked=!(settings.storeIds||[]).length;
+ renderGroups('lb119AutoGroups',settings.groupIds||[]);renderStores(settings.storeIds||[]);renderSettingsSummary();
+}
+function renderSettingsSummary(){
+ const s=state.settings;if(!s)return;
+ $('lb119AutoState').textContent=s.enabled?'已啟用':'未啟用';$('lb119AutoState').classList.toggle('on',s.enabled===true);
+ $('lb119ConfigSummary').textContent=s.enabled?'目前設定：活動開始前 5 天，台灣時間 '+s.sendTime+'，發送至 '+summaryNames(s.groupIds)+'。':'目前尚未開啟活動自動提醒。請選好群組後儲存設定。';
+}
+function healthText(config){
+ if(!config?.schemaReady)return '群發資料庫尚未就緒，請先完成 v119 安裝步驟。';
+ const missing=[];if(!config.lineReady)missing.push('LINE 發送設定');if(!config.cronConfigured)missing.push('背景排程設定');if(!config.catalogReady)missing.push('活動資料連線');
+ if(missing.length)return '尚待完成：'+missing.join('、')+'。可以先建立草稿；完成設定後再預約發送。';
+ if(!config.workerRunning)return '背景排程尚未回報正常執行，請確認排程已啟用。'+(config.lastHeartbeat?'上次檢查：'+C.formatDateTime(config.lastHeartbeat)+'（台灣時間）。':'');
+ return '最近檢查：'+C.formatDateTime(config.lastHeartbeat)+'（台灣時間）。'+(config.lastResult?'\n'+String(config.lastResult):'')+'\n關閉此頁後，仍由背景排程處理。';
+}
+function renderPlanningWarnings(config){
+ const warnings=Array.isArray(config?.planningWarnings)?config.planningWarnings:[];
+ $('lb119Planning').hidden=!warnings.length;$('lb119PlanningSummary').textContent='需核對的活動（'+warnings.length+'）';
+ $('lb119PlanningList').innerHTML=warnings.map(w=>'<li>'+C.esc([w.storeName,w.title].filter(Boolean).join('｜'))+(w.storeName||w.title?'<br>':'')+C.esc(w.message||'請核對這筆活動。')+'</li>').join('');
+}
+async function load(){
+ if(!allowed()||state.loading)return;
+ const auth=identity(),seq=++state.bootSeq;state.loading=true;syncControls();say('lb119Status','正在讀取群組、排程與背景執行狀態…');
+ const manualGroups=selectedGroups('lb119ManualGroups'),autoGroups=selectedGroups('lb119AutoGroups'),storeSelection=Array.from($('lb119Stores')?.querySelectorAll('input:checked')||[]).map(n=>Number(n.value));
+ try{
+  const r=await api('bootstrap119',{page:1});
+  if(seq!==state.bootSeq||auth!==identity())return;
+  if(!Array.isArray(r.groups)||!Array.isArray(r.stores)||!r.settings||!Number.isSafeInteger(r.settings.version)||!r.configuration||!Array.isArray(r.jobs))throw Error('群發設定讀取不完整，請重新整理。');
+  r.jobs.forEach(C.validateJob);state.auth=auth;state.bootstrap=r;state.groups=r.groups;state.stores=r.stores;state.jobs=r.jobs;state.total=Number(r.total)||0;state.page=Number(r.page)||1;state.pageSize=Number(r.pageSize)||20;state.filter='all';$('lb119Filter').value='all';
+  if(!state.configDirty)applySettings(r.settings);else{renderGroups('lb119AutoGroups',autoGroups);renderStores(storeSelection);if(r.settings.version!==state.settings?.version)say('lb119ConfigStatus','提醒設定已由其他人變更；目前未儲存內容已保留。儲存前請先核對最新設定。','error');}
+  renderGroups('lb119ManualGroups',manualGroups);renderJobs();
+  renderPlanningWarnings(r.configuration);say('lb119Status',healthText(r.configuration),r.ready&&!/未完成|失敗|錯誤|需要核對|未能/.test(String(r.configuration.lastResult||''))?'success':'error');
+ }catch(error){if(seq===state.bootSeq&&auth===identity())say('lb119Status','讀取失敗：'+String(error?.message||error),'error');}
+ finally{if(seq===state.bootSeq){state.loading=false;syncControls();}}
+}
+async function loadJobs(page=1){
+ if(!allowed())return;const auth=identity(),seq=++state.listSeq,filter=$('lb119Filter').value;
+ $('lb119ListCount').textContent='正在讀取…';$('lb119Prev').disabled=true;$('lb119Next').disabled=true;
+ try{
+  const r=await api('list119',{page,status:filter});if(seq!==state.listSeq||auth!==identity())return;
+  if(!Array.isArray(r.jobs)||!Number.isInteger(r.total)||!Number.isInteger(r.page)||!Number.isInteger(r.pageSize))throw Error('發送紀錄不完整，請重新整理。');
+  r.jobs.forEach(C.validateJob);state.jobs=r.jobs;state.total=r.total;state.page=r.page;state.pageSize=r.pageSize;state.filter=filter;renderJobs();
+ }catch(error){if(seq===state.listSeq&&auth===identity()){$('lb119ListCount').textContent='讀取失敗';say('lb119ListStatus',String(error?.message||error),'error');}}
+}
+function renderJobs(){
+ say('lb119ListStatus');$('lb119ListCount').textContent='共 '+state.total+' 筆';
+ $('lb119JobRows').innerHTML=state.jobs.length?state.jobs.map(j=>'<tr><td data-label="發送時間">'+C.esc(C.formatDateTime(j.scheduledAt))+'<small>台灣時間</small></td><td data-label="訊息">'+
+  '<strong>'+C.esc(j.title)+'</strong><small>'+C.esc(j.storeName)+'・'+(j.kind==='activity'?'活動前 5 天':'自行排程')+'</small></td><td data-label="指定群組">'+C.esc(summaryNames(j.groupIds))+'</td><td data-label="狀態"><span class="lb119-state '+C.esc(j.status)+'">'+C.esc(C.statusLabel(j.status))+'</span></td><td data-label="操作"><div class="lb119-row-actions">'+
+  '<button type="button" class="lb119-secondary" data-lb119-detail="'+C.esc(j.id)+'">查看</button>'+
+  (j.kind==='manual'&&j.editable===true?'<button type="button" class="lb119-secondary" data-lb119-edit="'+C.esc(j.id)+'">修改</button>':'')+
+  (['draft','scheduled'].includes(j.status)?'<button type="button" class="lb119-danger" data-lb119-cancel="'+C.esc(j.id)+'">取消</button>':'')+'</div></td></tr>').join(''):'<tr><td colspan="5"><div class="lb119-empty">目前沒有符合條件的排程。</div></td></tr>';
+ const max=Math.max(1,Math.ceil(state.total/state.pageSize));$('lb119PageText').textContent='第 '+state.page+'／'+max+' 頁';$('lb119Prev').disabled=state.page<=1;$('lb119Next').disabled=state.page>=max;
+}
+function headline(){const name=$('lb119StoreName').value.trim();$('lb119Headline').textContent='請【'+(name||'門市名稱')+'】門市注意！';}
+function renderPhotos(){
+ $('lb119Photos').innerHTML=state.images.map((url,i)=>'<figure class="lb119-photo"><img src="'+C.esc(url)+'" alt="訊息照片 '+(i+1)+'"><button type="button" aria-label="移除照片 '+(i+1)+'" data-lb119-remove-photo="'+i+'">×</button><figcaption>照片 '+(i+1)+'</figcaption></figure>').join('');
+ $('lb119PhotoCount').textContent=state.images.length+'／'+C.LIMITS.images+' 張';syncControls();
+}
+function readAsDataURL(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(Error('照片讀取失敗，請重新選擇。'));reader.readAsDataURL(blob);});}
+async function compressPhoto(file){
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('請選擇 JPG、PNG 或 WebP 照片。');
+ if(file.size>20*1024*1024)throw Error('原始照片超過 20 MB，請先縮小後再選擇。');
+ const url=URL.createObjectURL(file);
+ try{
+  const img=await new Promise((resolve,reject)=>{const n=new Image();n.onload=()=>resolve(n);n.onerror=()=>reject(Error('照片無法開啟，請改選 JPG 或 PNG。'));n.src=url;});
+  const scale=Math.min(1,C.LIMITS.imagePixels/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('此瀏覽器無法處理照片，請換用 Chrome 或 Safari。');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  let blob;for(const quality of [.86,.76,.64,.5]){blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));if(blob&&blob.size<=C.LIMITS.imageBytes)break;}
+  if(!blob||blob.size>C.LIMITS.imageBytes)throw Error('照片處理後仍太大，請選擇較小的照片。');
+  const data=await readAsDataURL(blob);return data.slice(data.indexOf(',')+1);
+ }finally{URL.revokeObjectURL(url);}
+}
+async function uploadPhotos(files){
+ if(!canWrite()||state.uploading||state.saving)return;
+ const list=Array.from(files||[]);if(!list.length)return;
+ if(state.images.length+list.length>C.LIMITS.images){say('lb119ComposeStatus','每則訊息最多 '+C.LIMITS.images+' 張照片，請減少選取數量。','error');$('lb119PhotoInput').value='';return;}
+ const auth=identity();state.uploading=true;syncControls();
+ try{for(let i=0;i<list.length;i++){
+  say('lb119ComposeStatus','正在處理照片 '+(i+1)+'／'+list.length+'…');const base64=await compressPhoto(list[i]);if(auth!==identity())return;
+  const r=await api('image_upload119',{requestId:uuid(),base64,mimeType:'image/jpeg'});if(auth!==identity())return;
+  state.images.push(C.imageURL(r.url));state.dirty=true;renderPhotos();
+ }say('lb119ComposeStatus','照片已加入，會依目前順序放在訊息內容下方。','success');}
+ catch(error){if(auth===identity())say('lb119ComposeStatus','照片未全部加入：'+String(error?.message||error),'error');}
+ finally{state.uploading=false;if($('lb119PhotoInput'))$('lb119PhotoInput').value='';syncControls();}
+}
+function getDraft(scheduled){
+ return C.draft({title:$('lb119Title').value,storeName:$('lb119StoreName').value,text:$('lb119Text').value,images:state.images.slice(),groupIds:selectedGroups('lb119ManualGroups'),scheduledLocal:$('lb119ScheduledAt').value,...(state.editing?{id:state.editing.id,expectedVersion:state.editing.version}:{})},state.groups,{scheduled});
+}
+function intentFor(payload){const key=C.fingerprint(payload);let intent=state.intents.get(key);if(!intent){intent={key,requestId:uuid(),payload};state.intents.set(key,intent);}return intent;}
+function ensureNoUncertain(intent){if(state.uncertain&&state.uncertain.key!==intent.key)throw Error('上一筆儲存結果尚未確認，請先以原內容重新核對，避免建立重複排程。');}
+function outcomeUnknown(error){return error?.outcomeUnknown===true||!(error?.writeNotStarted===true||(Number(error?.httpStatus)>=400&&Number(error?.httpStatus)<500));}
+function showDialog(dialog){if(!dialog.open)dialog.showModal();}
+function closeReview(){if(state.saving)return;if(state.uncertain){say('lb119ReviewStatus','儲存結果尚未確認，請按「重新核對排程」使用同一筆資料重試。','error');return;}$('lb119ReviewDialog').close();state.review=null;}
+function flexNode(item){
+ if(!item||typeof item!=='object')return document.createDocumentFragment();
+ if(item.type==='text'){
+  const n=document.createElement('p');n.className='lb119-flex-text';n.textContent=String(item.text||'');
+  const sizes={xxs:11,xs:13,sm:14,md:16,lg:18,xl:20,xxl:24,'3xl':30,'4xl':36};
+  const size=sizes[item.size]||(typeof item.size==='string'&&/^\d+(\.\d+)?px$/.test(item.size)?Math.min(36,parseFloat(item.size)):16);n.style.fontSize=Math.max(14,size)+'px';
+  if(item.weight==='bold')n.style.fontWeight='700';if(/^#[\da-f]{6}$/i.test(item.color||''))n.style.color=item.color;
+  return n;
+ }
+ if(item.type==='image'){
+  const n=document.createElement('img');n.className='lb119-flex-image';n.alt='訊息照片';try{n.src=C.imageURL(item.url);}catch(_){n.alt='照片網址無法顯示';}return n;
+ }
+ if(item.type==='separator'){const n=document.createElement('hr');n.className='lb119-flex-rule';return n;}
+ const n=document.createElement('div');n.className='lb119-flex-box';
+ if(Array.isArray(item.contents))item.contents.forEach(child=>n.append(flexNode(child)));
+ return n;
+}
+function renderMessages(container,messages){
+ container.replaceChildren();
+ for(const message of messages||[]){
+  const bubble=document.createElement('div');bubble.className='lb119-bubble';
+  if(message.type==='flex'){
+   const contents=message.contents;if(contents?.type==='bubble'){
+    if(contents.header){const header=document.createElement('div');header.className='lb119-flex-body';header.append(flexNode(contents.header));bubble.append(header);}
+    if(contents.hero)bubble.append(flexNode(contents.hero));
+    if(contents.body){const body=document.createElement('div');body.className='lb119-flex-body';body.append(flexNode(contents.body));bubble.append(body);}
+    if(contents.footer){const footer=document.createElement('div');footer.className='lb119-flex-body';footer.append(flexNode(contents.footer));bubble.append(footer);}
+   }else{const fallback=document.createElement('p');fallback.className='lb119-flex-body';fallback.textContent=message.altText||'';bubble.append(fallback);}
+  }else if(message.type==='text'){const body=document.createElement('div');body.className='lb119-flex-body';body.append(flexNode({type:'text',text:message.text}));bubble.append(body);}
+  else if(message.type==='image')bubble.append(flexNode({type:'image',url:message.originalContentUrl}));
+  container.append(bubble);
+ }
+}
+async function previewSchedule(){
+ if(!canWrite()||state.saving||state.uploading)return;
+ try{
+  if(state.bootstrap?.configuration?.canSchedule!==true)throw Error('背景發送設定尚未完成，可以先儲存草稿；完成設定後再預約。');
+  const payload=getDraft(true),intent=intentFor(payload);ensureNoUncertain(intent);const auth=identity();setBusy(true);say('lb119ComposeStatus','正在核對訊息預覽…');
+  try{
+   const r=await api('preview119',payload);if(auth!==identity())return;if(!Array.isArray(r.messages)||!r.messages.length)throw Error('訊息預覽不完整，尚未建立排程。');
+   state.review={...intent,messages:r.messages};$('lb119ReviewTitle').textContent=state.editing?'核對修改後的排程':'核對預約群發';
+   $('lb119ReviewMeta').innerHTML='<div><dt>指定群組</dt><dd>'+C.esc(summaryNames(payload.groupIds))+'</dd></div><div><dt>發送時間</dt><dd>'+C.esc(C.formatDateTime(payload.scheduledAt))+'（台灣時間）</dd></div>';
+   renderMessages($('lb119ReviewPreview'),r.messages);$('lb119ReviewCheck').checked=false;$('lb119ReviewAccept').textContent=state.uncertain?'重新核對排程':state.editing?'確認儲存修改':'確認建立排程';say('lb119ReviewStatus');showDialog($('lb119ReviewDialog'));say('lb119ComposeStatus');
+  }finally{setBusy(false);}
+ }catch(error){say('lb119ComposeStatus',String(error?.message||error),'error');}
+}
+async function commitReview(){
+ const m=state.review;if(!m||state.saving||!$('lb119ReviewCheck').checked||!canWrite())return;
+ const auth=identity();setBusy(true);say('lb119ReviewStatus','正在儲存排程…');
+ try{
+  const r=await api('save119',{...m.payload,requestId:m.requestId});if(auth!==identity())return;C.validateJob(r.job);
+  state.uncertain=null;state.intents.delete(m.key);$('lb119ReviewDialog').close();state.review=null;resetComposer(false,true);say('lb119ComposeStatus','排程已儲存，將在 '+C.formatDateTime(r.job.scheduledAt)+'（台灣時間）由系統發送。','success');await loadJobs(1);
+ }catch(error){if(auth===identity()){const unknown=outcomeUnknown(error);state.uncertain=unknown?m:null;$('lb119ReviewAccept').textContent=unknown?'重新核對排程':'重試儲存';say('lb119ReviewStatus',(unknown?'尚未確認儲存成功：':'本次未儲存：')+String(error?.message||error)+(unknown?'\n原訊息與識別碼已保留，請按「重新核對排程」核對結果。':'\n請返回修改或重新讀取排程後再試。'),'error');}}
+ finally{setBusy(false);}
+}
+async function saveDraft(){
+ if(!canWrite()||state.saving||state.uploading)return;const auth=identity();
+ try{
+  const payload=getDraft(false),intent=intentFor(payload);ensureNoUncertain(intent);setBusy(true);say('lb119ComposeStatus','正在儲存草稿…');
+  try{const r=await api('save119',{...payload,requestId:intent.requestId});if(auth!==identity())return;C.validateJob(r.job);state.uncertain=null;state.intents.delete(intent.key);state.editing=r.job;state.dirty=false;$('lb119ComposerTitle').textContent='修改草稿';say('lb119ComposeStatus','草稿已儲存，尚未排程發送。','success');await loadJobs(1);}
+  catch(error){state.uncertain=outcomeUnknown(error)?intent:null;throw error;}
+ }catch(error){if(auth===identity())say('lb119ComposeStatus','尚未確認草稿儲存成功：'+String(error?.message||error)+'\n請保留目前內容，以同一按鈕再次核對。','error');}
+ finally{setBusy(false);}
+}
+function resetComposer(ask=true,force=false){
+ if((state.uploading||state.saving)&&!force)return false;
+ if(state.uncertain){say('lb119ComposeStatus','上一筆儲存結果尚未確認，請先以原內容重新核對。','error');return false;}
+ if(ask&&state.dirty&&!window.confirm('要清空尚未儲存的訊息內容嗎？'))return false;
+ state.editing=null;state.images=[];state.dirty=false;['lb119Title','lb119StoreName','lb119Text','lb119ScheduledAt'].forEach(id=>$(id).value='');
+ renderGroups('lb119ManualGroups',[]);renderPhotos();headline();$('lb119TextCount').textContent='0／4000 字';$('lb119ComposerTitle').textContent='新增預約訊息';$('lb119EditingNote').hidden=true;say('lb119ComposeStatus');return true;
+}
+function editJob(id){
+ const j=state.jobs.find(x=>String(x.id)===String(id));if(!j||j.kind!=='manual'||j.editable!==true)return;
+ if(!resetComposer(true))return;state.editing=j;$('lb119Title').value=j.title||'';$('lb119StoreName').value=j.storeName||'';$('lb119Text').value=j.text||'';$('lb119ScheduledAt').value=C.inputDateTime(j.scheduledAt);state.images=j.images.map(C.imageURL);
+ renderGroups('lb119ManualGroups',j.groupIds);renderPhotos();headline();$('lb119TextCount').textContent=$('lb119Text').value.length+'／4000 字';$('lb119ComposerTitle').textContent=j.status==='draft'?'修改草稿':'修改待發送訊息';$('lb119EditingNote').textContent='正在修改現有紀錄，儲存後沿用同一筆排程。';$('lb119EditingNote').hidden=false;
+ $('lb119Composer').scrollIntoView({behavior:'smooth',block:'start'});$('lb119Title').focus({preventScroll:true});
+}
+function openConfirm(title,meta,accept,onAccept){
+ $('lb119ConfirmTitle').textContent=title;$('lb119ConfirmContent').textContent=meta;$('lb119ConfirmAccept').textContent=accept;say('lb119ConfirmStatus');
+ state.confirmAction=onAccept;showDialog($('lb119ConfirmDialog'));syncControls();
+}
+async function saveSettings(){
+ if(!canWrite()||state.saving||!state.settings)return;
+ try{
+  const payload=C.settings({enabled:$('lb119AutoEnabled').checked,sendTime:$('lb119SendTime').value,groupIds:selectedGroups('lb119AutoGroups'),storeIds:$('lb119AllStores').checked?[]:Array.from($('lb119Stores').querySelectorAll('input:checked')).map(n=>Number(n.value)),expectedVersion:state.settings.version},state.groups,state.stores);
+  if(!$('lb119AllStores').checked&&!payload.storeIds.length)throw Error('請選擇至少一間門市，或勾選「全部門市」。');
+  const key=C.fingerprint(payload);if(!state.configIntent||state.configIntent.key!==key)state.configIntent={key,requestId:uuid()};
+  const requestId=state.configIntent.requestId;
+  const meta=payload.enabled?'群組：'+summaryNames(payload.groupIds)+'\n時間：活動開始前 5 天 '+payload.sendTime+'（台灣時間）\n門市：'+(payload.storeIds.length?payload.storeIds.map(id=>state.stores.find(s=>Number(s.id)===id)?.name||'').join('、'):'全部門市')+'\n\n將依活動清單建立提醒，門市名稱放在訊息最上方。已過提醒時間的活動請另外建立預約訊息。':'確定要停用活動自動提醒嗎？手動建立的預約訊息仍依各筆設定處理。';
+  openConfirm('核對活動提醒設定',meta,'確認儲存設定',async()=>{
+   const auth=identity();setBusy(true);say('lb119ConfirmStatus','正在儲存設定…');
+   try{const r=await api('settings_save119',{...payload,requestId});if(auth!==identity())return;if(!r.settings||!Number.isInteger(r.settings.version))throw Error('設定回應不完整。');applySettings(r.settings);state.configIntent=null;$('lb119ConfirmDialog').close();say('lb119ConfigStatus','活動提醒設定已儲存。','success');await loadJobs(1);}
+   catch(error){if(auth===identity())say('lb119ConfirmStatus','尚未確認成功：'+String(error?.message||error)+'\n設定內容已保留，請用同一按鈕重試。','error');}
+   finally{setBusy(false);}
+  });
+ }catch(error){say('lb119ConfigStatus',String(error?.message||error),'error');}
+}
+function cancelJob(id){
+ const j=state.jobs.find(x=>String(x.id)===String(id));if(!j||!['draft','scheduled'].includes(j.status))return;
+ const requestId=uuid();openConfirm('取消這筆訊息',j.title+'\n群組：'+summaryNames(j.groupIds)+'\n預約：'+C.formatDateTime(j.scheduledAt)+'（台灣時間）\n\n取消後保留紀錄，尚未開始的發送會停止。','確認取消',async()=>{
+  const auth=identity();setBusy(true);say('lb119ConfirmStatus','正在取消…');
+  try{const r=await api('cancel119',{jobId:j.id,expectedVersion:j.version,requestId});if(auth!==identity())return;C.validateJob(r.job);$('lb119ConfirmDialog').close();say('lb119ListStatus','排程已取消。','success');await loadJobs(state.page);}
+  catch(error){if(auth===identity())say('lb119ConfirmStatus','尚未確認取消成功：'+String(error?.message||error)+'\n請使用同一按鈕核對結果。','error');}
+  finally{setBusy(false);}
+ });
+}
+function viewJob(id){
+ const j=state.jobs.find(x=>String(x.id)===String(id));if(!j)return;
+ $('lb119DetailsTitle').textContent=j.title||'訊息紀錄';
+ $('lb119DetailsMeta').innerHTML='<div><dt>指定群組</dt><dd>'+C.esc(summaryNames(j.groupIds))+'</dd></div><div><dt>發送時間</dt><dd>'+C.esc(C.formatDateTime(j.scheduledAt))+'（台灣時間）</dd></div><div><dt>目前狀態</dt><dd>'+C.esc(C.statusLabel(j.status))+'</dd></div>';
+ const content={type:'bubble',body:{type:'box',layout:'vertical',contents:[{type:'text',text:'請【'+j.storeName+'】門市注意！',weight:'bold',size:'xxl'},{type:'text',text:j.title,weight:'bold',size:'lg'},{type:'text',text:j.text},...j.images.map(url=>({type:'image',url}))]}};
+ renderMessages($('lb119DetailsPreview'),[{type:'flex',contents:content}]);
+ $('lb119Deliveries').innerHTML=j.deliveries.length?j.deliveries.map(d=>'<li>'+C.esc(d.groupName||summaryNames([d.groupId]))+(Number(d.partCount)>1?'・第 '+C.esc(d.partIndex)+'／'+C.esc(d.partCount)+' 段':'')+'・'+C.esc(C.statusLabel(d.status))+(d.sentAt?'<small>LINE 接受時間：'+C.esc(C.formatDateTime(d.sentAt))+'</small>':'')+(d.error?'<small>'+C.esc(d.error)+'</small>':'')+'</li>').join(''):'<li>尚未開始發送。</li>';
+ showDialog($('lb119DetailsDialog'));
+}
+function clearPrivate(){
+ state.bootSeq++;state.listSeq++;state.navSeq++;state.auth='';state.bootstrap=null;state.settings=null;state.groups=[];state.stores=[];state.jobs=[];state.images=[];state.editing=null;state.review=null;state.uncertain=null;state.configIntent=null;state.intents.clear();state.dirty=false;state.configDirty=false;state.saving=false;state.uploading=false;state.loading=false;
+ for(const id of ['lb119ReviewDialog','lb119ConfirmDialog','lb119DetailsDialog'])if($(id)?.open)$(id).close();
+ if($('lb119Title')){['lb119Title','lb119StoreName','lb119Text','lb119ScheduledAt'].forEach(id=>$(id).value='');['lb119AutoGroups','lb119Stores','lb119ManualGroups','lb119Photos','lb119JobRows','lb119Deliveries','lb119DetailsPreview','lb119ReviewPreview','lb119ReviewMeta','lb119DetailsMeta'].forEach(id=>$(id)?.replaceChildren());headline();}
+ $('lineBroadcastTab')?.classList.remove('active');syncNav();
+}
+function syncNav(){
+ const button=$('lineBroadcastTabBtn');if(button)button.classList.toggle('hidden-by-role',!allowed());
+ if(!allowed())$('lineBroadcastTab')?.classList.remove('active');syncControls();
+}
+async function enter(){
+ const seq=++state.navSeq,auth=identity();if(!auth){window.alert('請先登入後台。');return;}
+ const ok=await access()?.ensure();if(seq!==state.navSeq||auth!==identity())return;syncNav();
+ if(!ok||!allowed()){window.alert('LINE 群發僅開放系統管理員與會計。');return;}
+ if(state.auth&&state.auth!==auth)clearPrivate();
+ document.querySelectorAll('#adminContent .admin-tab-panel,#adminContent>#dashboardPage').forEach(n=>n.classList.remove('active'));
+ document.querySelectorAll('#adminContent>.admin-tabs button').forEach(n=>n.classList.remove('active'));
+ $('lineBroadcastTab').classList.add('active');$('lineBroadcastTabBtn').classList.add('active');sessionWrite('starred_active_page_v49','admin');sessionWrite('starred_active_admin_tab_v49','lineBroadcast');
+ if(!state.bootstrap||state.auth!==auth)await load();
+}
+function mount(){
+ const admin=$('adminContent'),tabs=document.querySelector('#adminContent>.admin-tabs');if(!admin||!tabs||$('lineBroadcastTab'))return;
+ const button=document.createElement('button');button.id='lineBroadcastTabBtn';button.type='button';button.className='hidden-by-role';button.textContent='LINE 群發';button.addEventListener('click',()=>window.showAdminTab('lineBroadcast'));tabs.insertBefore(button,$('accountTabBtn'));
+ const panel=document.createElement('div');panel.id='lineBroadcastTab';panel.className='admin-tab-panel';panel.innerHTML=`
+ <div class="lb119-shell">
+  <header class="lb119-heading"><div><span class="lb119-kicker">LINE MESSAGES</span><h2>LINE 群發</h2><p>活動提前提醒、預約訊息，都發送到你指定的群組。</p></div><button type="button" class="lb119-secondary" id="lb119Refresh">重新整理</button></header>
+  <div class="lb119-status" id="lb119Status" role="status" aria-live="polite">請先讀取群發設定。</div>
+  <details class="lb119-planning" id="lb119Planning" hidden><summary id="lb119PlanningSummary">需核對的活動</summary><ul id="lb119PlanningList"></ul></details>
+  <section class="lb119-section" id="lb119AutoSection" aria-labelledby="lb119AutoTitle">
+   <div class="lb119-section-head"><div><h3 id="lb119AutoTitle">活動前 5 天提醒</h3><p>依活動清單自動帶入門市、活動內容與照片。</p></div><span class="lb119-chip" id="lb119AutoState">未啟用</span></div>
+   <div class="lb119-grid">
+    <div class="lb119-field"><label class="lb119-switch-row"><input type="checkbox" id="lb119AutoEnabled">啟用活動自動提醒</label><div class="lb119-inline"><span>提醒時間</span><input type="time" id="lb119SendTime" value="09:00" aria-label="活動提醒時間"><span class="lb119-muted">台灣時間</span></div><p class="lb119-hint">例如 12/20 開始的活動，會在 12/15 發送。已過提醒時間的活動，可在下方另建預約訊息。</p></div>
+    <div class="lb119-field"><span>指定 LINE 群組</span><div class="lb119-checklist" id="lb119AutoGroups"><div class="lb119-empty">尚未讀取群組。</div></div></div>
+    <div class="lb119-field lb119-wide"><div class="lb119-inline"><span>適用門市</span><label><input type="checkbox" id="lb119AllStores" checked>全部門市</label></div><div class="lb119-checklist" id="lb119Stores" hidden></div><p class="lb119-hint">每間門市的活動會分開提醒；開頭固定顯示「請【門市名稱】門市注意！」。</p></div>
+   </div><div class="lb119-summary" id="lb119ConfigSummary">提醒設定尚未讀取。</div><div class="lb119-status" id="lb119ConfigStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-primary" id="lb119ConfigSave" disabled>核對並儲存設定</button></div>
+  </section>
+  <section class="lb119-section" id="lb119Composer" aria-labelledby="lb119ComposerTitle">
+   <div class="lb119-section-head"><div><h3 id="lb119ComposerTitle">新增預約訊息</h3><p>選擇日期、時間與群組，先預覽，再確認建立排程。</p></div></div>
+   <p class="lb119-hint" id="lb119EditingNote" hidden></p>
+   <div class="lb119-grid">
+    <label class="lb119-field">提醒門市<input id="lb119StoreName" list="lb119StoreNames" maxlength="80" placeholder="例如：台中漢神" autocomplete="off"><datalist id="lb119StoreNames"></datalist></label>
+    <label class="lb119-field">發送日期與時間（台灣時間）<input type="datetime-local" id="lb119ScheduledAt" step="60"></label>
+    <div class="lb119-title-preview lb119-wide" id="lb119Headline">請【門市名稱】門市注意！</div>
+    <label class="lb119-field lb119-wide">訊息標題<input id="lb119Title" maxlength="120" placeholder="例如：週年慶活動通知" autocomplete="off"></label>
+    <label class="lb119-field lb119-wide">訊息內容<textarea id="lb119Text" maxlength="4000" rows="6" placeholder="填寫活動日期、活動優惠或需要門市配合的事項。"></textarea><small class="lb119-muted" id="lb119TextCount">0／4000 字</small></label>
+    <div class="lb119-field lb119-wide"><span>活動照片</span><div class="lb119-photo-toolbar"><label class="lb119-photo-picker">＋ 加入照片<input type="file" id="lb119PhotoInput" accept="image/jpeg,image/png,image/webp" multiple disabled></label><span class="lb119-muted" id="lb119PhotoCount">0／5 張</span></div><div class="lb119-photos" id="lb119Photos"></div><p class="lb119-hint">照片會放在文字下方，依加入順序排列。</p></div>
+    <div class="lb119-field lb119-wide"><span>指定 LINE 群組</span><div class="lb119-checklist" id="lb119ManualGroups"><div class="lb119-empty">尚未讀取群組。</div></div></div>
+   </div><div class="lb119-status" id="lb119ComposeStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-secondary lb119-left" id="lb119Clear" disabled>清空內容</button><button type="button" class="lb119-secondary" id="lb119DraftSave" disabled>儲存草稿</button><button type="button" class="lb119-primary" id="lb119Schedule" disabled>預覽並設定排程</button></div>
+  </section>
+  <section class="lb119-section" aria-labelledby="lb119JobsTitle"><div class="lb119-section-head"><div><h3 id="lb119JobsTitle">預約與發送紀錄</h3><p>待發送訊息可修改或取消；「LINE 已接受」不代表群組成員已閱讀。</p></div></div><div class="lb119-filter"><label>訊息狀態<select id="lb119Filter"><option value="all">全部紀錄</option><option value="draft">草稿</option><option value="scheduled">待發送</option><option value="sent">LINE 已接受</option><option value="failed">失敗／待核對</option><option value="cancelled">已取消</option></select></label><p class="lb119-muted" id="lb119ListCount">尚未讀取</p></div><div class="lb119-status" id="lb119ListStatus" role="status" aria-live="polite"></div><div class="lb119-table-wrap"><table class="lb119-table"><thead><tr><th scope="col">發送時間</th><th scope="col">訊息</th><th scope="col">指定群組</th><th scope="col">狀態</th><th scope="col">操作</th></tr></thead><tbody id="lb119JobRows"><tr><td colspan="5"><div class="lb119-empty">尚未讀取排程。</div></td></tr></tbody></table></div><div class="lb119-pagination"><button type="button" class="lb119-secondary" id="lb119Prev" disabled>上一頁</button><span id="lb119PageText">—</span><button type="button" class="lb119-secondary" id="lb119Next" disabled>下一頁</button></div></section>
+ </div>`;admin.append(panel);
+ document.body.insertAdjacentHTML('beforeend',`
+ <dialog id="lb119ReviewDialog" class="lb119-dialog" aria-labelledby="lb119ReviewTitle"><div class="lb119-dialog-shell"><header><h3 id="lb119ReviewTitle">核對預約群發</h3><p>請確認群組、時間與完整訊息。</p></header><div class="lb119-dialog-body"><dl class="lb119-review-meta" id="lb119ReviewMeta"></dl><div class="lb119-phone" id="lb119ReviewPreview"></div><p class="lb119-muted">訊息預覽；LINE 會依裝置調整排版。</p><label class="lb119-confirm-check"><input type="checkbox" id="lb119ReviewCheck">我已核對群組、發送時間與訊息內容。</label></div><footer><div class="lb119-status" id="lb119ReviewStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-secondary" id="lb119ReviewClose">返回修改</button><button type="button" class="lb119-primary" id="lb119ReviewAccept" disabled>確認建立排程</button></div></footer></div></dialog>
+ <dialog id="lb119ConfirmDialog" class="lb119-dialog" aria-labelledby="lb119ConfirmTitle"><div class="lb119-dialog-shell"><header><h3 id="lb119ConfirmTitle">確認設定</h3></header><div class="lb119-dialog-body"><p id="lb119ConfirmContent" style="white-space:pre-wrap;overflow-wrap:anywhere"></p></div><footer><div class="lb119-status" id="lb119ConfirmStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-secondary" id="lb119ConfirmClose">返回</button><button type="button" class="lb119-primary" id="lb119ConfirmAccept">確認</button></div></footer></div></dialog>
+ <dialog id="lb119DetailsDialog" class="lb119-dialog" aria-labelledby="lb119DetailsTitle"><div class="lb119-dialog-shell"><header><h3 id="lb119DetailsTitle">訊息紀錄</h3></header><div class="lb119-dialog-body"><dl class="lb119-review-meta" id="lb119DetailsMeta"></dl><div class="lb119-phone" id="lb119DetailsPreview"></div><p class="lb119-muted">以上為內容示意；活動照片可能在 LINE 中分段呈現，順序依發送紀錄。</p><ul class="lb119-deliveries" id="lb119Deliveries"></ul><p class="lb119-muted">LINE 已接受僅代表訊息請求已被接受，不是已讀回條。</p></div><footer><div class="lb119-actions"><button type="button" class="lb119-secondary" id="lb119DetailsClose">關閉</button></div></footer></div></dialog>`);
+ $('lb119Refresh').addEventListener('click',load);$('lb119ConfigSave').addEventListener('click',saveSettings);$('lb119DraftSave').addEventListener('click',saveDraft);$('lb119Schedule').addEventListener('click',previewSchedule);$('lb119Clear').addEventListener('click',()=>resetComposer(true));$('lb119PhotoInput').addEventListener('change',e=>uploadPhotos(e.target.files));
+ $('lb119AllStores').addEventListener('change',()=>{$('lb119Stores').hidden=$('lb119AllStores').checked;});
+ $('lb119StoreName').addEventListener('input',headline);$('lb119Text').addEventListener('input',()=>$('lb119TextCount').textContent=$('lb119Text').value.length+'／4000 字');
+ $('lb119AutoSection').addEventListener('input',()=>state.configDirty=true);$('lb119AutoSection').addEventListener('change',()=>state.configDirty=true);$('lb119Composer').addEventListener('input',()=>state.dirty=true);$('lb119Composer').addEventListener('change',()=>state.dirty=true);
+ panel.addEventListener('change',e=>{if(e.target.dataset.lb119Joined==='0'&&e.target.checked){e.target.checked=false;say('lb119Status','此群組目前無法發送，請先確認官方帳號已加入。','error');}});
+ panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.lb119RemovePhoto!==undefined&&!state.saving&&!state.uploading){state.images.splice(Number(b.dataset.lb119RemovePhoto),1);state.dirty=true;renderPhotos();}else if(b.dataset.lb119Edit)editJob(b.dataset.lb119Edit);else if(b.dataset.lb119Cancel)cancelJob(b.dataset.lb119Cancel);else if(b.dataset.lb119Detail)viewJob(b.dataset.lb119Detail);});
+ $('lb119Filter').addEventListener('change',()=>loadJobs(1));$('lb119Prev').addEventListener('click',()=>loadJobs(state.page-1));$('lb119Next').addEventListener('click',()=>loadJobs(state.page+1));
+ $('lb119ReviewCheck').addEventListener('change',syncControls);$('lb119ReviewAccept').addEventListener('click',commitReview);$('lb119ReviewClose').addEventListener('click',closeReview);$('lb119ReviewDialog').addEventListener('cancel',e=>{e.preventDefault();closeReview();});
+ $('lb119ConfirmAccept').addEventListener('click',()=>state.confirmAction?.());$('lb119ConfirmClose').addEventListener('click',()=>{if(!state.saving)$('lb119ConfirmDialog').close();});$('lb119ConfirmDialog').addEventListener('cancel',e=>{if(state.saving)e.preventDefault();});$('lb119DetailsClose').addEventListener('click',()=>$('lb119DetailsDialog').close());
+ syncNav();
+}
+mount();
+const oldShow=window.showAdminTab;window.showAdminTab=function(tab){if(String(tab)==='lineBroadcast')return enter();state.navSeq++;$('lineBroadcastTab')?.classList.remove('active');$('lineBroadcastTabBtn')?.classList.remove('active');return typeof oldShow==='function'?oldShow.apply(this,arguments):undefined;};
+const oldApply=window.applyAdminRoleUI;window.applyAdminRoleUI=function(){const result=oldApply?.apply(this,arguments);syncNav();return result;};
+const oldCheck=window.checkLogin;window.checkLogin=function(){const result=oldCheck?.apply(this,arguments);if(!identity())clearPrivate();else access()?.ensure().then(syncNav);return result;};
+const oldLogout=window.logout;window.logout=function(){clearPrivate();return oldLogout?.apply(this,arguments);};
+window.addEventListener('beforeunload',e=>{if(state.dirty||state.configDirty||state.uploading||state.saving){e.preventDefault();e.returnValue='';}});
+window.addEventListener('focus',()=>{if(!identity()&&state.auth)clearPrivate();else if(identity())access()?.ensure().then(()=>{syncNav();if(state.auth&&state.auth!==identity())clearPrivate();});});
+window.StarredLineBroadcast119=Object.freeze({build:C.BUILD,enter,reload:load,clear:clearPrivate});
+function startup(){mount();if(identity())access()?.ensure().then(syncNav);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startup,{once:true});else startup();
+})();
+
+</script>
+
 </body>
 </html>
