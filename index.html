@@ -26020,10 +26020,6 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
 #lineBroadcastTab .lb119-status:empty,.lb119-dialog .lb119-status:empty{display:none}
 #lineBroadcastTab .lb119-status.error,.lb119-dialog .lb119-status.error{background:#fff4ed;border-color:#e9c9af;color:#935d36}
 #lineBroadcastTab .lb119-status.success,.lb119-dialog .lb119-status.success{background:#f0f6f5;border-color:#c8dcd7;color:#41665a}
-#lineBroadcastTab .lb119-planning{padding:13px 16px;border:1px solid #e4ccae;background:#fff8ef;border-radius:11px;font-size:14px;color:#8b653c}
-#lineBroadcastTab .lb119-planning summary{cursor:pointer;font-size:14px;line-height:1.6}
-#lineBroadcastTab .lb119-planning ul{margin:10px 0 0;padding-left:22px}
-#lineBroadcastTab .lb119-planning li{font-size:14px;line-height:1.65;margin:7px 0;overflow-wrap:anywhere}
 #lineBroadcastTab .lb119-section{padding:22px 24px;border:1px solid var(--lb-line);border-radius:18px;background:#fff}
 #lineBroadcastTab .lb119-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
 #lineBroadcastTab .lb119-section-head p{color:var(--lb-muted);margin-bottom:0}
@@ -26295,6 +26291,19 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
  #lineBroadcastTab .lb1193-upcoming{position:static}
 }
 
+/* v1195: store, date/time, and recipient choices share one row when the form has room. */
+#lineBroadcastTab .lb1195-composer-targets{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px;min-width:0}
+#lineBroadcastTab .lb1195-composer-targets>.lb119-field{flex:1.1 1 250px;min-width:0}
+#lineBroadcastTab .lb1195-composer-targets>label.lb119-field{flex:1 1 220px;min-width:0}
+#lineBroadcastTab .lb1195-composer-targets .lb1191-picker-row{max-width:100%;min-height:44px}
+#lineBroadcastTab #lb119Composer .lb119-actions{justify-content:flex-end}
+@media(max-width:640px){
+ #lineBroadcastTab .lb1195-composer-targets{gap:17px}
+ #lineBroadcastTab .lb1195-composer-targets>.lb119-field{flex-basis:100%}
+}
+
+#lineBroadcastTab .lb119-hint.lb1195-policy-pending{color:#80532d}
+
 </style>
 <script id="line-broadcast-v119-core">
 /* v119: deterministic validation and Taipei dates for LINE group scheduling. */
@@ -26409,6 +26418,7 @@ root.StarredLinePickerCore1191=Object.freeze({version:VERSION,unique,mergeOrder,
 (function(root){
 'use strict';
 const BUILD='20261203-line-broadcast-upcoming-v1193';
+const CATCHUP_BUILD='20261203-line-broadcast-catchup-v1195';
 const STATES=new Set(['scheduled','projected','sending','disabled','not_ready','missed','failed','partial','uncertain','cancelled','source_changed','invalid','excluded']);
 const TONES=new Set(['neutral','info','success','warning','danger']);
 const SECTIONS=new Set(['pending','attention','excluded']);
@@ -26421,6 +26431,7 @@ function timestamp(value,nullable=false){
  return nullable&&value===null||typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)&&Number.isFinite(Date.parse(value));
 }
 function strings(value){return Array.isArray(value)&&value.every(v=>typeof v==='string');}
+function catchupReady(value){return value?.catchupBuild1195===CATCHUP_BUILD&&value.catchupReady1195===true;}
 function validResponse(r){
  if(!r||r.upcomingBuild1193!==BUILD||r.timezone!=='Asia/Taipei'||!timestamp(r.asOf))throw problem();
  const range=r.range;
@@ -26431,6 +26442,8 @@ function validResponse(r){
  if(!(r.settingsVersion===null||Number.isSafeInteger(r.settingsVersion)&&r.settingsVersion>=0)||!r.configuration||typeof r.configuration!=='object'||!strings(r.warnings)||!r.counts||!Array.isArray(r.items))throw problem();
  for(const key of ['activities','listed','scheduled','projected','sending','attention','excluded','alreadySent'])if(!Number.isSafeInteger(r.counts[key])||r.counts[key]<0)throw problem();
  if(r.counts.listed!==r.items.length)throw problem();
+ const catchupVersioned=r.catchupBuild1195!==undefined||r.catchupReady1195!==undefined;
+ if(catchupVersioned&&(r.catchupBuild1195!==CATCHUP_BUILD||typeof r.catchupReady1195!=='boolean'))throw problem();
  const ids=new Set();
  for(const item of r.items){
   if(!item||!Number.isSafeInteger(item.eventId)||item.eventId<=0||ids.has(item.eventId))throw problem();
@@ -26441,6 +26454,11 @@ function validResponse(r){
   if(!['scheduled','expected'].includes(item.sendTimeKind))throw problem();
   if(item.sendTimeKind==='scheduled'&&(!item.jobId||!item.jobScheduledAt||item.sendAt!==item.jobScheduledAt))throw problem();
   if(item.sendTimeKind==='expected'&&item.sendAt!==item.expectedSendAt)throw problem();
+  if(catchupVersioned){
+   if(typeof item.catchup1195!=='boolean'||!timestamp(item.originalExpectedSendAt1195,true)||!(item.catchupOn1195===null||dateOnly(item.catchupOn1195)))throw problem();
+   if(item.catchup1195&&!dateOnly(item.catchupOn1195))throw problem();
+   if(item.catchup1195&&item.status==='projected'&&!catchupReady(r))throw problem();
+  }else if(item.catchup1195===true)throw problem();
  }
  return r;
 }
@@ -26453,12 +26471,13 @@ function visibleItems(r){
  });
 }
 function dateLabel(value){return dateOnly(value)?value.replace(/-/g,'/'):'待確認';}
-function timeLabel(item){return item.status==='missed'?'原預計提醒':item.sendTimeKind==='scheduled'?'排程發送':'預計提醒';}
-root.StarredLineUpcomingCore1193=Object.freeze({BUILD,validResponse,visibleItems,dateLabel,timeLabel});
+function timeLabel(item){return item.catchup1195===true?(item.sendTimeKind==='scheduled'?'補發排程':'補提醒'):item.status==='missed'?'原預計提醒':item.sendTimeKind==='scheduled'?'排程發送':'預計提醒';}
+root.StarredLineUpcomingCore1193=Object.freeze({BUILD,CATCHUP_BUILD,catchupReady,validResponse,visibleItems,dateLabel,timeLabel});
 })(typeof window!=='undefined'?window:globalThis);
+
 </script>
 <script id="line-broadcast-v119-module">
-/* v1193 read-only upcoming activities. Existing v119 scheduling safeguards and v1191 picker order are retained. */
+/* v1195 automatic catch-up compatibility and compact composer. Existing manual scheduling safeguards and picker ordering are retained. */
 (function(){
 'use strict';
 const C=window.StarredLineBroadcastCore119,P=window.StarredLinePickerCore1191,U=window.StarredLineUpcomingCore1193,$=id=>document.getElementById(id);
@@ -26527,17 +26546,35 @@ function renderSettingsSummary(){
  $('lb119AutoState').textContent=s.enabled?'已啟用':'未啟用';$('lb119AutoState').classList.toggle('on',s.enabled===true);
  $('lb119ConfigSummary').textContent=s.enabled?'目前設定：活動開始前 5 天，台灣時間 '+s.sendTime+'，發送至 '+summaryNames(s.groupIds)+'。':'目前尚未開啟活動自動提醒。請選好群組後儲存設定。';
 }
-function healthText(config){
- if(!config?.schemaReady)return '群發資料庫尚未就緒，請先完成 v119 安裝步驟。';
- const missing=[];if(!config.lineReady)missing.push('LINE 發送設定');if(!config.cronConfigured)missing.push('背景排程設定');if(!config.catalogReady)missing.push('活動資料連線');
- if(missing.length)return '尚待完成：'+missing.join('、')+'。可以先建立草稿；完成設定後再預約發送。';
- if(!config.workerRunning)return '背景排程尚未回報正常執行，請確認排程已啟用。'+(config.lastHeartbeat?'上次檢查：'+C.formatDateTime(config.lastHeartbeat)+'（台灣時間）。':'');
- return '最近檢查：'+C.formatDateTime(config.lastHeartbeat)+'（台灣時間）。'+(config.lastResult?'\n'+String(config.lastResult):'')+'\n關閉此頁後，仍由背景排程處理。';
+function automaticRule1195(){
+ return U.catchupReady(state.bootstrap)?'一般活動在開始前 5 天提醒。已錯過提醒時間時，今天或之後開始的活動改在今天補提醒；昨天以前開始的活動略過。':'一般活動仍依原設定在開始前 5 天提醒。今日補提醒功能尚未完成更新，暫不套用補發規則。';
 }
-function renderPlanningWarnings(config){
- const warnings=Array.isArray(config?.planningWarnings)?config.planningWarnings:[];
- $('lb119Planning').hidden=!warnings.length;$('lb119PlanningSummary').textContent='需核對的活動（'+warnings.length+'）';
- $('lb119PlanningList').innerHTML=warnings.map(w=>'<li>'+C.esc([w.storeName,w.title].filter(Boolean).join('｜'))+(w.storeName||w.title?'<br>':'')+C.esc(w.message||'請核對這筆活動。')+'</li>').join('');
+function renderAutomaticRule1195(){
+ const hint=$('lb119AutoHint');if(!hint)return;
+ hint.textContent=state.bootstrap?automaticRule1195():'讀取設定後，會顯示目前可用的活動提醒規則。';
+ hint.classList.toggle('lb1195-policy-pending',!!state.bootstrap&&!U.catchupReady(state.bootstrap));
+}
+function planningIssues1195(config){
+ const obsolete='提醒時間已過；未排程的新活動不會自動補發，請需要時另建訊息。';
+ return (Array.isArray(config?.planningWarnings)?config.planningWarnings:[]).filter(w=>w&&String(w.message||'').trim()!==obsolete);
+}
+function healthResult1195(config){
+ const result=String(config?.lastResult||'');
+ if(result==='排程檢查完成，部分活動需要核對'&&Array.isArray(config?.planningWarnings)&&config.planningWarnings.length&&!planningIssues1195(config).length)return '前次檢查使用舊提醒規則；目前提醒狀態請見左側活動清單。';
+ return result;
+}
+function healthText(config){
+ let message='';
+ if(!config?.schemaReady)message='群發資料庫尚未就緒，請先完成 v119 安裝步驟。';
+ else{
+  const missing=[];if(!config.lineReady)missing.push('LINE 發送設定');if(!config.cronConfigured)missing.push('背景排程設定');if(!config.catalogReady)missing.push('活動資料連線');
+  if(missing.length)message='尚待完成：'+missing.join('、')+'。可以先建立草稿；完成設定後再預約發送。';
+  else if(!config.workerRunning)message='背景排程尚未回報正常執行，請確認排程已啟用。'+(config.lastHeartbeat?'上次檢查：'+C.formatDateTime(config.lastHeartbeat)+'（台灣時間）。':'');
+  else message='最近檢查：'+C.formatDateTime(config.lastHeartbeat)+'（台灣時間）。'+(healthResult1195(config)?'\n'+healthResult1195(config):'')+'\n關閉此頁後，仍由背景排程處理。';
+ }
+ const issue=planningIssues1195(config)[0];
+ if(issue)message+='\n需處理：'+([issue.storeName,issue.title].filter(Boolean).join('｜')||'活動提醒')+'：'+String(issue.message||'活動資料需要確認。');
+ return message;
 }
 function upcomingNotice1193(r){
  const s=r.settingsSummary,c=r.configuration;
@@ -26579,7 +26616,8 @@ function renderUpcoming1193(){
  list.innerHTML=items.map(item=>{
   const store=[item.storeName,item.floor].filter(Boolean).join('｜')||'門市待確認';
   const activity=U.dateLabel(item.activityStart)+(item.activityEnd&&item.activityEnd!==item.activityStart?' — '+U.dateLabel(item.activityEnd):'');
-  const sendTime=item.sendAt?C.formatDateTime(item.sendAt):'待確認';
+  const catchupPending=U.catchupReady(r)&&item.catchup1195===true&&item.status==='projected';
+  const sendTime=catchupPending?U.dateLabel(item.catchupOn1195)+'・今天補提醒，待排程處理':item.sendAt?C.formatDateTime(item.sendAt):'待確認';
   return '<li class="lb1193-upcoming-row"'+(item.reason&&item.section!=='attention'?' title="'+C.esc(item.reason)+'"':'')+'><div class="lb1193-upcoming-row-head"><strong>'+C.esc(store)+'</strong><span class="lb1193-upcoming-badge '+C.esc(item.statusTone)+'">'+C.esc(item.statusLabel)+'</span></div><p class="lb1193-upcoming-title">'+C.esc(item.title||'未命名活動')+'</p><dl class="lb1193-upcoming-dates"><div><dt>活動日期</dt><dd>'+C.esc(activity)+'</dd></div><div><dt>'+C.esc(U.timeLabel(item))+'</dt><dd>'+C.esc(sendTime)+'</dd></div></dl>'+(item.reason&&item.section==='attention'?'<p class="lb1193-upcoming-reason">'+C.esc(item.reason)+'</p>':'')+'</li>';
  }).join('');
  syncControls();
@@ -26613,8 +26651,8 @@ async function load(){
   if(!Array.isArray(r.groups)||!Array.isArray(r.stores)||!r.settings||!Number.isSafeInteger(r.settings.version)||!r.configuration||!Array.isArray(r.jobs))throw Error('群發設定讀取不完整，請重新整理。');
   r.jobs.forEach(C.validateJob);state.auth=auth;state.bootstrap=r;state.groups=r.groups;state.stores=r.stores;ensureOrders1191();state.jobs=r.jobs;state.total=Number(r.total)||0;state.page=Number(r.page)||1;state.pageSize=Number(r.pageSize)||20;state.filter='all';$('lb119Filter').value='all';
   if(!state.configDirty)applySettings(r.settings);else{renderGroups('lb119AutoGroups',autoGroups);renderStores(storeSelection);if(r.settings.version!==state.settings?.version)say('lb119ConfigStatus','提醒設定已由其他人變更；目前未儲存內容已保留。儲存前請先核對最新設定。','error');}
-  renderGroups('lb119ManualGroups',manualGroups);renderJobs();if(state.picker)renderPicker1191();
-  renderPlanningWarnings(r.configuration);say('lb119Status',healthText(r.configuration),r.ready&&!/未完成|失敗|錯誤|需要核對|未能/.test(String(r.configuration.lastResult||''))?'success':'error');void loadUpcoming1193();
+  renderGroups('lb119ManualGroups',manualGroups);renderJobs();renderAutomaticRule1195();if(state.picker)renderPicker1191();
+  say('lb119Status',healthText(r.configuration),r.ready&&!planningIssues1195(r.configuration).length&&!/未完成|失敗|錯誤|需要核對|未能/.test(healthResult1195(r.configuration))?'success':'error');void loadUpcoming1193();
  }catch(error){if(seq===state.bootSeq&&auth===identity()){say('lb119Status','讀取失敗：'+String(error?.message||error),'error');resetUpcoming1193('unavailable','群發設定尚未讀取完成，請按「更新」再試一次。');}}
  finally{if(seq===state.bootSeq){state.loading=false;syncControls();}}
 }
@@ -26630,7 +26668,7 @@ async function loadJobs(page=1){
 function renderJobs(){
  say('lb119ListStatus');$('lb119ListCount').textContent='共 '+state.total+' 筆';
  $('lb119JobRows').innerHTML=state.jobs.length?state.jobs.map(j=>'<tr><td data-label="發送時間">'+C.esc(C.formatDateTime(j.scheduledAt))+'<small>台灣時間</small></td><td data-label="訊息">'+
-  '<strong>'+C.esc(j.title)+'</strong><small>'+C.esc(j.storeName)+'・'+(j.kind==='activity'?'活動前 5 天':'自行排程')+'</small></td><td data-label="指定群組">'+C.esc(summaryNames(j.groupIds))+'</td><td data-label="狀態"><span class="lb119-state '+C.esc(j.status)+'">'+C.esc(C.statusLabel(j.status))+'</span></td><td data-label="操作"><div class="lb119-row-actions">'+
+  '<strong>'+C.esc(j.title)+'</strong><small>'+C.esc(j.storeName)+'・'+(j.kind==='activity'?'活動自動提醒':'自行排程')+'</small></td><td data-label="指定群組">'+C.esc(summaryNames(j.groupIds))+'</td><td data-label="狀態"><span class="lb119-state '+C.esc(j.status)+'">'+C.esc(C.statusLabel(j.status))+'</span></td><td data-label="操作"><div class="lb119-row-actions">'+
   '<button type="button" class="lb119-secondary" data-lb119-detail="'+C.esc(j.id)+'">查看</button>'+
   (j.kind==='manual'&&j.editable===true?'<button type="button" class="lb119-secondary" data-lb119-edit="'+C.esc(j.id)+'">修改</button>':'')+
   (['draft','scheduled'].includes(j.status)?'<button type="button" class="lb119-danger" data-lb119-cancel="'+C.esc(j.id)+'">取消</button>':'')+'</div></td></tr>').join(''):'<tr><td colspan="5"><div class="lb119-empty">目前沒有符合條件的排程。</div></td></tr>';
@@ -26873,7 +26911,7 @@ async function saveSettings(){
   if(!$('lb119AllStores').checked&&!payload.storeIds.length)throw Error('請選擇至少一間門市，或勾選「全部門市」。');
   const key=C.fingerprint(payload);if(!state.configIntent||state.configIntent.key!==key)state.configIntent={key,requestId:uuid()};
   const requestId=state.configIntent.requestId;
-  const meta=payload.enabled?'群組：'+summaryNames(payload.groupIds)+'\n時間：活動開始前 5 天 '+payload.sendTime+'（台灣時間）\n門市：'+(payload.storeIds.length?payload.storeIds.map(id=>state.stores.find(s=>Number(s.id)===id)?.name||'').join('、'):'全部門市')+'\n\n將依活動清單建立提醒，門市名稱放在訊息最上方。已過提醒時間的活動請另外建立預約訊息。':'確定要停用活動自動提醒嗎？手動建立的預約訊息仍依各筆設定處理。';
+  const meta=payload.enabled?'群組：'+summaryNames(payload.groupIds)+'\n時間：活動開始前 5 天 '+payload.sendTime+'（台灣時間）\n門市：'+(payload.storeIds.length?payload.storeIds.map(id=>state.stores.find(s=>Number(s.id)===id)?.name||'').join('、'):'全部門市')+'\n\n將依活動清單建立提醒，門市名稱放在訊息最上方。'+automaticRule1195():'確定要停用活動自動提醒嗎？手動建立的預約訊息仍依各筆設定處理。';
   openConfirm('核對活動提醒設定',meta,'確認儲存設定',async()=>{
    const auth=identity();setBusy(true);say('lb119ConfirmStatus','正在儲存設定…');
    try{const r=await api('settings_save119',{...payload,requestId});if(auth!==identity())return;if(!r.settings||!Number.isInteger(r.settings.version))throw Error('設定回應不完整。');applySettings(r.settings);state.configIntent=null;$('lb119ConfirmDialog').close();say('lb119ConfigStatus','活動提醒設定已儲存。','success');void loadUpcoming1193();await loadJobs(1);}
@@ -26905,8 +26943,8 @@ function clearPrivate(){
  state.confirmAction=null;resetUpcoming1193();
  state.bootSeq++;state.listSeq++;state.navSeq++;state.auth='';state.bootstrap=null;state.settings=null;state.groups=[];state.stores=[];state.jobs=[];state.images=[];state.editing=null;state.review=null;state.uncertain=null;state.configIntent=null;state.intents.clear();state.dirty=false;state.configDirty=false;state.saving=false;state.uploading=false;state.loading=false;
  for(const id of ['lb119ReviewDialog','lb119ConfirmDialog','lb119DetailsDialog'])if($(id)?.open)$(id).close();
- if($('lb119Title')){['lb119Title','lb119StoreName','lb119Text','lb119ScheduledAt'].forEach(id=>$(id).value='');['lb119AutoGroups','lb119Stores','lb119ManualGroups','lb119Photos','lb119JobRows','lb119Deliveries','lb119DetailsPreview','lb119ReviewPreview','lb119ReviewMeta','lb119DetailsMeta','lb119PlanningList','lb119ConfirmContent','lb119EditingNote','lb119ConfigStatus','lb119ComposeStatus','lb119ListStatus','lb119ReviewStatus','lb119ConfirmStatus','lb119PickerSelectionHint','lb119PickerCount','lb119PickerResult'].forEach(id=>$(id)?.replaceChildren());headline();
-  $('lb119AutoEnabled').checked=false;$('lb119AllStores').checked=true;$('lb119SendTime').value='09:00';$('lb119AutoState').textContent='未啟用';$('lb119AutoState').classList.remove('on');$('lb119ConfigSummary').textContent='提醒設定尚未讀取。';$('lb119DetailsTitle').textContent='訊息紀錄';$('lb119ConfirmTitle').textContent='確認設定';$('lb119ReviewTitle').textContent='核對預約群發';$('lb119PickerTitle').textContent='選擇門市／群組';$('lb119ComposerTitle').textContent='新增預約訊息';$('lb119EditingNote').hidden=true;$('lb119Planning').hidden=true;$('lb119PlanningSummary').textContent='需核對的活動';$('lb119Status').textContent='請先讀取群發設定。';$('lb119TextCount').textContent='0／4000 字';$('lb119PhotoCount').textContent='0／5 張';$('lb119ListCount').textContent='尚未讀取';$('lb119PageText').textContent='—';}
+ if($('lb119Title')){['lb119Title','lb119StoreName','lb119Text','lb119ScheduledAt'].forEach(id=>$(id).value='');['lb119AutoGroups','lb119Stores','lb119ManualGroups','lb119Photos','lb119JobRows','lb119Deliveries','lb119DetailsPreview','lb119ReviewPreview','lb119ReviewMeta','lb119DetailsMeta','lb119ConfirmContent','lb119EditingNote','lb119ConfigStatus','lb119ComposeStatus','lb119ListStatus','lb119ReviewStatus','lb119ConfirmStatus','lb119PickerSelectionHint','lb119PickerCount','lb119PickerResult'].forEach(id=>$(id)?.replaceChildren());headline();
+  $('lb119AutoEnabled').checked=false;$('lb119AllStores').checked=true;$('lb119SendTime').value='09:00';$('lb119AutoState').textContent='未啟用';$('lb119AutoState').classList.remove('on');$('lb119ConfigSummary').textContent='提醒設定尚未讀取。';renderAutomaticRule1195();$('lb119DetailsTitle').textContent='訊息紀錄';$('lb119ConfirmTitle').textContent='確認設定';$('lb119ReviewTitle').textContent='核對預約群發';$('lb119PickerTitle').textContent='選擇門市／群組';$('lb119ComposerTitle').textContent='新增預約訊息';$('lb119EditingNote').hidden=true;$('lb119Status').textContent='請先讀取群發設定。';$('lb119TextCount').textContent='0／4000 字';$('lb119PhotoCount').textContent='0／5 張';$('lb119ListCount').textContent='尚未讀取';$('lb119PageText').textContent='—';}
  $('lineBroadcastTab')?.classList.remove('active');syncNav();
 }
 function syncNav(){
@@ -26930,7 +26968,6 @@ function mount(){
  <div class="lb119-shell">
   <header class="lb119-heading"><div><span class="lb119-kicker">LINE MESSAGES</span><h2>LINE 群發</h2><p>活動提前提醒、預約訊息，都發送到你指定的群組。</p></div><button type="button" class="lb119-secondary" id="lb119Refresh">重新整理</button></header>
   <div class="lb119-status" id="lb119Status" role="status" aria-live="polite">請先讀取群發設定。</div>
-  <details class="lb119-planning" id="lb119Planning" hidden><summary id="lb119PlanningSummary">需核對的活動</summary><ul id="lb119PlanningList"></ul></details>
   <div class="lb1193-workspace">
    <aside class="lb1193-upcoming" aria-labelledby="lb1193UpcomingTitle">
     <header class="lb1193-upcoming-head"><div class="lb1193-upcoming-heading"><h3 id="lb1193UpcomingTitle">未來一個月活動提醒</h3><button type="button" class="lb119-secondary" id="lb1193UpcomingRefresh" aria-label="更新活動提醒清單">更新</button></div><p id="lb1193UpcomingRange">活動日期範圍尚未讀取</p><p class="lb1193-upcoming-saved">依已儲存設定顯示；此處僅供查看。</p><p class="lb1193-upcoming-notice" id="lb1193UpcomingNotice" hidden></p><ul class="lb1193-upcoming-warnings" id="lb1193UpcomingWarnings"></ul><p class="lb1193-upcoming-count" id="lb1193UpcomingCount"></p></header>
@@ -26941,7 +26978,7 @@ function mount(){
   <section class="lb119-section" id="lb119AutoSection" aria-labelledby="lb119AutoTitle">
    <div class="lb119-section-head"><div><h3 id="lb119AutoTitle">活動前 5 天提醒</h3><p>依活動清單自動帶入門市、活動內容與照片。</p></div><span class="lb119-chip" id="lb119AutoState">未啟用</span></div>
    <div class="lb119-grid">
-    <div class="lb119-field"><label class="lb119-switch-row"><input type="checkbox" id="lb119AutoEnabled">啟用活動自動提醒</label><div class="lb119-inline"><span>提醒時間</span><input type="time" id="lb119SendTime" value="09:00" aria-label="活動提醒時間"><span class="lb119-muted">台灣時間</span></div><p class="lb119-hint">例如 12/20 開始的活動，會在 12/15 發送。已過提醒時間的活動，可在下方另建預約訊息。</p></div>
+    <div class="lb119-field"><label class="lb119-switch-row"><input type="checkbox" id="lb119AutoEnabled">啟用活動自動提醒</label><div class="lb119-inline"><span>提醒時間</span><input type="time" id="lb119SendTime" value="09:00" aria-label="活動提醒時間"><span class="lb119-muted">台灣時間</span></div><p class="lb119-hint" id="lb119AutoHint">讀取設定後，會顯示目前可用的活動提醒規則。</p></div>
     <div class="lb119-field"><span>指定 LINE 群組</span><div class="lb1191-picker-row"><div class="lb1191-selection-summary" id="lb119AutoGroups"><strong>尚未讀取群組</strong></div><button type="button" class="lb119-secondary lb1191-pick-button" id="lb119PickAutoGroups" disabled>選擇群組</button></div></div>
     <div class="lb119-field lb119-wide"><span>適用門市</span><div class="lb1191-picker-row"><div class="lb1191-selection-summary" id="lb119Stores"><strong>尚未讀取門市</strong></div><button type="button" class="lb119-secondary lb1191-pick-button" id="lb119PickAutoStores" disabled>選擇門市</button></div><label class="lb1191-all-stores"><input type="checkbox" id="lb119AllStores" checked>套用全部門市</label><p class="lb119-hint">每間門市分開提醒，開頭固定為「請【門市名稱】門市注意！」。</p></div>
    </div><div class="lb119-summary" id="lb119ConfigSummary">提醒設定尚未讀取。</div><div class="lb119-status" id="lb119ConfigStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-primary" id="lb119ConfigSave" disabled>核對並儲存設定</button></div>
@@ -26950,14 +26987,16 @@ function mount(){
    <div class="lb119-section-head"><div><h3 id="lb119ComposerTitle">新增預約訊息</h3><p>選擇日期、時間與群組，先預覽，再確認建立排程。</p></div></div>
    <p class="lb119-hint" id="lb119EditingNote" hidden></p>
    <div class="lb119-grid">
-    <div class="lb119-field lb119-wide"><label for="lb119StoreName">提醒門市</label><div class="lb1191-input-picker"><input id="lb119StoreName" maxlength="80" placeholder="選擇門市，或直接輸入" autocomplete="off"><button type="button" class="lb119-secondary lb1191-pick-button" id="lb119PickManualStore" disabled>選擇門市</button></div></div>
+    <div class="lb1195-composer-targets lb119-wide">
+    <div class="lb119-field"><label for="lb119StoreName">提醒門市</label><div class="lb1191-input-picker"><input id="lb119StoreName" maxlength="80" placeholder="選擇門市，或直接輸入" autocomplete="off"><button type="button" class="lb119-secondary lb1191-pick-button" id="lb119PickManualStore" disabled>選擇門市</button></div></div>
     <label class="lb119-field">發送日期與時間（台灣時間）<input type="datetime-local" id="lb119ScheduledAt" step="60"></label>
     <div class="lb119-field"><span>指定 LINE 群組</span><div class="lb1191-picker-row"><div class="lb1191-selection-summary" id="lb119ManualGroups"><strong>尚未讀取群組</strong></div><button type="button" class="lb119-secondary lb1191-pick-button" id="lb119PickManualGroups" disabled>選擇群組</button></div></div>
+    </div>
     <div class="lb119-title-preview lb119-wide" id="lb119Headline">請【門市名稱】門市注意！</div>
     <label class="lb119-field lb119-wide">訊息標題<input id="lb119Title" maxlength="120" placeholder="例如：週年慶活動通知" autocomplete="off"></label>
     <label class="lb119-field lb119-wide">訊息內容<textarea id="lb119Text" maxlength="4000" rows="6" placeholder="填寫活動日期、活動優惠或需要門市配合的事項。"></textarea><small class="lb119-muted" id="lb119TextCount">0／4000 字</small></label>
-    <div class="lb119-field lb119-wide"><span>活動照片</span><div class="lb119-photo-toolbar"><label class="lb119-photo-picker">＋ 加入照片<input type="file" id="lb119PhotoInput" accept="image/jpeg,image/png,image/webp" multiple disabled></label><span class="lb119-muted" id="lb119PhotoCount">0／5 張</span></div><div class="lb119-photos" id="lb119Photos"></div><p class="lb119-hint">照片會放在文字下方，依加入順序排列。</p></div>
-   </div><div class="lb119-status" id="lb119ComposeStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-secondary lb119-left" id="lb119Clear" disabled>清空內容</button><button type="button" class="lb119-secondary" id="lb119DraftSave" disabled>儲存草稿</button><button type="button" class="lb119-primary" id="lb119Schedule" disabled>預覽並設定排程</button></div>
+    <div class="lb119-field lb119-wide"><span>活動照片</span><div class="lb119-photo-toolbar"><label class="lb119-photo-picker">＋ 加入照片<input type="file" id="lb119PhotoInput" accept="image/jpeg,image/png,image/webp" multiple disabled></label><span class="lb119-muted" id="lb119PhotoCount">0／5 張</span></div><div class="lb119-photos" id="lb119Photos"></div></div>
+   </div><div class="lb119-status" id="lb119ComposeStatus" role="status" aria-live="polite"></div><div class="lb119-actions"><button type="button" class="lb119-secondary" id="lb119Clear" disabled>清空內容</button><button type="button" class="lb119-secondary" id="lb119DraftSave" disabled>儲存草稿</button><button type="button" class="lb119-primary" id="lb119Schedule" disabled>預覽並設定排程</button></div>
   </section>
   <section class="lb119-section" aria-labelledby="lb119JobsTitle"><div class="lb119-section-head"><div><h3 id="lb119JobsTitle">預約與發送紀錄</h3><p>待發送訊息可修改或取消；「LINE 已接受」不代表群組成員已閱讀。</p></div></div><div class="lb119-filter"><label>訊息狀態<select id="lb119Filter"><option value="all">全部紀錄</option><option value="draft">草稿</option><option value="scheduled">待發送</option><option value="sent">LINE 已接受</option><option value="failed">失敗／待核對</option><option value="cancelled">已取消</option></select></label><p class="lb119-muted" id="lb119ListCount">尚未讀取</p></div><div class="lb119-status" id="lb119ListStatus" role="status" aria-live="polite"></div><div class="lb119-table-wrap"><table class="lb119-table"><thead><tr><th scope="col">發送時間</th><th scope="col">訊息</th><th scope="col">指定群組</th><th scope="col">狀態</th><th scope="col">操作</th></tr></thead><tbody id="lb119JobRows"><tr><td colspan="5"><div class="lb119-empty">尚未讀取排程。</div></td></tr></tbody></table></div><div class="lb119-pagination"><button type="button" class="lb119-secondary" id="lb119Prev" disabled>上一頁</button><span id="lb119PageText">—</span><button type="button" class="lb119-secondary" id="lb119Next" disabled>下一頁</button></div></section>
    </div>
