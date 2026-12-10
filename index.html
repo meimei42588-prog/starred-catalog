@@ -4299,7 +4299,7 @@ button.danger{border:1px solid #e6c0bc;background:#fff4f2}
  function validate(result,key){
   var scope=result&&result.orderHistoryScope98,rows=result&&result[key||'orders'];
   if(scope&&(scope.queryBuild!=='20261029-order-unified-query-v99'||scope.coverage!=='recent'))throw new Error('請先執行 v99 SQL 並更新 line-api，再使用此網頁；避免將舊版全量載入誤當作分頁查詢。');
-  if(!scope||scope.build!==BUILD||scope.complete!==true||scope.backupDays!==60||scope.backupDateBase!=='order_date')
+  if(!scope||scope.build!==BUILD||scope.complete!==true||scope.backupDays!==60||scope.backupDateBase!=='completion_date')
    throw new Error('訂單完整查詢後端尚未更新，請先部署 v98 line-api，再重新整理；不會把前 1,000 筆當成全部資料。');
   if(!Array.isArray(rows)||!Number.isSafeInteger(scope.count)||scope.count!==rows.length||!validDay(String(scope.asOfDate||'')))
    throw new Error('訂單資料未完整載入，請重新整理；本次不顯示不完整結果。');
@@ -4776,7 +4776,7 @@ button.danger{border:1px solid #e6c0bc;background:#fff4f2}
         <div class="backup-heading">
           <div>
             <h2>訂單備份</h2>
-            <div class="note">依訂單日期計算，超過 60 天才列入備份（第 61 天起）；處理中代表尚未寄出，不會提前移入。所有已登入後台的帳號都可查看；前台仍可查詢文字資料，不顯示備份照片。</div>
+            <div class="note">已完成訂單依完成日期計算，第 61 天起列入備份；未完成訂單不封存。所有已登入後台的帳號都可查看；前台仍可查詢文字資料，不顯示備份照片。</div>
           </div>
           <div class="backup-count-box"><span>備份筆數</span><b id="orderBackupCount">0</b></div>
         </div>
@@ -7591,7 +7591,7 @@ function ensureOrderConfirmationPermission(){
  showOrderAction('權限不足','只有主管、會計或系統管理員可以進行確認申請與確認寄出。');
  return false;
 }
-async function markSelectedOrdersShipped(){if(!ensureOrderConfirmationPermission()||!ensureSelected())return;const h=$("orderHandler").value;if(!h){showOrderAction('請選擇處理人','請選擇處理人，才能進行下一步。');return}const date=$("orderShipDate").value||todayStr();if(date>todayStr()){showOrderAction('寄出日期錯誤','寄出日期不能是未來日期。');return}const ids=[...selectedOrderIds];removeLocalProcessingOrderIds(ids);try{await starredApi("bulk_order_status",{orderIds:ids,status:"shipped",handler:h,shippedDate:date,...getOrderOperatorContext()});selectedOrderIds.clear();await loadStarredCloudData();showOrderAction('確認寄出完成',`已將 ${ids.length} 筆訂單標記為已寄出。`)}catch(error){cloudError('確認寄出失敗',error)}}
+async function markSelectedOrdersShipped(){if(!ensureOrderConfirmationPermission()||!ensureSelected())return;const h=$("orderHandler").value;if(!h){showOrderAction('請選擇處理人','請選擇處理人，才能進行下一步。');return}syncOrderShipDate122();const date=$("orderShipDate").value||todayStr();if(date>todayStr()){showOrderAction('寄出日期錯誤','寄出日期不能是未來日期。');return}const ids=[...selectedOrderIds];removeLocalProcessingOrderIds(ids);try{await starredApi("bulk_order_status",{orderIds:ids,status:"shipped",handler:h,shippedDate:date,...getOrderOperatorContext()});selectedOrderIds.clear();await loadStarredCloudData();showOrderAction('確認寄出完成',`已將 ${ids.length} 筆訂單標記為已寄出。`)}catch(error){cloudError('確認寄出失敗',error)}}
 async function markSelectedOrdersPending(){
  if(!ensureSelected())return;
  const ids=[...selectedOrderIds],fromReturned=$("adminOrderStatus")?.value==="returned";
@@ -8739,7 +8739,18 @@ function orderAgeDays(order){
  return Math.max(0,Math.floor((Date.parse(today+'T00:00:00Z')-Date.parse(d+'T00:00:00Z'))/86400000));
 }
 // 處理中仍是未寄出；不以處理日／寄出日或狀態觸發提前備份。第 60 天保留，第 61 天起備份。
-function isBackupOrder(order){return orderAgeDays(order)>ORDER_BACKUP_DAYS}
+function isBackupOrder(order){
+ const st=String(order?.status||'');
+ if(!(st==='shipped'||st==='cancelled'||(st==='returned'&&order.returnReceived)))return false;
+ const day=st==='shipped'?order.shippedDate:orderTaipeiDay122(order.cloudUpdatedAtRaw);
+ const today=window.StarredOrderHistory98.today();
+ return window.StarredOrderHistory98.validDay(day||'') && (Date.parse(today+'T00:00:00Z')-Date.parse(day+'T00:00:00Z'))/86400000>60;
+}
+function orderTaipeiDay122(value){if(!value)return '';if(/^\d{4}-\d{2}-\d{2}$/.test(String(value)))return String(value);const d=new Date(value);if(!Number.isFinite(d.getTime()))return '';const p=Object.fromEntries(new Intl.DateTimeFormat('en',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;}
+function syncOrderShipDate122(){const e=document.getElementById('orderShipDate');if(!e)return;const day=orderTaipeiDay122(new Date());if(!e.value||e.value===e.dataset.autoDay)e.value=day;e.dataset.autoDay=day;e.max=day;}
+document.addEventListener('DOMContentLoaded',()=>{syncOrderShipDate122();setInterval(syncOrderShipDate122,15000);});
+window.addEventListener('focus',syncOrderShipDate122);
+document.addEventListener('visibilitychange',syncOrderShipDate122);
 function canViewOrderBackup98(){if(window.StarredPageAccess112)return window.StarredPageAccess112.can('orderBackup');return !!(currentUser&&currentUser.enabled!==false&&isAdminLoginValid())}
 function canEmailOrderBackup98(){return canViewOrderBackup98()&&normalizeCurrentAdminRole(currentUser.role)==='admin'}
 function applyOrderBackupPermissions98(){
@@ -9091,7 +9102,7 @@ function cloudOrderToLocal(o){
   createdAt:taipeiCloudDateTime(o.created_at),
   updatedAt:taipeiCloudDateTime(o.updated_at||o.created_at),
   createdDate:String(o.order_date||o.backup_order_date||"").slice(0,10),cloudStatus:String(o.status||"pending"),cloudProcessorName:String(o.processor_name||""),cloudUpdatedAtRaw:String(o.updated_at||o.created_at||""),status:state.status,
-  handler:state.handler,returnReceived:state.returnReceived,returnReceivedBy:state.returnReceivedBy,returnReceivedAt:state.returnReceived?(o.updated_at||o.processed_at||""):"",shippedDate:state.status==="shipped"&&o.processed_at?String(o.processed_at).slice(0,10):"",
+  handler:state.handler,returnReceived:state.returnReceived,returnReceivedBy:state.returnReceivedBy,returnReceivedAt:state.returnReceived?(o.updated_at||o.processed_at||""):"",shippedDate:state.status==="shipped"&&o.processed_at?orderTaipeiDay122(o.processed_at):"",
   original:createLog?.after_data?{name:createLog.after_data.customer_name,phone:createLog.after_data.customer_phone,address:createLog.after_data.customer_address,delivery:createLog.after_data.delivery_method==="store_pickup"?"門市自取":"總公司寄出",items:createLog.after_data.product_content,photoKeys:[...photoKeys],photoUrls:[...photoKeys],photoKey:String(photoKeys[0]||""),createdAt:o.created_at}:null,
   history:updateLogs.map(x=>({editedAt:x.created_at?new Date(x.created_at).toLocaleString("zh-TW",{hour12:false,timeZone:"Asia/Taipei"}):"",editedBy:x.actor_name||"",before:{name:x.before_data?.customer_name,phone:x.before_data?.customer_phone,address:x.before_data?.customer_address,delivery:x.before_data?.delivery_method==="store_pickup"?"門市自取":"總公司寄出",items:x.before_data?.product_content}}))
  }
@@ -9208,7 +9219,7 @@ function applyOrderStateSync(rows){
   const nextReturnReceived=!!state.returnReceived;
   const nextReturnReceivedBy=String(state.returnReceivedBy||"");
   const nextReturnReceivedAt=nextReturnReceived?String(row.updated_at||row.processed_at||""):"";
-  const nextShippedDate=nextStatus==="shipped"&&row.processed_at?String(row.processed_at).slice(0,10):"";
+  const nextShippedDate=nextStatus==="shipped"&&row.processed_at?orderTaipeiDay122(row.processed_at):"";
   const beforeState=[String(order.cloudStatus||""),String(order.cloudProcessorName||""),String(order.status||""),String(order.handler||""),String(!!order.returnReceived),String(order.returnReceivedBy||""),String(order.returnReceivedAt||""),String(order.shippedDate||"")].join("\u0001");
   const afterState=[nextCloudStatus,nextProcessorName,nextStatus,nextHandler,String(nextReturnReceived),nextReturnReceivedBy,nextReturnReceivedAt,nextShippedDate].join("\u0001");
   if(beforeState!==afterState)stateChanged=true;
@@ -23470,9 +23481,9 @@ function query(kind){
  return {keyword:value('orderBackupKeyword'),scope:'archived',status:value('orderBackupStatus'),store:'',delivery:'',dateFrom:from,dateTo:to,overdue:false,pageSize:20};
 }
 function queryKey(kind){return auth(kind)+'|'+JSON.stringify(query(kind));}
-function scopeName(scope){return scope==='recent'?'60 天內訂單':scope==='archived'?'已備份訂單':'全部訂單（含備份）';}
+function scopeName(scope){return scope==='recent'?'未備份訂單':scope==='archived'?'已備份訂單':'全部訂單（含備份）';}
 function unfinished(o){return ['pending','processing','change_request'].includes(o.status)||o.status==='returned'&&!o.returnReceived;}
-function badges(o){return (isBackupOrder(o)?'<span class="oq99-badge archived">已備份・僅文字</span>':'<span class="oq99-badge">一般訂單</span>')+(isBackupOrder(o)&&unfinished(o)?'<span class="oq99-badge overdue">逾 60 天未完成</span>':'');}
+function badges(o){return (isBackupOrder(o)?'<span class="oq99-badge archived">已備份・僅文字</span>':'<span class="oq99-badge">一般訂單</span>')+(orderAgeDays(o)>60&&unfinished(o)?'<span class="oq99-badge overdue">逾 60 天未完成</span>':'');}
 function storeOptions(id){
  const box=el(id);if(!box)return;const old=box.value;
  const names=[...new Set([...storeNames,...(typeof stores!=='undefined'?stores:[]).map(s=>s.name),...orders.map(o=>o.store),old].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
@@ -23675,7 +23686,7 @@ function mount(){
  const root=el('orderAdminTab');if(!root||el('orderQueryToolbar99'))return;
  root.classList.add('order-unified99');const heading=root.querySelector('h2'),note=root.querySelector('.order-title-row .note');if(heading)heading.textContent='訂單管理・統一查詢';if(note)note.textContent='進入時先顯示待寄出；查歷史訂單請切換「全部」。備份訂單僅供查閱，不會混入寄出或刪除。';
  const toolbar=document.createElement('div');toolbar.id='orderQueryToolbar99';toolbar.className='oq99-toolbar';
- toolbar.innerHTML='<label>資料範圍<select id="orderQueryScope99"><option value="all">全部訂單（含備份）</option><option value="recent">60 天內訂單</option><option value="archived">已備份訂單</option></select></label><label>每頁筆數<select id="orderQuerySize99"><option value="50" selected>50 筆</option><option value="100">100 筆</option></select></label><label class="oq99-check"><input id="orderQueryOverdue99" type="checkbox"><span>只看逾 60 天未完成</span></label><div class="oq99-toolbar-actions"><button type="button" class="secondary" data-oq99-clear="admin">清除條件</button><button type="button" class="secondary" data-oq99-retry="admin">重新查詢</button><button type="button" class="primary" data-oq99-export="admin">匯出查詢文字</button></div>';
+ toolbar.innerHTML='<label>資料範圍<select id="orderQueryScope99"><option value="all">全部訂單（含備份）</option><option value="recent">未備份訂單</option><option value="archived">已備份訂單</option></select></label><label>每頁筆數<select id="orderQuerySize99"><option value="50" selected>50 筆</option><option value="100">100 筆</option></select></label><label class="oq99-check"><input id="orderQueryOverdue99" type="checkbox"><span>只看逾 60 天未完成</span></label><div class="oq99-toolbar-actions"><button type="button" class="secondary" data-oq99-clear="admin">清除條件</button><button type="button" class="secondary" data-oq99-retry="admin">重新查詢</button><button type="button" class="primary" data-oq99-export="admin">匯出查詢文字</button></div>';
  root.querySelector('.order-title-row').insertAdjacentElement('afterend',toolbar);
  root.querySelector('.compact-batch-panel').insertAdjacentHTML('beforebegin','<p id="orderQuerySummary99" class="oq99-summary" role="status">預設待寄出・每頁 50 筆；可切換全部訂單查歷史資料。</p><p id="orderQueryExportStatus99" class="oq99-export-status" role="status"></p>');
  el('orderAdminList').insertAdjacentHTML('afterend','<nav id="orderQueryPager99" class="oq99-pagination" aria-label="訂單管理分頁"></nav>');
@@ -23686,7 +23697,7 @@ function mount(){
  if(el('orderBackupSection')){
   el('orderBackupSection').querySelector('.backup-table-wrap').insertAdjacentHTML('afterend','<nav id="orderBackupPager99" class="oq99-pagination" aria-label="訂單備份分頁"></nav><p id="orderBackupExportStatus99" class="oq99-export-status" role="status"></p>');
   const b=el('orderBackupSection').querySelector('.backup-export-btn');if(b){b.removeAttribute('onclick');b.dataset.oq99Export='backup';b.textContent='匯出篩選文字';}
-  const tip=el('orderBackupSection').querySelector('.backup-heading .note');if(tip)tip.textContent='依訂單日期超過 60 天歸入備份（第 61 天起）。文字仍可從「訂單管理」統一查詢；照片不顯示，原備份寄信功能保留。';
+  const tip=el('orderBackupSection').querySelector('.backup-heading .note');if(tip)tip.textContent='已完成訂單依完成日期超過 60 天歸入備份（第 61 天起）；未完成訂單不封存。文字仍可從「訂單管理」統一查詢；照片不顯示，原備份寄信功能保留。';
  }
  document.body.insertAdjacentHTML('beforeend','<div id="orderTextDetail99" class="oq99-modal" hidden><section role="dialog" aria-modal="true" aria-labelledby="orderTextDetailTitle99" class="oq99-dialog"><header><h2 id="orderTextDetailTitle99">訂單文字明細</h2><button id="orderTextDetailClose99" type="button" class="secondary" data-oq99-close="1" aria-label="關閉明細">關閉</button></header><div id="orderTextDetailBody99" class="oq99-detail-body"></div></section></div>');
  ['orderQueryScope99','orderQuerySize99','orderQueryOverdue99'].forEach(id=>el(id).addEventListener('change',()=>schedule('admin',true)));
