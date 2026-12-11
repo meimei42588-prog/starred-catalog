@@ -7475,6 +7475,9 @@ function renderOrderPagination(totalPages,totalItems){
  const pages=[];for(let p=1;p<=totalPages;p++){if(p===1||p===totalPages||Math.abs(p-orderPageCurrent)<=1)pages.push(p);else if(pages[pages.length-1]!==0)pages.push(0)}
  box.innerHTML=`<button type="button" class="order-page-nav" onclick="changeOrderPage(${orderPageCurrent-1})" ${orderPageCurrent===1?'disabled':''}>‹ 上一頁</button><div class="order-page-numbers">${pages.map(p=>p===0?'<span class="order-page-dots">…</span>':`<button type="button" class="order-page-number ${p===orderPageCurrent?'active':''}" onclick="changeOrderPage(${p})">${p}</button>`).join('')}</div><button type="button" class="order-page-nav" onclick="changeOrderPage(${orderPageCurrent+1})" ${orderPageCurrent===totalPages?'disabled':''}>下一頁 ›</button><span class="order-page-info">第 ${orderPageCurrent} / ${totalPages} 頁・共 ${totalItems} 筆</span>`
 }
+// v122.1: shared order helpers must not be private to the company-account IIFE.
+window.isCompanyOrder122=function(o){return Boolean(o?.companyAccountOrder122)||/-CA$/.test(String(o?.orderNumber||''))};
+window.companyOrderMark122=function(o){return window.isCompanyOrder122(o)?'<span class="company-order-mark122" title="公司帳核准後同步的出貨訂單">公司帳</span>':''};
 function renderOrderCards(options={}){
     const esc111 = value => escapeHtml(value == null ? "" : String(value));
     const viewState=options&&options.preserveView===false?null:captureOrderListViewState();
@@ -7488,7 +7491,7 @@ function renderOrderCards(options={}){
     $('orderCardList').innerHTML=pageList.length?pageList.map(o=>{
       const archived=isBackupOrder(o), shipped=isOrderShipped(o), st=String(o.status||'pending');
       const isOwner=!archived&&canCurrentLineUserOwnOrder(o);
-      const company122=isCompanyOrder122(o);
+      const company122=window.isCompanyOrder122(o);
       const canEdit=isOwner&&!company122&&(st==='pending'||st==='change_request');
       const canRequest=isOwner&&!company122&&st==='processing';
       const updated=esc111(orderLastUpdatedValue(o)||'—');
@@ -7508,7 +7511,7 @@ function renderOrderCards(options={}){
       return `<article class="order-card${archived?' order-text-only98':''}" data-order-id="${esc111(String(o.id||''))}">
         <button class="order-card-summary" onclick="toggleOrderCard(this)">
           <div class="sent-summary-main">
-            <div class="order-mobile-headline"><b>${name}</b>${companyOrderMark122(o)}${o.delivery==='門市自取'?'<span class="pickup-mark112" title="此筆訂單由門市取貨">★ 門市取貨</span>':''}<span class="order-mobile-order-no">${orderNo}</span></div>
+            <div class="order-mobile-headline"><b>${name}</b>${window.companyOrderMark122(o)}${o.delivery==='門市自取'?'<span class="pickup-mark112" title="此筆訂單由門市取貨">★ 門市取貨</span>':''}<span class="order-mobile-order-no">${orderNo}</span></div>
             <small class="order-mobile-updated">最後更新：${updated}</small>
             ${archived?'<small class="order-archive-label98">已備份・文字紀錄</small>':''}
           </div>
@@ -8235,7 +8238,7 @@ function bindOrderEditDirtyTracking(){
 }
 async function openOrderEdit(id,source="admin"){
  const o=orders.find(x=>String(x.id)===String(id));if(!o)return;
- if(isCompanyOrder122(o)){showOrderAction("公司帳出貨單","請從公司帳原紀錄修改，後台可正常處理出貨狀態。");return}
+ if(window.isCompanyOrder122(o)){showOrderAction("公司帳出貨單","請從公司帳原紀錄修改，後台可正常處理出貨狀態。");return}
  if(isBackupOrder(o)){showOrderAction("文字備份","此筆訂單已備份，僅供查閱文字資料。");return}
  const frontStatus=String(o.status||"pending");
  if(source==="front"&&(!canCurrentLineUserOwnOrder(o)||!["pending","processing","change_request"].includes(frontStatus))){
@@ -16209,8 +16212,7 @@ function eaShippingDetails122(item){
   var address=item.shippingDeliveryMethod==='store_pickup'?item.shippingPickupStoreName:[item.shippingCounty,item.shippingDistrict,item.shippingAddressDetail].filter(Boolean).join('');
   return '<div class="ea122-record"><span class="company-order-mark122">公司帳</span> '+(item.shippingOrderNumber?'<b>出貨單號：'+eaEsc(item.shippingOrderNumber)+'</b>':'<b>核准後建立出貨單</b>')+'<small>收件：'+eaEsc(item.shippingCustomerName||'—')+'｜'+eaEsc(item.shippingCustomerPhone||'—')+'</small><small>'+eaEsc(delivery)+'｜'+eaEsc(address||'—')+'</small></div>';
 }
-function isCompanyOrder122(o){return Boolean(o?.companyAccountOrder122)||/-CA$/.test(String(o?.orderNumber||''))}
-function companyOrderMark122(o){return isCompanyOrder122(o)?'<span class="company-order-mark122" title="公司帳核准後同步的出貨訂單">公司帳</span>':''}
+
 
 function eaTypeFields116(prefix){
   if(prefix==='externalAccountOwnEdit')return '<div class="field external-account-wide"><label for="'+prefix+'PurchaseTypeLabel">交易類型</label><input id="'+prefix+'PurchaseTypeLabel" readonly><input id="'+prefix+'PurchaseTypeCustomer" type="radio" name="'+prefix+'PurchaseType" value="customer_order" hidden><input id="'+prefix+'PurchaseTypeEmployee" type="radio" name="'+prefix+'PurchaseType" value="employee_purchase" hidden></div>';
@@ -16590,6 +16592,8 @@ window.showAdminTab=function(name){
   if(name!=='expenseAdmin')eaEl('externalAccountAdminTab')?.classList.remove('active');
 };
 var eaPreviousApplyAdminRoleUI=window.applyAdminRoleUI;if(typeof eaPreviousApplyAdminRoleUI==='function')window.applyAdminRoleUI=function(){var result=eaPreviousApplyAdminRoleUI.apply(this,arguments);eaSyncAdminRole();return result};
+// v122.1: HTML inline onchange handlers need global access.
+window.eaToggleShipping122=eaToggleShipping122;window.eaDistricts122=eaDistricts122;window.eaChangeStoreRegion122=eaChangeStoreRegion122;
 window.previewExternalAccountPhotos116=previewExternalAccountPhotos116;window.removeExternalAccountPhoto116=removeExternalAccountPhoto116;window.openExternalAccountPhoto116=openExternalAccountPhoto116;window.closeExternalAccountPhoto116=closeExternalAccountPhoto116;
 window.StarredCompanyAccount116=Object.freeze({build:ea116.build,detailsText:eaDetailsText116});
 document.addEventListener('keydown',function(event){if(event.key==='Escape'){var viewer=eaEl('externalAccountPhotoViewer116');if(viewer&&!viewer.hidden){closeExternalAccountPhoto116();return}var own=eaEl('externalAccountOwnEditModal'),admin=eaEl('externalAccountEditModal');if(own&&!own.hidden)closeExternalAccountOwnEdit();else if(admin&&!admin.hidden)closeExternalAccountEdit()}});
@@ -23556,7 +23560,7 @@ function query(kind){
 function queryKey(kind){return auth(kind)+'|'+JSON.stringify(query(kind));}
 function scopeName(scope){return scope==='recent'?'未備份訂單':scope==='archived'?'已備份訂單':'全部訂單（含備份）';}
 function unfinished(o){return ['pending','processing','change_request'].includes(o.status)||o.status==='returned'&&!o.returnReceived;}
-function badges(o){return companyOrderMark122(o)+(isBackupOrder(o)?'<span class="oq99-badge archived">已備份・僅文字</span>':isCompanyOrder122(o)?'':'<span class="oq99-badge">一般訂單</span>')+(orderAgeDays(o)>60&&unfinished(o)?'<span class="oq99-badge overdue">逾 60 天未完成</span>':'');}
+function badges(o){return window.companyOrderMark122(o)+(isBackupOrder(o)?'<span class="oq99-badge archived">已備份・僅文字</span>':window.isCompanyOrder122(o)?'':'<span class="oq99-badge">一般訂單</span>')+(orderAgeDays(o)>60&&unfinished(o)?'<span class="oq99-badge overdue">逾 60 天未完成</span>':'');}
 function storeOptions(id){
  const box=el(id);if(!box)return;const old=box.value;
  const names=[...new Set([...storeNames,...(typeof stores!=='undefined'?stores:[]).map(s=>s.name),...orders.map(o=>o.store),old].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
@@ -23618,7 +23622,7 @@ function renderAdmin(){
   const id=esc(o.id),archived=isBackupOrder(o),statusClass=o.status==='returned'&&o.returnReceived?'return_received':o.status;
   return '<article class="order-admin-card clean-admin-card oq99-card '+(archived?'is-archived ':'')+(selectedOrderIds.has(o.id)?'selected':'')+'" data-oq99-id="'+id+'">'+
    (archived?'<span class="oq99-readonly" aria-label="已備份，僅供查閱">唯讀</span>':'<label class="admin-check-wrap"><input type="checkbox" class="order-big-checkbox" aria-label="選取 '+esc(o.name)+'" data-oq99-select="'+id+'" '+(selectedOrderIds.has(o.id)?'checked':'')+'></label>')+
-   '<div class="admin-order-main"><div class="admin-order-top"><div class="admin-customer-head"><b>'+esc(o.name)+'</b><span class="order-status '+esc(statusClass)+'">'+esc(backupStatusLabel(o))+'</span>'+badges(o)+'<time>'+esc(orderDateValue(o))+'</time></div><div class="oq99-card-actions"><button type="button" class="secondary" data-oq99-detail="'+id+'">'+(archived?'查看文字明細':'查看明細')+'</button>'+(archived||isCompanyOrder122(o)?'':'<button type="button" class="secondary" data-oq99-edit="'+id+'">修改／原始資料</button>')+'</div></div>'+
+   '<div class="admin-order-main"><div class="admin-order-top"><div class="admin-customer-head"><b>'+esc(o.name)+'</b><span class="order-status '+esc(statusClass)+'">'+esc(backupStatusLabel(o))+'</span>'+badges(o)+'<time>'+esc(orderDateValue(o))+'</time></div><div class="oq99-card-actions"><button type="button" class="secondary" data-oq99-detail="'+id+'">'+(archived?'查看文字明細':'查看明細')+'</button>'+(archived||window.isCompanyOrder122(o)?'':'<button type="button" class="secondary" data-oq99-edit="'+id+'">修改／原始資料</button>')+'</div></div>'+
    '<div class="oq99-number">'+esc(o.orderNumber||o.id)+'・'+esc([o.store,o.storeFloor99].filter(Boolean).join('｜'))+'</div>'+
    '<div class="admin-order-columns"><div class="admin-customer-block"><div><span>電話</span><b>'+esc(o.phone)+'</b></div><div><span>'+(o.delivery==='門市自取'?'取件門市':'地址')+'</span><b>'+esc(o.delivery==='門市自取'?(o.pickupStore||o.address):o.address)+'</b></div><div><span>配送</span><b>'+esc(o.delivery)+'</b></div></div><div class="admin-product-block"><span>商品／備註</span><b>'+esc(o.items)+'</b></div></div>'+
    '<div class="admin-order-footer"><span>回傳人員：<b>'+esc(o.returnPerson||'—')+'</b></span><span>處理人：<b>'+esc(o.handler||'—')+'</b></span><span>寄出日期：<b>'+esc(o.shippedDate||'—')+'</b></span></div></div></article>';
@@ -23647,6 +23651,14 @@ function validate(data,q){
  if(!data.query||['keyword','scope','status','store','delivery','dateFrom','dateTo'].some(k=>String(data.query[k]||'')!==(k==='keyword'?String(q[k]||'').normalize('NFKC').trim():String(q[k]||'')))||!!data.query.overdue!==!!q.overdue)throw new Error('查詢條件回傳不一致，請重新查詢。');
  window.StarredOrderHistory98.syncClock99(data);
 }
+// v122.1: time-limit read-only requests; no mutation retries or automatic duplicate writes.
+function orderReadApi122(action,payload){
+ let timer;
+ return Promise.race([
+  Promise.resolve().then(()=>window.starredApi(action,payload)),
+  new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('訂單查詢逾時（25 秒）。請按「重新查詢」；若持續發生，請確認 Supabase line-api 是否正常。')),25000);})
+ ]).finally(()=>clearTimeout(timer));
+}
 async function load(kind,options={}){
  const s=state[kind];if(!s)return false;
  if(!visible(kind)&&!options.allowHidden)return false;
@@ -23666,13 +23678,13 @@ async function load(kind,options={}){
  }else paintPending(kind,'正在查詢'+scopeName(q.scope)+'…',false);
  s.promise=(async()=>{
   try{
-   const data=await window.starredApi('order_search99',{context:kind,query:request});
+   const data=await orderReadApi122('order_search99',{context:kind,query:request});
    if(seq!==s.seq||identity!==auth(kind)||key!==queryKey(kind))return false;
    validate(data,request);
    s.rows=data.orders.map(localRow);s.total=data.total;s.page=data.page;s.pageSize=data.pageSize;s.counts=data.counts;
    s.archivedCount=Number(data.archivedCount||0);s.overdueCount=Number(data.overdueCount||0);s.snapshotAt=data.snapshotAt;s.asOfDate=data.asOfDate;s.loadedAt=Date.now();s.phase='ready';
    merge(s.rows);paint(kind);return true;
-  }catch(error){if(seq===s.seq&&identity===auth(kind)){s.phase='error';s.rows=[];s.snapshotAt='';paintPending(kind,String(error?.message||error),true);}return false;}
+  }catch(error){if(seq===s.seq&&identity===auth(kind)){s.phase='error';s.rows=[];s.snapshotAt='';console.error('訂單查詢失敗',error);paintPending(kind,String(error?.message||error),true);}return false;}
   finally{if(seq===s.seq)s.promise=null;}
  })();return s.promise;
 }
@@ -23708,7 +23720,7 @@ function resetAdmin(preserveKeyword=false){
 }
 async function detail(id,context){
  const identity=auth(context);if(!identity)throw new Error('登入已過期，請重新登入。');
- const result=await window.starredApi('order_detail99',{context,orderId:String(id)});
+ const result=await orderReadApi122('order_detail99',{context,orderId:String(id)});
  if(identity!==auth(context))throw new Error('登入身分已變更，請重新開啟明細。');
  if(result?.build!==BUILD||!result.order||String(result.order.id)!==String(id))throw new Error('訂單明細回傳不完整，請重新查詢。');
  window.StarredOrderHistory98.syncClock99(result);const row=localRow(result.order);merge([row]);return row;
@@ -23735,7 +23747,7 @@ async function exportText(kind){
   let expected=null,snapshotAt='',asOfDate='',current=1;const rows=[],seen=new Set();
   for(;;){
    const request={...q,page:current,pageSize:200,...(snapshotAt?{snapshotAt,asOfDate}:{})};
-   const result=await window.starredApi('order_search99',{context:kind,query:request,exporting:true});
+   const result=await orderReadApi122('order_search99',{context:kind,query:request,exporting:true});
    if(identity!==auth(kind))throw new Error('登入身分已變更，本次不匯出。');
    validate(result,request);
    if(expected!==null&&expected!==result.total)throw new Error('匯出期間訂單筆數有異動，請重新匯出；本次不下載不完整檔案。');
@@ -23746,7 +23758,7 @@ async function exportText(kind){
   }
   if(!rows.length)throw new Error('目前條件沒有可匯出的訂單。');
   const headers=['訂單編號','訂單日期','門市','回傳人員','姓名','電話','地址','配送','商品','處理狀態','資料類型','處理人','寄出日期','備註'];
-  const data=[headers,...rows.map(o=>[o.orderNumber||o.id,orderDateValue(o),o.store,o.returnPerson,o.name,o.phone,o.address,o.delivery,o.items,backupStatusLabel(o),isCompanyOrder122(o)?'公司帳':isBackupOrder(o)?'已備份・僅文字':'一般訂單',o.handler,o.shippedDate,orderBackupNote98(o)])];
+  const data=[headers,...rows.map(o=>[o.orderNumber||o.id,orderDateValue(o),o.store,o.returnPerson,o.name,o.phone,o.address,o.delivery,o.items,backupStatusLabel(o),window.isCompanyOrder122(o)?'公司帳':isBackupOrder(o)?'已備份・僅文字':'一般訂單',o.handler,o.shippedDate,orderBackupNote98(o)])];
   let blob,extension;
   if(window.XLSX?.utils){const sheet=XLSX.utils.aoa_to_sheet(data.map(r=>r.map(v=>String(v??''))));sheet['!cols']=[24,14,22,16,14,18,40,16,45,14,20,14,14,60].map(wch=>({wch}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sheet,'訂單文字');blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});extension='xlsx';}
   else{blob=new Blob(['\ufeff'+data.map(r=>r.map(csvSafe).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});extension='csv';}
@@ -23766,7 +23778,7 @@ function mount(){
  updateOrderSelectedLabel103();
  if(el('adminOrderKeyword')){el('adminOrderKeyword').placeholder='搜尋姓名、電話、商品、訂單編號';el('adminOrderKeyword').maxLength=120;el('adminOrderKeyword').setAttribute('aria-label','搜尋目前條件的訂單');}
  const filterClearButton=root.querySelector('.order-admin-filter .compact-btn');if(filterClearButton){filterClearButton.hidden=true;filterClearButton.disabled=true;filterClearButton.classList.add('oq99-hidden-clear');}
- root.querySelector('.compact-batch-panel').insertAdjacentHTML('beforebegin','<div id="orderBatchHelp103" class="oq99-bulk-note">僅處理本頁一般訂單；備份訂單不可勾選。純查詢匯出請使用上方「匯出查詢文字」。</div>');
+ root.querySelector('.compact-batch-panel').insertAdjacentHTML('beforebegin','<div id="orderBatchHelp103" class="oq99-bulk-note">可處理本頁一般訂單及公司帳出貨單；備份訂單不可勾選。純查詢匯出請使用上方「匯出查詢文字」。</div>');
  if(el('orderBackupSection')){
   el('orderBackupSection').querySelector('.backup-table-wrap').insertAdjacentHTML('afterend','<nav id="orderBackupPager99" class="oq99-pagination" aria-label="訂單備份分頁"></nav><p id="orderBackupExportStatus99" class="oq99-export-status" role="status"></p>');
   const b=el('orderBackupSection').querySelector('.backup-export-btn');if(b){b.removeAttribute('onclick');b.dataset.oq99Export='backup';b.textContent='匯出篩選文字';}
