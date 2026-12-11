@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Frontend v122.2: company-account cascading store/address selectors; v122 API/SQL unchanged. -->
 <!-- Frontend delivery 20261203-employee-purchase-ui-v1202. Employee purchase API/SQL compatibility: v120.1. -->
 <!-- v115: own-role declaration, conflict resolution and authorized backoffice entry. Requires v115 SQL + line-api on starred-order. -->
 <!-- v114: atomic same-store shared sales, front role selection, 60/40 provisional allocation, independent payroll. Requires starred-order SQL + v114 API. -->
@@ -16155,19 +16156,33 @@ function eaShippingFields122(prefix){
   return '<div class="external-account-wide ea122-shipping-heading"><b>收件與配送資料</b><small>核准後自動同步至訂單回傳及後台訂單管理。</small></div>'+
     '<div class="field"><label for="'+prefix+'ShippingName">收件人姓名 *</label><input id="'+prefix+'ShippingName" maxlength="200" autocomplete="off"></div>'+
     '<div class="field"><label for="'+prefix+'ShippingPhone">電話 *</label><input id="'+prefix+'ShippingPhone" type="tel" maxlength="80" inputmode="tel" autocomplete="off"></div>'+
-    '<div class="field external-account-wide"><label for="'+prefix+'ShippingDelivery">配送方式 *</label><select id="'+prefix+'ShippingDelivery" onchange="eaToggleShipping122(\''+prefix+'\')"><option value="company_shipping">總公司寄出</option><option value="store_pickup">門市自取</option></select></div>'+
-    '<div id="'+prefix+'ShippingAddressFields" class="external-account-wide ea122-address-grid"><div class="field"><label for="'+prefix+'ShippingCounty">縣市 *</label><select id="'+prefix+'ShippingCounty" onchange="eaDistricts122(\''+prefix+'\')"></select></div><div class="field"><label for="'+prefix+'ShippingDistrict">行政區 *</label><select id="'+prefix+'ShippingDistrict"></select></div><div class="field external-account-wide"><label for="'+prefix+'ShippingAddress">詳細地址 *</label><input id="'+prefix+'ShippingAddress" maxlength="1860" autocomplete="off" placeholder="路段、門牌、樓層"></div></div>'+
+    '<div class="field external-account-wide"><label for="'+prefix+'ShippingDelivery">配送方式 *</label><select id="'+prefix+'ShippingDelivery"><option value="company_shipping">總公司寄出</option><option value="store_pickup">門市自取</option></select></div>'+
+    '<div id="'+prefix+'ShippingAddressFields" class="external-account-wide ea122-address-grid"><div class="field"><label for="'+prefix+'ShippingCounty">縣市 *</label><select id="'+prefix+'ShippingCounty"></select></div><div class="field"><label for="'+prefix+'ShippingDistrict">行政區 *</label><select id="'+prefix+'ShippingDistrict"></select></div><div class="field external-account-wide"><label for="'+prefix+'ShippingAddress">詳細地址 *</label><input id="'+prefix+'ShippingAddress" maxlength="1860" autocomplete="off" placeholder="路段、門牌、樓層"></div></div>'+
     '<div id="'+prefix+'ShippingPickupFields" class="field external-account-wide" hidden><label for="'+prefix+'ShippingPickup">取件區域／門市 *</label><select id="'+prefix+'ShippingPickup"></select></div>';
 }
 function eaMountShipping122(prefix){
-  if(eaEl(prefix+'ShippingName'))return;
-  var note=eaEl(prefix+'Note');if(!note)return;
-  note.closest('.field').insertAdjacentHTML('beforebegin',eaShippingFields122(prefix));
-  eaFillShipping122(prefix,null);
+  var existed=Boolean(eaEl(prefix+'ShippingName'));
+  if(!existed){var note=eaEl(prefix+'Note');if(!note)return;note.closest('.field').insertAdjacentHTML('beforebegin',eaShippingFields122(prefix));}
+  // Bind to the actual select elements (including dynamically created edit forms).
+  var county=eaEl(prefix+'ShippingCounty'),delivery=eaEl(prefix+'ShippingDelivery');
+  eaBindSelect1222(county,function(){eaDistricts122(prefix);});
+  eaBindSelect1222(delivery,function(){eaToggleShipping122(prefix);});
+  if(!existed)eaFillShipping122(prefix,null);
 }
+// v122.2: use native input/change listeners, with one refresh per actual value change.
+function eaBindSelect1222(select,handler){
+  if(!select||select.dataset.ea1222Bound==='1')return;
+  select.removeAttribute('onchange');select.dataset.ea1222Bound='1';
+  var changed=function(){var current=String(select.value||'');if(select.dataset.ea1222Value===current)return;select.dataset.ea1222Value=current;handler();};
+  select.dataset.ea1222Value=String(select.value||'');
+  select.addEventListener('input',changed);select.addEventListener('change',changed);
+}
+function eaSyncSelect1222(select){if(select)select.dataset.ea1222Value=String(select.value||'');}
+function eaCountyKey1222(value){var text=String(value||'').trim();return text.replace(/^台/,'臺');}
 function eaDistricts122(prefix,value){
   var county=eaEl(prefix+'ShippingCounty'),district=eaEl(prefix+'ShippingDistrict');if(!county||!district)return;
-  var list=taiwanAddressData[county.value]||[];
+  var list=taiwanAddressData[eaCountyKey1222(county.value)]||[];
+  eaSyncSelect1222(county);
   district.innerHTML='<option value="">'+(county.value?'請選擇行政區':'請先選擇縣市')+'</option>'+list.map(function(name){return '<option value="'+eaEsc(name)+'">'+eaEsc(name)+'</option>'}).join('');
   if(value&&!list.includes(value)){var opt=document.createElement('option');opt.value=value;opt.textContent=value;district.appendChild(opt)}
   district.value=value||'';
@@ -16191,11 +16206,12 @@ function eaFillShipping122(prefix,item){
   if(!eaEl(prefix+'ShippingName'))return;
   var data=item||{},county=eaEl(prefix+'ShippingCounty');
   var list=Object.keys(taiwanAddressData);county.innerHTML='<option value="">請選擇縣市</option>'+list.map(function(name){return '<option value="'+eaEsc(name)+'">'+eaEsc(name)+'</option>'}).join('');
-  if(data.shippingCounty&&!list.includes(data.shippingCounty)){var opt=document.createElement('option');opt.value=data.shippingCounty;opt.textContent=data.shippingCounty;county.appendChild(opt)}
-  county.value=data.shippingCounty||'';eaDistricts122(prefix,data.shippingDistrict||'');
+  var countyValue=eaCountyKey1222(data.shippingCounty);
+  if(countyValue&&!list.includes(countyValue)){var opt=document.createElement('option');opt.value=countyValue;opt.textContent=countyValue;county.appendChild(opt)}
+  county.value=countyValue;eaDistricts122(prefix,data.shippingDistrict||'');
   eaEl(prefix+'ShippingName').value=data.shippingCustomerName||'';eaEl(prefix+'ShippingPhone').value=data.shippingCustomerPhone||'';
   eaEl(prefix+'ShippingDelivery').value=data.shippingDeliveryMethod||'company_shipping';eaEl(prefix+'ShippingAddress').value=data.shippingAddressDetail||'';
-  eaPickupStores122(prefix,data);eaToggleShipping122(prefix);
+  eaPickupStores122(prefix,data);eaSyncSelect1222(eaEl(prefix+'ShippingDelivery'));eaToggleShipping122(prefix);
 }
 function eaShippingPayload122(prefix,item){
   var read=function(suffix){return String(eaEl(prefix+suffix)?.value||'').trim()};
@@ -16229,20 +16245,30 @@ function eaNotePhotoFields116(prefix){
     '<div class="field external-account-wide"><label for="'+prefix+'PhotoFiles">購買清單／相關照片（最多 5 張）</label><input id="'+prefix+'PhotoFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple onchange="previewExternalAccountPhotos116(event,\''+prefix+'\')"><div class="note">可拍照或選取照片，送出前會自動壓縮。未填商品說明時，請提供購買清單照片。</div><div id="'+prefix+'PhotoPreview" class="ea116-photo-preview" aria-live="polite"></div></div>';
 }
 function eaStoreText116(store){return [store.name||store.storeName,store.floor||store.storeFloor].filter(Boolean).join(' / ')}
+function eaStoreName1222(store){return String(store?.name||store?.storeName||'').trim()||'未命名門市';}
 function eaFillStores116(prefix,item){
   var select=eaEl(prefix+'Store');if(!select)return;
   var region=eaEl(prefix+'StoreRegion');
-  if(!region){select.closest('.field').insertAdjacentHTML('beforebegin','<div class="field external-account-wide"><label for="'+prefix+'StoreRegion">區域</label><select id="'+prefix+'StoreRegion" onchange="eaChangeStoreRegion122(\''+prefix+'\')"><option value="">全部區域</option><option value="north">北區</option><option value="central">中區</option><option value="south">南區</option><option value="east">東區／離島</option><option value="other">其他</option></select></div>');region=eaEl(prefix+'StoreRegion');
-    select.addEventListener('change',function(){var selected=ea116.stores.find(function(store){return String(store.id)===select.value});if(selected&&Array.from(region.options).some(function(opt){return opt.value===String(selected.region||'')}))region.value=String(selected.region||'')});}
+  if(!region){select.closest('.field').insertAdjacentHTML('beforebegin','<div class="field external-account-wide"><label for="'+prefix+'StoreRegion">區域</label><select id="'+prefix+'StoreRegion"><option value="">全部區域</option><option value="north">北區</option><option value="central">中區</option><option value="south">南區</option><option value="east">東區／離島</option><option value="other">其他</option></select></div>');region=eaEl(prefix+'StoreRegion');}
+  eaBindSelect1222(region,function(){eaChangeStoreRegion122(prefix);});
+  eaBindSelect1222(select,function(){
+    var selected=ea116.stores.find(function(store){return String(store.id)===select.value});
+    if(selected&&Array.from(region.options).some(function(opt){return opt.value===String(selected.region||'')})){
+      var nextRegion=String(selected.region||'');
+      if(region.value!==nextRegion){region.value=nextRegion;eaFillStores116(prefix);}
+    }
+  });
   var value=item?String(item.storeId||''):String(select.value||'');
   var rows=ea116.stores.filter(function(store){return store&&store.id&&store.is_enabled!==false});
   if(item){var selected=rows.find(function(store){return String(store.id)===value});region.value=String(selected?.region||item.storeRegion||'');}
-  var names={north:'北區',central:'中區',south:'南區',east:'東區',other:'其他'};var rank={north:0,central:1,south:2,east:3,other:4};
+  var rank={north:0,central:1,south:2,east:3,other:4};
   rows.sort(function(a,b){return (rank[a.region]??9)-(rank[b.region]??9)||Number(a.sort_order||0)-Number(b.sort_order||0)||eaStoreText116(a).localeCompare(eaStoreText116(b),'zh-Hant')});
-  var filtered=rows.filter(function(store){return !region.value||String(store.region||'')===region.value||String(store.id)===value});
-  select.innerHTML='<option value="">'+(ea116.ready?'請選擇當班門市':'門市資料尚未就緒')+'</option>'+filtered.map(function(store){var area=names[store.region]||store.region||'';return '<option value="'+eaEsc(store.id)+'">'+eaEsc((area?'['+area+'] ':'')+eaStoreText116(store))+'</option>'}).join('');
-  if(item&&value&&!rows.some(function(store){return String(store.id)===value})){var option=document.createElement('option');option.value=value;option.textContent=(eaStoreText116(item)||'原紀錄門市')+'（原紀錄）';select.appendChild(option);}
-  if(Array.from(select.options).some(function(option){return option.value===value}))select.value=value;
+  // The selected area is a strict filter; show names only, retain real store IDs.
+  var filtered=rows.filter(function(store){return !region.value||String(store.region||'')===region.value;});
+  select.innerHTML='<option value="">'+(!ea116.ready?'門市資料尚未就緒':filtered.length?'請選擇當班門市':'此區域目前沒有營業門市')+'</option>'+filtered.map(function(store){return '<option value="'+eaEsc(store.id)+'">'+eaEsc(eaStoreName1222(store))+'</option>'}).join('');
+  if(item&&value&&!rows.some(function(store){return String(store.id)===value})){var option=document.createElement('option');option.value=value;option.textContent=eaStoreName1222(item)+'（原紀錄）';select.appendChild(option);}
+  select.value=Array.from(select.options).some(function(option){return option.value===value})?value:'';
+  eaSyncSelect1222(region);eaSyncSelect1222(select);
 }
 function eaChangeStoreRegion122(prefix){var select=eaEl(prefix+'Store');if(select)select.value='';eaFillStores116(prefix);}
 function eaFillExtraFields116(prefix,item){
@@ -26168,6 +26194,10 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
 .company-order-mark122{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;background:#c5222b!important;color:#fff!important;border:1px solid #a91620;border-radius:5px;padding:3px 7px;font-weight:750;font-size:14px;line-height:1.25;white-space:nowrap;letter-spacing:.03em}
 .ea122-shipping-heading{border-top:1px solid #d7d7db;padding-top:13px;margin-top:4px;display:flex;flex-direction:column;gap:3px}.ea122-shipping-heading b{font-size:15px}.ea122-shipping-heading small{color:#696970;font-size:13px}.ea122-address-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ea122-address-grid[hidden],[id$="ShippingPickupFields"][hidden]{display:none!important}.ea122-address-grid .external-account-wide{grid-column:1/-1}.ea122-record{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:7px 0;font-size:13px;overflow-wrap:anywhere}.ea122-record small{display:block;width:100%;color:#5f5f65}.ea122-record b{font-size:13px}.order-mobile-headline .company-order-mark122{margin:0 2px}.admin-customer-head .company-order-mark122{margin:0 2px}
 @media(max-width:420px){.ea122-address-grid{gap:8px}.company-order-mark122{font-size:13px;padding:3px 6px}}
+/* v122.2: address detail spans both city/district columns on mobile and desktop. */
+.ea122-address-grid>.field{min-width:0!important}
+.ea122-address-grid>.field:last-child{grid-column:1/-1!important;width:100%!important}
+.ea122-address-grid>.field>input,.ea122-address-grid>.field>select{box-sizing:border-box!important;width:100%!important;min-width:0!important}
 </style>
 <style id="company-account-v116-style">
 /* Company-account form only. The rest of the site retains the uploaded layout. */
