@@ -7488,8 +7488,9 @@ function renderOrderCards(options={}){
     $('orderCardList').innerHTML=pageList.length?pageList.map(o=>{
       const archived=isBackupOrder(o), shipped=isOrderShipped(o), st=String(o.status||'pending');
       const isOwner=!archived&&canCurrentLineUserOwnOrder(o);
-      const canEdit=isOwner&&(st==='pending'||st==='change_request');
-      const canRequest=isOwner&&st==='processing';
+      const company122=isCompanyOrder122(o);
+      const canEdit=isOwner&&!company122&&(st==='pending'||st==='change_request');
+      const canRequest=isOwner&&!company122&&st==='processing';
       const updated=esc111(orderLastUpdatedValue(o)||'—');
       const dateText=esc111(orderDateValue(o)||'—');
       const photoCount=archived?0:getOrderPhotoKeys(o).length;
@@ -7507,7 +7508,7 @@ function renderOrderCards(options={}){
       return `<article class="order-card${archived?' order-text-only98':''}" data-order-id="${esc111(String(o.id||''))}">
         <button class="order-card-summary" onclick="toggleOrderCard(this)">
           <div class="sent-summary-main">
-            <div class="order-mobile-headline"><b>${name}</b>${o.delivery==='門市自取'?'<span class="pickup-mark112" title="此筆訂單由門市取貨">★ 門市取貨</span>':''}<span class="order-mobile-order-no">${orderNo}</span></div>
+            <div class="order-mobile-headline"><b>${name}</b>${companyOrderMark122(o)}${o.delivery==='門市自取'?'<span class="pickup-mark112" title="此筆訂單由門市取貨">★ 門市取貨</span>':''}<span class="order-mobile-order-no">${orderNo}</span></div>
             <small class="order-mobile-updated">最後更新：${updated}</small>
             ${archived?'<small class="order-archive-label98">已備份・文字紀錄</small>':''}
           </div>
@@ -7536,7 +7537,7 @@ function renderOrderCards(options={}){
               ${canEdit?`<button type="button" class="front-order-edit-btn" onclick="event.stopPropagation();openOrderEdit('${o.id}','front')">${st==='change_request'?'編輯申請內容':'修改這筆訂單'}</button>`:''}
             </div>
           </div>
-          ${archived?'<div class="order-archive-note98">已移至訂單備份，仍可查詢完整文字資料；不顯示照片，僅供查閱。</div>':st==='change_request'?'<div class="front-order-edit-note">此訂單的更改申請已送出；後台可查看編輯前、編輯後資料，確認申請後會回到處理中。</div>':canRequest?'<div class="front-order-edit-note">此訂單正在處理中；按「編輯／更改申請」完成編輯後，再送出更改申請。</div>':(!canEdit?`<div class="front-order-edit-note">${shipped?'此訂單已寄出，前台不可再修改。':'只有原回傳人員可以從此頁修改這筆訂單。'}</div>`:'')}
+          ${archived?'<div class="order-archive-note98">已移至訂單備份，仍可查詢完整文字資料；不顯示照片，僅供查閱。</div>':st==='change_request'?'<div class="front-order-edit-note">此訂單的更改申請已送出；後台可查看編輯前、編輯後資料，確認申請後會回到處理中。</div>':canRequest?'<div class="front-order-edit-note">此訂單正在處理中；按「編輯／更改申請」完成編輯後，再送出更改申請。</div>':(!canEdit?`<div class="front-order-edit-note">${company122?'公司帳出貨單，請從公司帳原紀錄修改；出貨狀態由後台處理。':shipped?'此訂單已寄出，前台不可再修改。':'只有原回傳人員可以從此頁修改這筆訂單。'}</div>`:'')}
         </div>
       </article>`;
     }).join(''):'<div class="empty">此日期區間沒有訂單資料</div>';
@@ -8234,6 +8235,7 @@ function bindOrderEditDirtyTracking(){
 }
 async function openOrderEdit(id,source="admin"){
  const o=orders.find(x=>String(x.id)===String(id));if(!o)return;
+ if(isCompanyOrder122(o)){showOrderAction("公司帳出貨單","請從公司帳原紀錄修改，後台可正常處理出貨狀態。");return}
  if(isBackupOrder(o)){showOrderAction("文字備份","此筆訂單已備份，僅供查閱文字資料。");return}
  const frontStatus=String(o.status||"pending");
  if(source==="front"&&(!canCurrentLineUserOwnOrder(o)||!["pending","processing","change_request"].includes(frontStatus))){
@@ -9093,7 +9095,7 @@ function cloudOrderToLocal(o){
  const photoKeys=textOnly?[]:normalizeOrderPhotoKeys(cloudPhotoItems,o.photo_urls,o.photoUrls,o.order_photos,o.photo_list,o.photos,o.photo_url);
  const photoItems=cloudPhotoItems.length?cloudPhotoItems:photoKeys.map(src=>({src,storagePath:'',isNew:false}));
  return{
-  detailLoaded99:o.detail_loaded99===true,storeFloor99:String(o.store?.floor||""),id:String(o.id),orderNumber:String(o.order_number||""),photoItems,photoKeys:[...photoKeys],photoUrls:[...photoKeys],photoKey:String(photoKeys[0]||""),photoUrl:String(photoKeys[0]||""),
+  companyAccountOrder122:Boolean(o.external_account_id)||/-CA$/.test(String(o.order_number||"")),detailLoaded99:o.detail_loaded99===true,storeFloor99:String(o.store?.floor||""),id:String(o.id),orderNumber:String(o.order_number||""),photoItems,photoKeys:[...photoKeys],photoUrls:[...photoKeys],photoKey:String(photoKeys[0]||""),photoUrl:String(photoKeys[0]||""),
   returnPerson:String(o.return_person||""),createdByLineId:String(o.creator_line_user_id||""),store:String(o.store?.name||""),
   storeId:String(o.store_id||""),name:String(o.customer_name||""),phone:String(o.customer_phone||""),
   address:String(o.customer_address||""),delivery:pickup?"門市自取":"總公司寄出",
@@ -16094,7 +16096,7 @@ function eaMoney(value){var amount=Number(value||0);if(!Number.isFinite(amount))
 function eaDateTime(value){if(!value)return '—';try{return new Date(value).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})}catch(_){return String(value)}}
 function eaIdentity(){var profile=typeof getCurrentLineUser==='function'?getCurrentLineUser():null;var verified=window.starredVerifiedLineUser||{};return {id:String((profile&&profile.id)||verified.lineUserId||''),name:String(verified.employeeName||(profile&&(profile.employeeName||profile.name))||verified.lineDisplayName||(profile&&profile.displayName)||'LINE 使用者')}}
 // v116: Company-account details, local photo drafts and explicit schema capability.
-var ea116={build:'20261120-company-account-v116',ready:false,stores:[],photos:{},ownIdentity:'',loadSeq:0};
+var ea116={build:'20261210-company-account-shipping-v122',ready:false,stores:[],photos:{},ownIdentity:'',loadSeq:0};
 var eaDiscountLabels116={70:'7 折',75:'75 折',80:'8 折',85:'85 折',90:'9 折',100:'無'};
 function eaPrefix116(prefix){return ['externalAccount','externalAccountOwnEdit','externalAccountEdit'].indexOf(prefix)!==-1}
 function eaStatusId116(prefix){return prefix==='externalAccount'?'externalAccountFormStatus':prefix+'Status'}
@@ -16108,11 +16110,11 @@ function eaResetIdentity116(identity){
   ea116.ownIdentity=identity.id;eaOwnData=[];ea116.ready=false;ea116.ownEditItem=null;ea116.adminEditItem=null;
   eaAdminState.rows=[];eaAdminState.people=[];eaAdminState.summary={};eaAdminState.total=0;
   ['externalAccount','externalAccountOwnEdit','externalAccountEdit'].forEach(function(prefix){
-    ['Id','Amount','Note','LastFive','Store','Discount'].forEach(function(suffix){var input=eaEl(prefix+suffix);if(input)input.value=''});
+    ['Id','Amount','Note','LastFive','Store','StoreRegion','Discount'].forEach(function(suffix){var input=eaEl(prefix+suffix);if(input)input.value=''});
     var date=eaEl(prefix+'Date');if(date)date.value=eaToday();
     document.querySelectorAll('input[name="'+prefix+'PurchaseType"]').forEach(function(input){input.checked=false});
     var modal=eaEl(prefix+'Modal');if(modal)modal.hidden=true;
-    eaResetPhotos116(prefix);eaSyncForm116(prefix);
+    eaResetPhotos116(prefix);eaFillShipping122(prefix,null);eaSyncForm116(prefix);
   });
   closeExternalAccountPhoto116();document.body.style.overflow='';
   if(eaEl('externalAccountCurrentUser'))eaEl('externalAccountCurrentUser').textContent=identity.name;
@@ -16136,6 +16138,7 @@ function eaApplyCapabilities116(result){
   ea116.ready=Boolean(result&&result.companyAccountBuild116===ea116.build&&result.companyAccountReady116===true&&Array.isArray(result.stores));
   ea116.stores=Array.isArray(result&&result.stores)?result.stores.slice():[];
   eaFillStores116('externalAccount');
+  eaMountShipping122('externalAccount');eaPickupStores122('externalAccount');
   ['externalAccount','externalAccountOwnEdit','externalAccountEdit'].forEach(eaSyncForm116);
 }
 function eaSyncForm116(prefix){
@@ -16144,6 +16147,71 @@ function eaSyncForm116(prefix){
   var root=prefix==='externalAccount'?eaEl('externalAccountPage')&&eaEl('externalAccountPage').querySelector('.external-account-entry-card'):eaEl(prefix+'Modal');
   if(root)root.querySelectorAll('input,select,textarea,[data-ea116-remove]').forEach(function(input){input.disabled=state.saving||((input.type==='file'||input.hasAttribute('data-ea116-remove'))&&state.processing)});
 }
+// v122 shipping fields, matching the ordinary order recipient and delivery layout.
+function eaShippingFields122(prefix){
+  return '<div class="external-account-wide ea122-shipping-heading"><b>收件與配送資料</b><small>核准後自動同步至訂單回傳及後台訂單管理。</small></div>'+
+    '<div class="field"><label for="'+prefix+'ShippingName">收件人姓名 *</label><input id="'+prefix+'ShippingName" maxlength="200" autocomplete="off"></div>'+
+    '<div class="field"><label for="'+prefix+'ShippingPhone">電話 *</label><input id="'+prefix+'ShippingPhone" type="tel" maxlength="80" inputmode="tel" autocomplete="off"></div>'+
+    '<div class="field external-account-wide"><label for="'+prefix+'ShippingDelivery">配送方式 *</label><select id="'+prefix+'ShippingDelivery" onchange="eaToggleShipping122(\''+prefix+'\')"><option value="company_shipping">總公司寄出</option><option value="store_pickup">門市自取</option></select></div>'+
+    '<div id="'+prefix+'ShippingAddressFields" class="external-account-wide ea122-address-grid"><div class="field"><label for="'+prefix+'ShippingCounty">縣市 *</label><select id="'+prefix+'ShippingCounty" onchange="eaDistricts122(\''+prefix+'\')"></select></div><div class="field"><label for="'+prefix+'ShippingDistrict">行政區 *</label><select id="'+prefix+'ShippingDistrict"></select></div><div class="field external-account-wide"><label for="'+prefix+'ShippingAddress">詳細地址 *</label><input id="'+prefix+'ShippingAddress" maxlength="1860" autocomplete="off" placeholder="路段、門牌、樓層"></div></div>'+
+    '<div id="'+prefix+'ShippingPickupFields" class="field external-account-wide" hidden><label for="'+prefix+'ShippingPickup">取件區域／門市 *</label><select id="'+prefix+'ShippingPickup"></select></div>';
+}
+function eaMountShipping122(prefix){
+  if(eaEl(prefix+'ShippingName'))return;
+  var note=eaEl(prefix+'Note');if(!note)return;
+  note.closest('.field').insertAdjacentHTML('beforebegin',eaShippingFields122(prefix));
+  eaFillShipping122(prefix,null);
+}
+function eaDistricts122(prefix,value){
+  var county=eaEl(prefix+'ShippingCounty'),district=eaEl(prefix+'ShippingDistrict');if(!county||!district)return;
+  var list=taiwanAddressData[county.value]||[];
+  district.innerHTML='<option value="">'+(county.value?'請選擇行政區':'請先選擇縣市')+'</option>'+list.map(function(name){return '<option value="'+eaEsc(name)+'">'+eaEsc(name)+'</option>'}).join('');
+  if(value&&!list.includes(value)){var opt=document.createElement('option');opt.value=value;opt.textContent=value;district.appendChild(opt)}
+  district.value=value||'';
+}
+function eaPickupStores122(prefix,item){
+  var select=eaEl(prefix+'ShippingPickup');if(!select)return;
+  var selected=item?String(item.shippingPickupStoreId||''):select.value;
+  var regions={north:'北區',central:'中區',south:'南區',east:'東區／離島',other:'其他'};
+  var rank={north:0,central:1,south:2,east:3,other:4};
+  var rows=ea116.stores.filter(function(store){return store&&store.id&&store.is_enabled!==false}).slice().sort(function(a,b){return (rank[a.region]??9)-(rank[b.region]??9)||Number(a.sort_order||0)-Number(b.sort_order||0)||eaStoreText116(a).localeCompare(eaStoreText116(b),'zh-Hant')});
+  select.innerHTML='<option value="">請選擇取件門市</option>'+rows.map(function(store){return '<option value="'+eaEsc(store.id)+'">'+eaEsc((regions[store.region]||store.region||'')+'｜'+eaStoreText116(store))+'</option>'}).join('');
+  if(selected&&!rows.some(function(s){return String(s.id)===selected})&&item){var opt=document.createElement('option');opt.value=selected;opt.textContent=(item.shippingPickupStoreName||'原取件門市')+'（原紀錄）';select.appendChild(opt)}
+  select.value=selected||'';
+}
+function eaToggleShipping122(prefix){
+  var pickup=eaEl(prefix+'ShippingDelivery')?.value==='store_pickup';
+  var address=eaEl(prefix+'ShippingAddressFields'),store=eaEl(prefix+'ShippingPickupFields');
+  if(address)address.hidden=pickup;if(store)store.hidden=!pickup;
+}
+function eaFillShipping122(prefix,item){
+  if(!eaEl(prefix+'ShippingName'))return;
+  var data=item||{},county=eaEl(prefix+'ShippingCounty');
+  var list=Object.keys(taiwanAddressData);county.innerHTML='<option value="">請選擇縣市</option>'+list.map(function(name){return '<option value="'+eaEsc(name)+'">'+eaEsc(name)+'</option>'}).join('');
+  if(data.shippingCounty&&!list.includes(data.shippingCounty)){var opt=document.createElement('option');opt.value=data.shippingCounty;opt.textContent=data.shippingCounty;county.appendChild(opt)}
+  county.value=data.shippingCounty||'';eaDistricts122(prefix,data.shippingDistrict||'');
+  eaEl(prefix+'ShippingName').value=data.shippingCustomerName||'';eaEl(prefix+'ShippingPhone').value=data.shippingCustomerPhone||'';
+  eaEl(prefix+'ShippingDelivery').value=data.shippingDeliveryMethod||'company_shipping';eaEl(prefix+'ShippingAddress').value=data.shippingAddressDetail||'';
+  eaPickupStores122(prefix,data);eaToggleShipping122(prefix);
+}
+function eaShippingPayload122(prefix,item){
+  var read=function(suffix){return String(eaEl(prefix+suffix)?.value||'').trim()};
+  var name=read('ShippingName'),phone=read('ShippingPhone'),delivery=read('ShippingDelivery'),county=read('ShippingCounty'),district=read('ShippingDistrict'),address=read('ShippingAddress'),pickup=read('ShippingPickup');
+  if(prefix==='externalAccountEdit'&&item?.status==='approved'&&!item.shippingOrderId&&!name&&!phone&&!county&&!district&&!address&&!pickup)return {};
+  if(!name||!phone)throw new Error('請填寫收件人姓名及電話。');
+  if(delivery==='store_pickup'){if(!pickup)throw new Error('請選擇取件門市。');county='';district='';address=''}
+  else {if(!county||!district||!address)throw new Error('請填寫縣市、行政區及詳細地址。');pickup=''}
+  return {shippingCustomerName:name,shippingCustomerPhone:phone,shippingDeliveryMethod:delivery,shippingCounty:county,shippingDistrict:district,shippingAddressDetail:address,shippingPickupStoreId:pickup};
+}
+function eaShippingDetails122(item){
+  if(!item.shippingCustomerName&&!item.shippingOrderNumber)return item.status==='pending'?'<div class="ea122-record"><b>出貨資料尚未補齊，請先編輯再核准。</b></div>':'';
+  var delivery=item.shippingDeliveryMethod==='store_pickup'?'門市自取':'總公司寄出';
+  var address=item.shippingDeliveryMethod==='store_pickup'?item.shippingPickupStoreName:[item.shippingCounty,item.shippingDistrict,item.shippingAddressDetail].filter(Boolean).join('');
+  return '<div class="ea122-record"><span class="company-order-mark122">公司帳</span> '+(item.shippingOrderNumber?'<b>出貨單號：'+eaEsc(item.shippingOrderNumber)+'</b>':'<b>核准後建立出貨單</b>')+'<small>收件：'+eaEsc(item.shippingCustomerName||'—')+'｜'+eaEsc(item.shippingCustomerPhone||'—')+'</small><small>'+eaEsc(delivery)+'｜'+eaEsc(address||'—')+'</small></div>';
+}
+function isCompanyOrder122(o){return Boolean(o?.companyAccountOrder122)||/-CA$/.test(String(o?.orderNumber||''))}
+function companyOrderMark122(o){return isCompanyOrder122(o)?'<span class="company-order-mark122" title="公司帳核准後同步的出貨訂單">公司帳</span>':''}
+
 function eaTypeFields116(prefix){
   if(prefix==='externalAccountOwnEdit')return '<div class="field external-account-wide"><label for="'+prefix+'PurchaseTypeLabel">交易類型</label><input id="'+prefix+'PurchaseTypeLabel" readonly><input id="'+prefix+'PurchaseTypeCustomer" type="radio" name="'+prefix+'PurchaseType" value="customer_order" hidden><input id="'+prefix+'PurchaseTypeEmployee" type="radio" name="'+prefix+'PurchaseType" value="employee_purchase" hidden></div>';
   return '<fieldset class="ea116-type-choice external-account-wide"><legend>交易類型 *</legend><div>'+
@@ -16161,16 +16229,20 @@ function eaNotePhotoFields116(prefix){
 function eaStoreText116(store){return [store.name||store.storeName,store.floor||store.storeFloor].filter(Boolean).join(' / ')}
 function eaFillStores116(prefix,item){
   var select=eaEl(prefix+'Store');if(!select)return;
+  var region=eaEl(prefix+'StoreRegion');
+  if(!region){select.closest('.field').insertAdjacentHTML('beforebegin','<div class="field external-account-wide"><label for="'+prefix+'StoreRegion">區域</label><select id="'+prefix+'StoreRegion" onchange="eaChangeStoreRegion122(\''+prefix+'\')"><option value="">全部區域</option><option value="north">北區</option><option value="central">中區</option><option value="south">南區</option><option value="east">東區／離島</option><option value="other">其他</option></select></div>');region=eaEl(prefix+'StoreRegion');
+    select.addEventListener('change',function(){var selected=ea116.stores.find(function(store){return String(store.id)===select.value});if(selected&&Array.from(region.options).some(function(opt){return opt.value===String(selected.region||'')}))region.value=String(selected.region||'')});}
   var value=item?String(item.storeId||''):String(select.value||'');
   var rows=ea116.stores.filter(function(store){return store&&store.id&&store.is_enabled!==false});
-  var names={north:'北區',central:'中區',south:'南區',east:'東區',other:'其他'};
-  rows.sort(function(a,b){return String(a.region||'').localeCompare(String(b.region||''))||Number(a.sort_order||0)-Number(b.sort_order||0)||eaStoreText116(a).localeCompare(eaStoreText116(b),'zh-Hant')});
-  select.innerHTML='<option value="">'+(ea116.ready?'請選擇當班門市':'門市資料尚未就緒')+'</option>'+rows.map(function(store){var region=names[store.region]||store.region||'';return '<option value="'+eaEsc(store.id)+'">'+eaEsc((region?'['+region+'] ':'')+eaStoreText116(store))+'</option>'}).join('');
-  if(item&&value&&!rows.some(function(store){return String(store.id)===value})){
-    var option=document.createElement('option');option.value=value;option.textContent=(eaStoreText116(item)||'原紀錄門市')+'（原紀錄）';select.appendChild(option);
-  }
+  if(item){var selected=rows.find(function(store){return String(store.id)===value});region.value=String(selected?.region||item.storeRegion||'');}
+  var names={north:'北區',central:'中區',south:'南區',east:'東區',other:'其他'};var rank={north:0,central:1,south:2,east:3,other:4};
+  rows.sort(function(a,b){return (rank[a.region]??9)-(rank[b.region]??9)||Number(a.sort_order||0)-Number(b.sort_order||0)||eaStoreText116(a).localeCompare(eaStoreText116(b),'zh-Hant')});
+  var filtered=rows.filter(function(store){return !region.value||String(store.region||'')===region.value||String(store.id)===value});
+  select.innerHTML='<option value="">'+(ea116.ready?'請選擇當班門市':'門市資料尚未就緒')+'</option>'+filtered.map(function(store){var area=names[store.region]||store.region||'';return '<option value="'+eaEsc(store.id)+'">'+eaEsc((area?'['+area+'] ':'')+eaStoreText116(store))+'</option>'}).join('');
+  if(item&&value&&!rows.some(function(store){return String(store.id)===value})){var option=document.createElement('option');option.value=value;option.textContent=(eaStoreText116(item)||'原紀錄門市')+'（原紀錄）';select.appendChild(option);}
   if(Array.from(select.options).some(function(option){return option.value===value}))select.value=value;
 }
+function eaChangeStoreRegion122(prefix){var select=eaEl(prefix+'Store');if(select)select.value='';eaFillStores116(prefix);}
 function eaFillExtraFields116(prefix,item){
   document.querySelectorAll('input[name="'+prefix+'PurchaseType"]').forEach(function(input){input.checked=input.value===String(item&&item.purchaseType||'')});
   var typeLabel=eaEl(prefix+'PurchaseTypeLabel');if(typeLabel)typeLabel.value=item&&item.purchaseType==='employee_purchase'?'原公司帳員購（歷史紀錄）':item&&item.purchaseType==='customer_order'?'客訂':'舊紀錄未填寫';
@@ -16178,6 +16250,7 @@ function eaFillExtraFields116(prefix,item){
   if(eaEl(prefix+'Discount'))eaEl(prefix+'Discount').value=item&&item.discountPercent!=null?String(item.discountPercent):'';
   if(eaEl(prefix+'LastFive'))eaEl(prefix+'LastFive').value=String(item&&item.remittanceLastFive||'');
   eaResetPhotos116(prefix,item);
+  eaMountShipping122(prefix);eaFillShipping122(prefix,item);
   var hint=eaEl(prefix+'LegacyHint');if(hint)hint.hidden=Boolean(item&&item.purchaseType);
   eaSyncForm116(prefix);
 }
@@ -16240,7 +16313,7 @@ function eaExtraPayload116(prefix,note,item){
   if(!/^[0-9]{5}$/.test(lastFive))throw new Error('匯款後五碼請填寫 5 位數字，包含開頭的 0。');
   if(!note&&!state.kept.length&&!state.pending.length)throw new Error('請填寫購買商品，或上傳購買清單照片，至少提供一項。');
   if(state.kept.length+state.pending.length>5)throw new Error('照片最多 5 張。');
-  return {purchaseType:type,storeId:store,discountPercent:Number(discount),remittanceLastFive:lastFive,photoDataList:state.pending.slice(),keepPhotoPaths:state.kept.map(function(photo){return photo.path})};
+  return Object.assign({purchaseType:type,storeId:store,discountPercent:Number(discount),remittanceLastFive:lastFive,photoDataList:state.pending.slice(),keepPhotoPaths:state.kept.map(function(photo){return photo.path})},eaShippingPayload122(prefix,item));
 }
 function eaValidateBase116(payload){
   var date=payload.transactionDate;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date||date>eaToday())throw new Error('請選擇正確的交易日期，日期不可晚於今天。');
@@ -16255,7 +16328,7 @@ function eaDetailsText116(item){
   if(item.remittanceLastFive)rows.push('匯款後五碼：'+String(item.remittanceLastFive));
   return rows;
 }
-function eaDetailsHtml116(item){return '<div class="ea116-record-details">'+eaDetailsText116(item).map(function(value){return '<span>'+eaEsc(value)+'</span>'}).join('')+'</div>'}
+function eaDetailsHtml116(item){return '<div class="ea116-record-details">'+eaDetailsText116(item).map(function(value){return '<span>'+eaEsc(value)+'</span>'}).join('')+'</div>'+eaShippingDetails122(item)}
 function eaPhotosHtml116(item){
   var photos=eaItemPhotos116(item);if(!photos.length)return '';
   return '<div class="ea116-record-photos"><span>照片 '+photos.length+' 張</span>'+photos.map(function(photo,index){return photo.url?'<a href="'+eaEsc(photo.url)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">查看 '+(index+1)+'</a>':'<span class="ea116-photo-warning">第 '+(index+1)+' 張暫時無法開啟，請重新整理</span>'}).join('')+'</div>';
@@ -16322,7 +16395,7 @@ async function submitExternalAccountTransaction(){
     ['Amount','Note','LastFive'].forEach(function(suffix){if(eaEl(prefix+suffix))eaEl(prefix+suffix).value=''});
     document.querySelectorAll('input[name="'+prefix+'PurchaseType"]').forEach(function(input){input.checked=false});
     if(eaEl(prefix+'Discount'))eaEl(prefix+'Discount').value='';
-    eaResetPhotos116(prefix);
+    eaResetPhotos116(prefix);eaFillShipping122(prefix,null);
     if(eaEl('externalAccountOwnMonth')&&result.transaction.payrollMonth)eaEl('externalAccountOwnMonth').value=result.transaction.payrollMonth;
     var refreshed=await loadExternalAccountData();
     if(identity===eaIdentity().id)eaSetStatus('externalAccountFormStatus',eaSaveMessage116(result,refreshed?'公司帳交易已送出，等待後台核准。':'公司帳交易已送出，但清單重新整理未完成。請重新整理紀錄，無須重複送出。'),result.auditWarning||!refreshed?'working':'success');
@@ -16444,7 +16517,7 @@ function reloadExternalAccountAdminReport(){eaAdminState.page=1;loadExternalAcco
 function goExternalAccountAdminPage(page){var totalPages=Math.max(1,Math.ceil(Number(eaAdminState.total||0)/Number(eaAdminState.pageSize||50)));page=Math.max(1,Math.min(totalPages,Number(page||1)));loadExternalAccountAdminReport(page)}
 function resetExternalAccountAdminFilters(){var today=eaToday();if(eaEl('externalAccountAdminDateFrom'))eaEl('externalAccountAdminDateFrom').value=today.slice(0,7);if(eaEl('externalAccountAdminDateTo'))eaEl('externalAccountAdminDateTo').value=today.slice(0,7);if(eaEl('externalAccountAdminStatus'))eaEl('externalAccountAdminStatus').value='';if(eaEl('externalAccountAdminPerson'))eaEl('externalAccountAdminPerson').value='';if(eaEl('externalAccountAdminKeyword'))eaEl('externalAccountAdminKeyword').value='';if(eaEl('externalAccountAdminPageSize'))eaEl('externalAccountAdminPageSize').value='50';reloadExternalAccountAdminReport()}
 async function saveExternalAccountSettings(){if(!eaAdminState.canEditSettings){eaSetStatus('externalAccountSettingStatus','只有系統管理員可以修改公司帳號。','error');return}var payload={displayTitle:String((eaEl('externalAccountSettingTitle')||{}).value||'').trim(),bankName:String((eaEl('externalAccountSettingBank')||{}).value||'').trim(),bankCode:String((eaEl('externalAccountSettingBankCode')||{}).value||'').trim(),branchName:String((eaEl('externalAccountSettingBranch')||{}).value||'').trim(),accountName:String((eaEl('externalAccountSettingName')||{}).value||'').trim(),accountNumber:String((eaEl('externalAccountSettingNumber')||{}).value||'').trim(),remittanceNote:String((eaEl('externalAccountSettingNote')||{}).value||'').trim()};if(!payload.displayTitle||!payload.bankName||!payload.accountName||!payload.accountNumber){eaSetStatus('externalAccountSettingStatus','請填寫顯示標題、銀行名稱、戶名與帳號。','error');return}var button=eaEl('externalAccountSettingSave');if(button)button.disabled=true;eaSetStatus('externalAccountSettingStatus','正在儲存公司帳號…','working');try{var result=await starredApi('external_account_settings_update',payload);eaAdminState.setting=result.setting||payload;eaSetting=eaAdminState.setting;eaFillSettingsForm();renderExternalAccountSetting();eaSetStatus('externalAccountSettingStatus','公司帳號已更新，前台會立即顯示。','success')}catch(error){eaSetStatus('externalAccountSettingStatus','儲存失敗：'+String(error&&error.message||error),'error')}finally{if(button)button.disabled=!eaAdminState.canEditSettings}}
-async function reviewExternalAccountTransaction(id,decision){if(!await window.StarredPayrollCutoff121.beforeReview())return;var approve=decision==='approved';var note='';if(approve){if(!confirm('確定核准這筆公司帳？核准後依畫面顯示的歸屬月份計入本人業績，審核日期不改變月份。'))return}else{note=String(prompt('請輸入駁回原因（至少 2 個字）：')||'').trim();if(note.length<2)return}eaSetStatus('externalAccountAdminStatusMessage',approve?'正在核准公司帳…':'正在駁回公司帳…','working');try{var item=eaAdminState.rows.find(function(row){return String(row.id)===String(id)});if(!item)throw new Error('清單資料已改變，請重新整理後再審核。');var result116=await starredApi('external_account_admin_review',{transactionId:id,decision:decision,reviewNote:note,expectedRevisionNo:Number(item.revisionNo||1),expectedUpdatedAt:String(item.updatedAt||'')});await loadExternalAccountAdminReport(eaAdminState.page);if(result116.auditWarning)eaSetStatus('externalAccountAdminStatusMessage',eaSaveMessage116(result116,'審核結果已儲存。'),'working')}catch(error){eaSetStatus('externalAccountAdminStatusMessage','審核失敗：'+String(error&&error.message||error),'error')}}
+async function reviewExternalAccountTransaction(id,decision){if(!await window.StarredPayrollCutoff121.beforeReview())return;var approve=decision==='approved';var note='';if(approve){if(!confirm('確定核准這筆公司帳？核准後自動建立出貨單（重新核准沿用原單），並依原歸屬月份計入本人業績，不會重複計算。'))return}else{note=String(prompt('請輸入駁回原因（至少 2 個字）：')||'').trim();if(note.length<2)return}eaSetStatus('externalAccountAdminStatusMessage',approve?'正在核准公司帳…':'正在駁回公司帳…','working');try{var item=eaAdminState.rows.find(function(row){return String(row.id)===String(id)});if(!item)throw new Error('清單資料已改變，請重新整理後再審核。');var result116=await starredApi('external_account_admin_review',{transactionId:id,decision:decision,reviewNote:note,expectedRevisionNo:Number(item.revisionNo||1),expectedUpdatedAt:String(item.updatedAt||'')});await loadExternalAccountAdminReport(eaAdminState.page);if(approve)eaSetStatus('externalAccountAdminStatusMessage',eaSaveMessage116(result116,'已核准並同步出貨單：'+String(result116.transaction?.shippingOrderNumber||'請重新整理確認')),result116.auditWarning?'working':'success');else if(result116.auditWarning)eaSetStatus('externalAccountAdminStatusMessage',eaSaveMessage116(result116,'審核結果已儲存。'),'working')}catch(error){eaSetStatus('externalAccountAdminStatusMessage','審核失敗：'+String(error&&error.message||error),'error')}}
 function ensureExternalAccountEditModal(){
   var prefix='externalAccountEdit',modal=eaEl(prefix+'Modal');if(modal)return modal;
   modal=document.createElement('div');modal.id=prefix+'Modal';modal.className='external-account-edit-modal';modal.hidden=true;
@@ -23483,7 +23556,7 @@ function query(kind){
 function queryKey(kind){return auth(kind)+'|'+JSON.stringify(query(kind));}
 function scopeName(scope){return scope==='recent'?'未備份訂單':scope==='archived'?'已備份訂單':'全部訂單（含備份）';}
 function unfinished(o){return ['pending','processing','change_request'].includes(o.status)||o.status==='returned'&&!o.returnReceived;}
-function badges(o){return (isBackupOrder(o)?'<span class="oq99-badge archived">已備份・僅文字</span>':'<span class="oq99-badge">一般訂單</span>')+(orderAgeDays(o)>60&&unfinished(o)?'<span class="oq99-badge overdue">逾 60 天未完成</span>':'');}
+function badges(o){return companyOrderMark122(o)+(isBackupOrder(o)?'<span class="oq99-badge archived">已備份・僅文字</span>':isCompanyOrder122(o)?'':'<span class="oq99-badge">一般訂單</span>')+(orderAgeDays(o)>60&&unfinished(o)?'<span class="oq99-badge overdue">逾 60 天未完成</span>':'');}
 function storeOptions(id){
  const box=el(id);if(!box)return;const old=box.value;
  const names=[...new Set([...storeNames,...(typeof stores!=='undefined'?stores:[]).map(s=>s.name),...orders.map(o=>o.store),old].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
@@ -23545,7 +23618,7 @@ function renderAdmin(){
   const id=esc(o.id),archived=isBackupOrder(o),statusClass=o.status==='returned'&&o.returnReceived?'return_received':o.status;
   return '<article class="order-admin-card clean-admin-card oq99-card '+(archived?'is-archived ':'')+(selectedOrderIds.has(o.id)?'selected':'')+'" data-oq99-id="'+id+'">'+
    (archived?'<span class="oq99-readonly" aria-label="已備份，僅供查閱">唯讀</span>':'<label class="admin-check-wrap"><input type="checkbox" class="order-big-checkbox" aria-label="選取 '+esc(o.name)+'" data-oq99-select="'+id+'" '+(selectedOrderIds.has(o.id)?'checked':'')+'></label>')+
-   '<div class="admin-order-main"><div class="admin-order-top"><div class="admin-customer-head"><b>'+esc(o.name)+'</b><span class="order-status '+esc(statusClass)+'">'+esc(backupStatusLabel(o))+'</span>'+badges(o)+'<time>'+esc(orderDateValue(o))+'</time></div><div class="oq99-card-actions"><button type="button" class="secondary" data-oq99-detail="'+id+'">'+(archived?'查看文字明細':'查看明細')+'</button>'+(archived?'':'<button type="button" class="secondary" data-oq99-edit="'+id+'">修改／原始資料</button>')+'</div></div>'+
+   '<div class="admin-order-main"><div class="admin-order-top"><div class="admin-customer-head"><b>'+esc(o.name)+'</b><span class="order-status '+esc(statusClass)+'">'+esc(backupStatusLabel(o))+'</span>'+badges(o)+'<time>'+esc(orderDateValue(o))+'</time></div><div class="oq99-card-actions"><button type="button" class="secondary" data-oq99-detail="'+id+'">'+(archived?'查看文字明細':'查看明細')+'</button>'+(archived||isCompanyOrder122(o)?'':'<button type="button" class="secondary" data-oq99-edit="'+id+'">修改／原始資料</button>')+'</div></div>'+
    '<div class="oq99-number">'+esc(o.orderNumber||o.id)+'・'+esc([o.store,o.storeFloor99].filter(Boolean).join('｜'))+'</div>'+
    '<div class="admin-order-columns"><div class="admin-customer-block"><div><span>電話</span><b>'+esc(o.phone)+'</b></div><div><span>'+(o.delivery==='門市自取'?'取件門市':'地址')+'</span><b>'+esc(o.delivery==='門市自取'?(o.pickupStore||o.address):o.address)+'</b></div><div><span>配送</span><b>'+esc(o.delivery)+'</b></div></div><div class="admin-product-block"><span>商品／備註</span><b>'+esc(o.items)+'</b></div></div>'+
    '<div class="admin-order-footer"><span>回傳人員：<b>'+esc(o.returnPerson||'—')+'</b></span><span>處理人：<b>'+esc(o.handler||'—')+'</b></span><span>寄出日期：<b>'+esc(o.shippedDate||'—')+'</b></span></div></div></article>';
@@ -23673,7 +23746,7 @@ async function exportText(kind){
   }
   if(!rows.length)throw new Error('目前條件沒有可匯出的訂單。');
   const headers=['訂單編號','訂單日期','門市','回傳人員','姓名','電話','地址','配送','商品','處理狀態','資料類型','處理人','寄出日期','備註'];
-  const data=[headers,...rows.map(o=>[o.orderNumber||o.id,orderDateValue(o),o.store,o.returnPerson,o.name,o.phone,o.address,o.delivery,o.items,backupStatusLabel(o),isBackupOrder(o)?'已備份・僅文字':'一般訂單',o.handler,o.shippedDate,orderBackupNote98(o)])];
+  const data=[headers,...rows.map(o=>[o.orderNumber||o.id,orderDateValue(o),o.store,o.returnPerson,o.name,o.phone,o.address,o.delivery,o.items,backupStatusLabel(o),isCompanyOrder122(o)?'公司帳':isBackupOrder(o)?'已備份・僅文字':'一般訂單',o.handler,o.shippedDate,orderBackupNote98(o)])];
   let blob,extension;
   if(window.XLSX?.utils){const sheet=XLSX.utils.aoa_to_sheet(data.map(r=>r.map(v=>String(v??''))));sheet['!cols']=[24,14,22,16,14,18,40,16,45,14,20,14,14,60].map(wch=>({wch}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sheet,'訂單文字');blob=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});extension='xlsx';}
   else{blob=new Blob(['\ufeff'+data.map(r=>r.map(csvSafe).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});extension='csv';}
@@ -26077,6 +26150,12 @@ window.StarredSharedSales114={build:BUILD,rolesBuild115:ROLE_BUILD115,submit,car
 
 .ss115-role-option input,.ss115-unsure input{padding:0!important;border:0!important;border-radius:50%!important;box-shadow:none!important;appearance:auto!important;background:transparent!important}
 
+</style>
+
+<style id="company-account-shipping-v122-style">
+.company-order-mark122{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;background:#c5222b!important;color:#fff!important;border:1px solid #a91620;border-radius:5px;padding:3px 7px;font-weight:750;font-size:14px;line-height:1.25;white-space:nowrap;letter-spacing:.03em}
+.ea122-shipping-heading{border-top:1px solid #d7d7db;padding-top:13px;margin-top:4px;display:flex;flex-direction:column;gap:3px}.ea122-shipping-heading b{font-size:15px}.ea122-shipping-heading small{color:#696970;font-size:13px}.ea122-address-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ea122-address-grid[hidden],[id$="ShippingPickupFields"][hidden]{display:none!important}.ea122-address-grid .external-account-wide{grid-column:1/-1}.ea122-record{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:7px 0;font-size:13px;overflow-wrap:anywhere}.ea122-record small{display:block;width:100%;color:#5f5f65}.ea122-record b{font-size:13px}.order-mobile-headline .company-order-mark122{margin:0 2px}.admin-customer-head .company-order-mark122{margin:0 2px}
+@media(max-width:420px){.ea122-address-grid{gap:8px}.company-order-mark122{font-size:13px;padding:3px 6px}}
 </style>
 <style id="company-account-v116-style">
 /* Company-account form only. The rest of the site retains the uploaded layout. */
