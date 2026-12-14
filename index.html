@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Frontend v122.8: always-available partial save; default quantity and note filtering; v122.3 API/SQL unchanged. -->
 <!-- Frontend v122.7: partial picking review save, stable rows and draft continuation. v122.3 API/SQL unchanged. -->
 <!-- Frontend v122.5: picking review memory, draft recovery, background refresh-safe modal. v122.3 API/SQL unchanged. -->
 <!-- Frontend v122.4: read-only picking classification for selected admin orders; v122.3 API/SQL unchanged. -->
@@ -27688,9 +27689,228 @@ mount();
 @media(max-width:680px){#pickingModal1224 footer{grid-template-columns:repeat(2,minmax(0,1fr))}#pickingModal1224 [data-pk="save"]{grid-column:1/-1}}
 </style>
 <script id="order-picking-classification-v1224">
-/* v122.4: read-only, local picking classification. No writes or external AI requests. */
+/* v122.8: partial save always available, default quantities, contextual note filtering, safe draft migration. */
 (function(){
 'use strict';
+const CAT=['日本今治','浴巾','毛巾','方巾','兒童毛巾／童巾','床蓋／毯子／被子','地墊','浴袍／浴衣／浴裙／斗篷／睡衣','包包','枕巾','拖鞋','娃娃／玩偶','其他商品','其他／待確認'];
+const UNKNOWN=CAT[CAT.length-1];
+const aliases=[[/日本今冶|今冶|今制|今置|今洽|今治巾/gu,m=>m==='今治巾'?'今治巾':m.startsWith('日本')?'日本今治':'今治'],[/浴斤|浴巾巾|浴中/gu,'浴巾'],[/毛斤|毛中/gu,'毛巾'],[/方斤|方中|方巾巾/gu,'方巾'],[/童斤|童中|兒童巾|小童巾|童毛巾|儿童毛巾|儿童巾/gu,'童巾'],[/兒童毛巾/gu,'童巾'],[/床盖|床葢|床概/gu,'床蓋'],[/斗逢|斗蓬/gu,'斗篷'],[/拖屣|拖靯/gu,'拖鞋'],[/浴依/gu,'浴衣'],[/地毯墊/gu,'地毯墊'],[/涼被子|凉被/gu,'涼被'],[/硅藻土|矽澡土|硅澡土|矽藻土|硅藻士|珪藻土/gu,'矽藻土'],[/地塾|地惦|地墊墊|地垫/gu,'地墊'],[/浴袍袍|浴泡|浴胞|浴跑/gu,'浴袍'],[/浴羣|浴群/gu,'浴裙'],[/睡依|睡服/gu,'睡衣'],[/枕斤|枕中/gu,'枕巾'],[/拖恊|拖鞵|拖協/gu,'拖鞋'],[/玩偶偶|玩耦/gu,'玩偶'],[/娃娃娃/gu,'娃娃'],[/米非兔|米菲兔|米飛免/gu,'米飛兔'],[/紗佈|纱布/gu,'紗布']];
+const catRules=[['日本今治',/今治|imabari|藤高/i],['兒童毛巾／童巾',/童巾|兒童毛巾|兒童浴巾|小童浴巾|kid.?towel/i],['床蓋／毯子／被子',/床蓋|床罩|床包|床單|寢具|被|毯/],['地墊',/地墊|腳踏墊|踏墊|浴室墊|矽藻土/],['浴袍／浴衣／浴裙／斗篷／睡衣',/浴袍|浴衣|浴裙|斗篷|睡衣/],['包包',/包包|提袋|購物袋|手提包|斜背包|肩背包|托特包|帆布包|後背包|米飛包|收納包|側背包/],['枕巾',/枕巾|枕頭巾/],['拖鞋',/拖鞋|室內鞋|居家鞋/],['娃娃／玩偶',/娃娃|玩偶|布偶|公仔/],['浴巾',/浴巾|bath\s*towel/i],['方巾',/方巾|手帕|washcloth/i],['毛巾',/毛巾|洗臉巾|面巾|towel/i]];
+const colorNames=['駝色','淺駝色','深駝色','焦糖色','霧粉色','灰藍色','藍灰色','灰綠色','灰粉色','裸粉色','奶茶棕','杏粉色','米杏色','淡藍色','淡綠色','奶白色','乳白色','米灰色','玫瑰粉','櫻花粉','藕粉色','珊瑚粉','奶茶色','奶油色','燕麥色','米白色','象牙白','卡其色','莫蘭迪綠','莫蘭迪藍','墨綠色','深綠色','淺綠色','草綠色','橄欖綠','森林綠','深藍色','淺藍色','海軍藍','天空藍','水藍色','湖水綠','霧霾藍','霧藍色','深灰色','淺灰色','鐵灰色','煙灰色','深咖色','淺咖色','咖啡色','巧克力色','深紫色','淺紫色','薰衣草紫','淡紫色','酒紅色','磚紅色','橘紅色','粉紅色','桃紅色','淺粉色','深粉色','淡粉色','鵝黃色','芥末黃','杏色','杏仁色','米黃色','米色','米白','象牙色','卡其','奶茶','奶油','燕麥','藕粉','珊瑚','玫瑰粉','櫻花粉','墨綠','深綠','淺綠','草綠','深藍','淺藍','水藍','霧藍','深灰','淺灰','鐵灰','深咖','淺咖','咖啡','深紫','淺紫','酒紅','磚紅','粉紅','桃紅','淺粉','深粉','淡粉','鵝黃','不挑色','隨機色','混色','白色','黑色','紅色','橘色','橙色','黃色','綠色','藍色','紫色','粉色','灰色','咖色','棕色','褐色','金色','銀色','粉','藍','綠','灰','黃','紅','紫','橘','橙','白','黑','咖','棕','褐'];
+const cp='(?:'+[...new Set(colorNames)].sort((a,b)=>b.length-a.length).join('|')+')';
+const unitp='[件條個組包入盒雙張套打對隻顆只]';
+const nump='(?:\\d{1,5}|[零〇一二兩三四五六七八九十百千]{1,6})';
+const qend=new RegExp('(?:[x×*+]\\s*('+nump+')\\s*('+unitp+')?|('+nump+')\\s*('+unitp+'))\\s*$','iu');
+const dimRe=/(?<!\d)\d{2,3}(?:\.\d+)?\s*[x×*]\s*\d{2,3}(?:\.\d+)?(?:\s*(?:cm|公分))?(?!\d)/giu;
+const sizeRe=/(?<![a-z0-9])(?:[2-7]XL|XXXXL|XXXL|XXL|XL|XS|S|M|L)(?=$|[^a-z0-9]|[x×*]\s*\d)|(?:單人|雙人|加大|特大|大人款|兒童款|大尺寸|小尺寸)/giu;
+const noteStart=/(?:共\s*[0-9零〇一二兩三四五六七八九十百]+\s*[件條個組包入盒雙張套]|總共\s*[0-9零〇一二兩三四五六七八九十百]+\s*[件條個組包入盒雙張套]|合計\s*[0-9零〇一二兩三四五六七八九十百]+\s*[件條個組包入盒雙張套]|請\s*(?:隨貨寄出|一併寄出|一起寄出|盡快寄出|寄出|出貨|放管理室|放警衛室|先聯絡|電話聯絡)|指定\s*(?:\d{1,4}[\/.-]\d{1,2}|\d{1,2}月\d{1,2}日)|客人\s*(?:趕時間|沒有留|沒留|未留|不在|要求到貨)|(?:沒有留|沒留|未留)(?:到)?電話|(?:放|交給|寄放)(?:在)?(?:管理室|警衛室|警衛|管理員)|(?:\d{1,4}[\/.-]\d{1,2}|\d{1,2}月\d{1,2}日)\s*(?:前)?(?:到貨|寄出|送達)|(?:備註|备注)\s*[:：]|(?:收件人|電話|地址|配送方式|取件門市)\s*[:：])/iu;
+const otherNote=/^(?:謝謝|感謝|麻煩了|辛苦了|已付款|已收款|貨到付款|門市自取|總公司寄出|宅配|自取|請勿打電話|不需打電話|不須打電話|不用打電話|請先通知|送管理室|放門口|客人趕時間|客人沒有留到電話|請隨貨寄出|請一起寄出|隨貨寄出|一起寄出|指定到貨)[。!！\s]*$/;
+const norm=s=>String(s??'').normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g,'').replace(/[\t\u3000]+/g,' ').trim();
+const fix=s=>aliases.reduce((v,[r,to])=>v.replace(r,to),norm(s));
+const key=s=>fix(s).toLowerCase().replace(/\s+/g,'').replace(/[‐–—]/g,'-');
+const cat=s=>catRules.find(([_,r])=>r.test(fix(s)))?.[0]||UNKNOWN;
+const colorNorm=s=>{s=norm(s);const m={粉:'粉色',粉紅:'粉紅色',藍:'藍色',綠:'綠色',灰:'灰色',黃:'黃色',紅:'紅色',紫:'紫色',橘:'橘色',橙:'橘色',橙色:'橘色',白:'白色',黑:'黑色',咖:'咖啡色',咖色:'咖啡色',咖啡:'咖啡色',棕:'棕色',褐:'褐色',只:'隻'};return m[s]||s;};
+const unitNorm=s=>s==='只'?'隻':s||'';
+function number(s){if(/^\d+$/.test(s))return Number(s);const n={'零':0,'〇':0,'一':1,'二':2,'兩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};let total=0,cur=0;for(const c of s){if(c in n)cur=n[c];else if('十百千'.includes(c)){total+=(cur||1)*({十:10,百:100,千:1000}[c]);cur=0;}else return null;}return total+cur;}
+function qty(s,allowBare=false){s=norm(s);const masked=s.replace(dimRe,m=>' '.repeat(m.length));let m=masked.match(qend);if(m){let v=number(m[1]||m[3]);return {value:v>0&&v<=99999?v:null,unit:unitNorm(m[2]||m[4]),start:m.index};}if(allowBare){m=masked.match(new RegExp('(?:^|[\\s:：-])('+nump+')\\s*$'));if(!m&&new RegExp('^'+nump+'$').test(masked))m=[masked,masked];if(m){let v=number(m[1]);return {value:v>0&&v<=99999?v:null,unit:'',start:m.index||0};}}return null;}
+const clean=s=>norm(s).replace(/^\s*(?:(?:[✅☑✔✓●○•▪▫]|[-–—])\s*)+/u,'').replace(/^[0-9]{1,2}[.、)]\s*/,'').replace(/^(?:商品|品名|商品名稱)\s*[:：]\s*/,'').trim();
+const trim=s=>norm(s).replace(/^[\s:：\-–—/、,，;；]+|[\s:：\-–—/、,，;；]+$/g,'').trim();
+function splitNote(line){if(/^(?:已?付清|已?結清|款項(?:已)?付清|款項已結清|已?收清|已?付款|已?收款|款已收|已全額付款|全額付清)(?:[。！!，,；;\s]|$)/.test(line)&&!hasProduct(line))return ['',line];if(/^(?:全部|總共|總計|合計|共計|共)\s*(?:共\s*)?[0-9零〇一二兩三四五六七八九十百千]+\s*(?:樣|種|項|件|條|個|組|包|入|盒|雙|張|套|筆)(?:商品|貨品|產品)?[。！!\s]*$/.test(line))return ['',line];if(/^(?:指定\s*)?\d{1,2}月\d{1,2}[日號号]\s*(?:前)?(?:寄出|到貨|送達|出貨)[。！!\s]*$/.test(line))return ['',line];if(/^(?:付清|已付清|款項已付清|已結清|已收清|已付款|已收款)[。！!\s]*$/.test(line)||/^(?:訂單金額|訂單總金額|總金額|應收金額|實收金額)\s*[:：]?\s*(?:NT\$|NTD|\$)?\s*\d[\d,]*(?:\.\d{1,2})?\s*(?:元)?[。！!\s]*$/i.test(line))return ['',line];const m=line.match(noteStart);if(m){const i=m.index,head=trim(line.slice(0,i));const tail=line.slice(i);if(i===0||head)return [head,tail];}if(otherNote.test(line)||(!hasProduct(line)&&/^(?:客人(?:沒有|沒|未|趕|說|要求)|請(?:於|在|務必|不要|勿|先|將|幫忙)(?:.*(?:到貨|寄出|聯絡|打電話|管理室|警衛|電話|出貨))|(?:收件|配送|寄件|運費|送達|到貨|宅配|取貨)\s*[:：]|(?:09\d{8}|0\d{1,2}[- ]\d{6,8})$)/.test(line)))return ['',line];return [line,''];}
+function dimension(s){const m=s.match(dimRe);if(!m)return '';return m.map(x=>x.replace(/\s+/g,'').replace(/[x*]/ig,'×').replace(/公分|cm/ig,'')).join(' / ');}
+const wash126=s=>/洗\s*[衣依]\s*[袋代]|洗衣網袋|洗衣網/.test(fix(s));
+const size126=/(?<![a-z0-9])(?:[2-7]XL|XXXXL|XXXL|XXL|XL|XS|S|M|L)(?:\s*[號号碼码])?(?=$|[^a-z0-9]|[x×*+]\s*\d)|(?:單人|雙人|加大|特大|大人款|兒童款|大尺寸|小尺寸)|(?<!\d)\d{1,3}(?:\.\d+)?\s*(?:公分|cm)(?![a-z])/giu;
+const colorExact126=new RegExp('^'+cp+'$','iu');
+const colorPrefix126=new RegExp('^('+cp+')','iu');
+const colorSuffix126=new RegExp('('+cp+')$','iu');
+function sizeValue126(v){return v.replace(/\s+/g,'').replace(/[號号碼码]$/,'').replace(/公分|cm/ig,'cm').toUpperCase().replace(/CM$/,'cm');}
+function hasProduct(s){return cat(s)!==UNKNOWN;}
+function onlyQty126(s){return new RegExp('^(?:數量\\s*[:：]\\s*)?(?:[x×*+]\\s*)?'+nump+'\\s*'+unitp+'?$','iu').test(trim(s));}
+function variantLine(s){s=trim(s);if(!s||hasProduct(s))return false;return /^(?:顏色|花色|尺寸|數量)\s*[:：]/.test(s)||onlyQty126(s)||colorPrefix126.test(s)||!!dimension(s)||/^(?:[2-7]XL|XXXXL|XXXL|XXL|XL|XS|S|M|L)(?:[號号碼码]|$|[\s:：x×*+\d(（/])/i.test(s)||/^\d{1,3}\s*(?:cm|公分)/i.test(s);}
+function variants(s){s=trim(s).replace(/^顏色\s*[:：]\s*/,'');const each=s.match(new RegExp('^('+cp+'(?:\\s*[/、,，及和與]\\s*'+cp+')+)\\s*(?:每色|各)\\s*[x×*+]?\\s*('+nump+')\\s*('+unitp+')?$','iu'));if(each){const v=number(each[2]);if(v>0&&v<=99999)return each[1].split(/[/、,，及和與]/).map(c=>({color:colorNorm(c.trim()),qty:v,unit:unitNorm(each[3])}));}
+ const re=new RegExp('('+cp+')\\s*[:：]?\\s*[x×*+]?\\s*('+nump+')\\s*('+unitp+')?','giu');const hits=[...s.matchAll(re)];if(!hits.length||s.replace(re,'').replace(/[\s、/,，;；+]+/g,''))return null;const result=hits.map(m=>({color:colorNorm(m[1]),qty:number(m[2]),unit:unitNorm(m[3])}));return result.every(v=>v.qty>0&&v.qty<=99999)?result:null;}
+function parseOne(s,base={}){
+ s=trim(fix(s)).replace(/[。！!]+$/,'');let name=s,color='',size='',quantity=null,unit='',issue='',extraColor='';
+ // Parenthesized color after an explicit quantity is a variant annotation, not another item.
+ const trailing=name.match(new RegExp('\\(\\s*('+cp+')\\s*\\)$','iu'));
+ if(trailing&&hasProduct(name.slice(0,trailing.index))&&qty(name.slice(0,trailing.index),true)){extraColor=colorNorm(trailing[1]);name=trim(name.slice(0,trailing.index));}
+
+ // Explicit gift quantity belongs to this product, not to the next line.
+ const gift=name.match(new RegExp('^(?:請\\s*(?:隨貨)?\\s*)?贈(?:送|品)?\\s*('+nump+')\\s*('+unitp+')\\s*(?:的)?','u'));
+ if(gift){quantity=number(gift[1]);unit=unitNorm(gift[2]);name=trim(name.slice(gift[0].length));}else name=name.replace(/^(?:請\s*(?:隨貨)?\s*)?贈(?:送|品)?\s*[:：]?\s*/,'');
+ const leading=name.match(new RegExp('^('+nump+')\\s*('+unitp+')\\s*(?:的)?','u'));
+ if(leading&&hasProduct(name.slice(leading[0].length))){const n=number(leading[1]);if(quantity!==null&&quantity!==n)issue='前後數量不同，請核對';else{quantity=n;unit=unitNorm(leading[2]);}name=trim(name.slice(leading[0].length));}
+
+ const ds=dimension(name);if(ds){size=ds;name=name.replace(dimRe,' ');}
+ const sizes=[...name.matchAll(size126)].map(m=>sizeValue126(m[0]));if(sizes.length){size=[size,...sizes].filter(Boolean).join(' / ');name=name.replace(size126,' ');}
+ name=trim(name.replace(/\(\s*\)/g,' ').replace(/(?:尺寸|數量)\s*[:：]\s*/g,''));
+ let q=qty(name,true);if(q){if(quantity!==null&&quantity!==q.value)issue='前後數量不同，請核對';else{quantity=q.value;unit=q.unit||unit;}name=trim(name.slice(0,q.start));}
+ if(quantity===null){let m=name.match(new RegExp('('+cp+')\\s*('+nump+')$','iu'));if(m){quantity=number(m[2]);color=colorNorm(m[1]);name=trim(name.slice(0,m.index));}}
+ if(quantity===null){let m=name.match(/([\p{Script=Han}])\s*(\d{1,3})$/u);if(m&&hasProduct(name.slice(0,-m[2].length))){quantity=Number(m[2])||null;name=trim(name.slice(0,-m[2].length));}}
+ if(q&&q.value===null)issue='數量不正確，請核對';
+ name=trim(name.replace(/\(\s*\)/g,' ').replace(/^(?:顏色|花色)\s*[:：]\s*/,''));
+ // Slash separates the product and its variants; a non-color pattern (魚 etc.) is kept in the variant column.
+ let parts=name.split(/\s*\/\s*/).map(trim).filter(Boolean);
+ if(parts.length>1){let first=parts.shift();let rest=[];for(let p of parts){if(colorExact126.test(p)){if(color&&color!==colorNorm(p))issue='多個顏色的數量不明，請核對及拆分';else color=colorNorm(p);continue;}const prefix=p.match(colorPrefix126);if(prefix&&hasProduct(p.slice(prefix[0].length))){if(color&&color!==colorNorm(prefix[0]))issue='多個顏色的數量不明，請核對及拆分';color=colorNorm(prefix[0]);first+=p.slice(prefix[0].length);continue;}if(hasProduct(p)){rest.push(p);issue='同一行可能含多個商品，請核對及拆分';}else if((hasProduct(first)||base.name)&&!color){color=p;}else rest.push(p);}name=[first,...rest].join('/');}
+ if(!color){let m=name.match(colorSuffix126);if(m){let preceding=trim(name.slice(0,m.index).replace(/\($/,''));if(!preceding||hasProduct(preceding)||/[-:\s(/]$/.test(name.slice(0,m.index))){color=colorNorm(m[1]);name=preceding;}}}
+ if(!color&&name.endsWith(')')){const m=name.match(new RegExp('\\(('+cp+')\\)$','iu'));if(m){color=colorNorm(m[1]);name=trim(name.slice(0,m.index));}}
+ if(colorExact126.test(name)){color=colorNorm(name);name='';}
+ if(!color){const prefix=name.match(colorPrefix126);if(prefix&&prefix[0].length>1&&prefix[0].endsWith('色')&&hasProduct(name.slice(prefix[0].length))){color=colorNorm(prefix[0]);name=trim(name.slice(prefix[0].length));}}
+ if(extraColor)color=color&&color!==extraColor?color+'（'+extraColor+'）':extraColor;
+ if(onlyQty126(s)&&!name.match(/\D/))name='';
+ name=trim(name.replace(/\(\s*\)/g,' ').replace(/\s+/g,' '));
+ return {name:name||base.name||'',color:color||base.color||'',size:size||base.size||'',qty:quantity,unit,category:cat(name||base.name||''),issue126:issue};
+}
+// Separate commas/頓號 and semicolons, plus whitespace after a completed item.
+// Preserve decimal/thousands amounts, explicit shared 各 quantities and dimensions.
+function segments126(raw){const out=[];for(let line of String(raw||'').split(/\r?\n/)){line=clean(line).replace(/(?<=\d),(?=\d{3}(?:\D|$))/g,'');if(!line)continue;
+ const pieces=line.split(/[,，、;；]+/);for(let i=0;i<pieces.length;i++){let p=clean(pieces[i]);if(!p)continue;
+ // 各 applies to the entire immediately preceding color list, so preserve that expression for variants().
+ if(i+1<pieces.length&&(colorExact126.test(p)||hasProduct(p)&&new RegExp('(?:[/\\s-])'+cp+'$','iu').test(p))){let j=i+1;while(j<pieces.length&&new RegExp('^'+cp+'$','iu').test(clean(pieces[j])))j++;if(j<pieces.length&&new RegExp('^'+cp+'\\s*(?:各|每色)','iu').test(clean(pieces[j]))){p=pieces.slice(i,j+1).join('、');i=j;}}
+ // Spaces between separate products/variants, not within product / color / size or dimensions.
+ const words=p.split(/\s+/);let buf='';for(const w of words){if(!w)continue;const left=buf&&parseOne(buf);const right=fix(w);if(buf&&left&&((left.qty!==null&&left.qty!==undefined&&(hasProduct(right)||variantLine(right)||wash126(right)||/^(?:贈送|贈品|請|指定|客人)/.test(right)))||((left.color||left.size)&&hasProduct(left.name)&&(hasProduct(right)||wash126(right))))&&!/^(?:[x×*+]\s*\d|[號号碼码]|[件條個組包入盒雙張套打對隻顆只])$/.test(right)&&!onlyQty126(right)){out.push(buf);buf=w;}else buf+=(buf?' ':'')+w;}if(buf)out.push(buf);
+ }}return out;}
+function parseOrders(orders){const rows=[],removed=[];let serial=0;const issueFor=v=>v.issue126||(!v.name?'缺少品名':v.category===UNKNOWN?'無法辨識商品分類':!Number.isSafeInteger(v.qty)||v.qty<1||v.qty>99999?'數量不正確，請核對':'');
+ for(const o of orders){const source=String(o.orderNumber||o.id||''),lines=segments126(o.items);let pending=null,base=null,removedWash=false;const before=rows.length;
+ function add(v,raw,issue=''){if(wash126(v.name)){removed.push({source,raw,locked126:true});removedWash=true;return;}
+ // Wait until all continuation lines have been consumed. Quantity-only goods are valid; a color or size is enough to default to one.
+ if(!v.color&&!v.size&&v.qty==null&&!issue&&!v.issue126){remove(raw);return;}
+ if(v.qty==null&&(v.color||v.size)&&!v.issue126&&!issue)v={...v,qty:1};
+ const r={...v,id:++serial,source,raw,issue:issue||issueFor(v),excluded:false,confirmed:false};delete r.issue126;rows.push(r);}
+ function flush(){if(pending){add(pending.v,pending.raw,pending.issue);pending=null;}}
+ function set(v,raw,issue=''){pending={v,raw,issue};}
+ function remove(raw,locked=false){removed.push({source,raw,locked126:locked});if(locked)removedWash=true;}
+ for(const raw of lines){if(wash126(raw)){flush();base=null;remove(raw,true);continue;}
+ const [head,tail]=splitNote(raw);if(tail){if(hasProduct(tail)){flush();const tv=parseOne(tail);if(tv.color||tv.size||tv.qty!==null)add({...tv,category:UNKNOWN},tail,'備註可能含商品，請核對');else remove(tail);}else remove(tail);}if(!head)continue;
+ const line=fix(head),isVariant=variantLine(line);let multi=null;
+ // Explicit multi-color quantities, including slash-separated or spaced variant lists.
+ if(!isVariant){for(const hit of line.matchAll(new RegExp(cp,'giu'))){const i=hit.index;if(!i||!hasProduct(line.slice(0,i)))continue;const vs=variants(trim(line.slice(i)));if(vs&&vs.length>1){const p=parseOne(trim(line.slice(0,i)));if(p.name&&p.qty===null&&!p.color){multi={p,vs};break;}}}}
+ if(multi){flush();base={name:multi.p.name,size:multi.p.size,category:multi.p.category};for(const v of multi.vs)add({...base,...v},head);continue;}
+ if(isVariant&&base?.name){const vs=variants(line);if(vs&&vs.length>1){let prefix='';if(pending&&!pending.v.color&&pending.v.qty===null){prefix=pending.raw+'\n';base.size=pending.v.size||base.size;pending=null;}else flush();for(const v of vs)add({...base,...v},prefix+head);continue;}
+  const explicitLabel=/^(顏色|花色|尺寸|數量)\s*[:：]/.exec(line);let content=line.replace(/^(?:顏色|花色|尺寸|數量)\s*[:：]\s*/,'');let v=parseOne(content);
+  if(onlyQty126(content)){const q=qty(content,true);v={name:'',color:'',size:'',qty:q?.value??null,unit:q?.unit||'',category:UNKNOWN};}
+  if(explicitLabel&&['顏色','花色'].includes(explicitLabel[1])&&!v.color){v.color=v.name;v.name='';}
+  // Bare color or pattern with an explicit color prefix is a variant, not another product.
+  if(v.name&&!hasProduct(v.name)&&!v.color&&!v.size&&!onlyQty126(content)){v.color=v.name;v.name='';}
+  if(v.name&&!hasProduct(v.name)){flush();add({...v,category:UNKNOWN},head,'規格文字不明，請核對');continue;}
+  const pv=pending?.v;const conflict=pv&&((v.color&&pv.color&&v.color!==pv.color)||(v.size&&pv.size&&v.size!==pv.size)||(v.qty!==null&&pv.qty!==null));
+  if(pv&&!conflict){if(v.color)pv.color=v.color;if(v.size){pv.size=v.size;base.size=v.size;}if(v.qty!==null){pv.qty=v.qty;pv.unit=v.unit||pv.unit;}pending.raw+='\n'+head;continue;}
+  // Separate color lines without quantity default independently to one at flush.
+  flush();if(v.size)base.size=v.size;set({...v,name:base.name,size:v.size||base.size||'',category:base.category},head);continue;
+ }
+ flush();const v=parseOne(line);if(isVariant&&!base){remove(head);continue;}
+ // Several explicit quantities without a separator must be checked rather than guessed.
+ const masked=line.replace(dimRe,' ').replace(size126,' '),explicit=[...masked.matchAll(new RegExp('(?:[x×*+]\\s*'+nump+'|'+nump+'\\s*'+unitp+')','giu'))];
+ const multiColor=new RegExp(cp+'\\s*[/、,，]\\s*'+cp,'iu').test(line);set(v,head,v.issue126||(explicit.length>1||multiColor?'同一行可能含多個品項或顏色，請核對及拆分':''));base={name:v.name,size:v.size,category:v.category};
+ }
+ flush();
+ }return {rows,removed};}
+
+function editDistance(a,b){if(Math.abs(a.length-b.length)>2)return 99;let row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next;}return row[b.length];}
+function valid(r){return !r.excluded&&!wash126(r.name)&&r.name.trim()&&CAT.includes(r.category)&&r.category!==UNKNOWN&&Number.isSafeInteger(r.qty)&&r.qty>0&&r.qty<=99999&&(!r.issue||r.confirmed);}
+function aggregate(rows){const map=new Map(),units=new Map(),good=rows.filter(valid);const baseKey=r=>JSON.stringify([r.category,key(r.name),key(colorNorm(r.color)),key(r.size)]);for(const r of good){const k=baseKey(r);if(!units.has(k))units.set(k,new Set());if(unitNorm(r.unit))units.get(k).add(unitNorm(r.unit));}for(const r of good){const bk=baseKey(r),known=units.get(bk),u=unitNorm(r.unit)||(known.size===1?[...known][0]:'');const k=JSON.stringify([bk,u]);let g=map.get(k);if(!g){g={category:r.category,name:r.name,color:colorNorm(r.color),size:r.size,qty:0,unit:u,sources:new Set(),rows:[],similar:false};map.set(k,g);}g.qty+=r.qty;g.sources.add(r.source);g.rows.push(r.id);}
+ const list=[...map.values()].sort((a,b)=>CAT.indexOf(a.category)-CAT.indexOf(b.category)||a.name.localeCompare(b.name,'zh-Hant')||a.size.localeCompare(b.size,'zh-Hant')||a.color.localeCompare(b.color,'zh-Hant'));
+ // Cluster near-spelled names for review only; don't combine their quantities.
+ const out=[],used=new Set();for(let i=0;i<list.length;i++){if(used.has(i))continue;const a=list[i];out.push(a);used.add(i);const ak=key(a.name);for(let j=i+1;j<list.length;j++){if(used.has(j))continue;const b=list[j],bk=key(b.name);if(a.category!==b.category)break;if(ak===bk){out.push(b);used.add(j);continue;}if(ak.length>=4&&bk.length>=4&&(editDistance(ak,bk)<=1||(Math.min(ak.length,bk.length)>=6&&(ak.includes(bk)||bk.includes(ak))))){a.similar=b.similar=true;out.push(b);used.add(j);}}}return out;}
+// v122.5: persistent rule keys contain a hash of original text and parsed context,
+// not customer/order identifiers or unconfirmed delivery notes. Exact rules never
+// assume a quantity that is absent from a new order. Product-name rules preserve variants.
+const pickFields125=['category','name','color','size','qty','unit'];
+function hash125(value){
+ const data=new TextEncoder().encode(String(value)),len=data.length,total=Math.ceil((len+9)/64)*64,buf=new Uint8Array(total);buf.set(data);buf[len]=128;
+ const view=new DataView(buf.buffer);view.setUint32(total-8,Math.floor(len/0x20000000));view.setUint32(total-4,(len*8)>>>0);
+ const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+ const h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],w=new Uint32Array(64),ro=(x,n)=>(x>>>n)|(x<<(32-n));
+ for(let p=0;p<total;p+=64){for(let i=0;i<16;i++)w[i]=view.getUint32(p+i*4);for(let i=16;i<64;i++){const a=w[i-15],b=w[i-2];w[i]=(w[i-16]+(ro(a,7)^ro(a,18)^(a>>>3))+w[i-7]+(ro(b,17)^ro(b,19)^(b>>>10)))>>>0;}
+  let [a,b,c,d,e,f,g,j]=h;for(let i=0;i<64;i++){const t1=(j+(ro(e,6)^ro(e,11)^ro(e,25))+((e&f)^(~e&g))+K[i]+w[i])>>>0,t2=((ro(a,2)^ro(a,13)^ro(a,22))+((a&b)^(a&c)^(b&c)))>>>0;j=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;}[a,b,c,d,e,f,g,j].forEach((x,i)=>h[i]=(h[i]+x)>>>0);}
+ return h.map(x=>x.toString(16).padStart(8,'0')).join('');
+}
+const fields125=r=>Object.fromEntries(pickFields125.map(f=>[f,f==='qty'?(r.qty??null):String(r[f]??'')]));
+function original125(r){const fields=fields125(r),raw=String(r.raw||'');return {...fields,raw,issue:String(r.issue||''),exact:raw?'e:'+hash125(JSON.stringify([fix(raw).replace(/\s+/g,' '),...pickFields125.map(f=>fields[f])])):'',product:fields.name.trim().length>=2?'p:'+hash125(key(fields.name)):''};}
+function positive125(q){return Number.isSafeInteger(q)&&q>0&&q<=99999;}
+function quantityEvidence125(o,q){if(!positive125(q))return false;if(o.qty===q)return true;const s=fix(o.raw).replace(dimRe,' ').replace(size126,' ');const matches=[...s.matchAll(new RegExp('(?:[x×*+]\\s*('+nump+')\\s*'+unitp+'?|('+nump+')\\s*'+unitp+')','giu'))];return matches.length===1&&number(matches[0][1]||matches[0][2])===q&&!/多個品項|多個顏色|找不到上一行/.test(o.issue);}
+function trustedFields125(f){return f&&CAT.includes(f.category)&&f.category!==UNKNOWN&&typeof f.name==='string'&&!!f.name.trim()&&f.name.length<=2000&&['color','size','unit'].every(k=>typeof f[k]==='string'&&f[k].length<=2000)&&positive125(f.qty);}
+function applyMemory125(r,rules){const o=r.original125||original125(r);r.original125=o;if(r.touched125)return false;const exact=o.exact&&rules[o.exact];
+ if(exact?.type==='exclude'){r.excluded=true;r.confirmed=false;r.issue='';r.learned125=true;return true;}
+ if(exact?.type==='confirm'&&trustedFields125(exact.fields)){const f=exact.fields;Object.assign(r,f);r.excluded=false;r.learned125=true;
+  if(quantityEvidence125(o,f.qty)){r.issue='';r.confirmed=true;}
+  else{r.qty=o.qty??null;r.issue='已記憶分類與規格，請確認本筆數量';r.confirmed=false;}return true;}
+ const p=o.product&&rules[o.product];if(p?.type==='product'&&CAT.includes(p.category)&&p.category!==UNKNOWN&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=2000&&(!o.issue||/^(?:無法辨識商品分類|缺少或無法辨識數量)$/.test(o.issue))){r.category=p.category;r.name=p.name;r.learned125=true;if(positive125(r.qty)){r.issue='';r.confirmed=true;}else{r.issue='已記憶商品分類，請確認本筆數量';r.confirmed=false;}return true;}
+ return false;
+}
+function remember125(r,rules,action){const o=r.original125;if(!o?.exact)return false;
+ if(action==='exclude'){rules[o.exact]={type:'exclude'};return true;}
+ if(action==='restore'){delete rules[o.exact];return true;}
+ if(action!=='confirm'||!valid(r))return false;
+ const f=fields125(r);if(!trustedFields125(f))return false;rules[o.exact]={type:'confirm',fields:f};
+ // Only learn a name/category alias across quantities if the original variant
+ // fields were not changed, and there was no ambiguous/multi-item parse.
+ if(o.product&&(!o.issue||/^(?:無法辨識商品分類|缺少或無法辨識數量)$/.test(o.issue))&&f.color===o.color&&f.size===o.size&&f.unit===o.unit&&f.qty===o.qty){rules[o.product]={type:'product',category:f.category,name:f.name};}
+ else if(o.product&&rules[o.product]&&(rules[o.product].category!==f.category||rules[o.product].name!==f.name)){delete rules[o.product];}
+ return true;
+}
+const api={parseOrders,aggregate,valid,cat,qty,parseOne,variants,CAT,hash125,original125,applyMemory125,remember125,quantityEvidence125};
+if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
+window.StarredPicking1224=api;
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let state=null,prev=null,guardTimer125=0;
+function identity(){const p=window.starredVerifiedLineUser||{},local=typeof getCurrentLineUser==='function'?getCurrentLineUser():null,id=String(p.lineUserId||local?.id||'');if(!id||p.isEnabled===false||local?.enabled===false||typeof currentUser==='undefined'||!currentUser?.adminSessionToken||currentUser.enabled===false||!isAdminLoginValid())return '';return id+'|'+currentUser.adminSessionToken;}
+function actor125(){const p=window.starredVerifiedLineUser||{},local=typeof getCurrentLineUser==='function'?getCurrentLineUser():null;return hash125(JSON.stringify([p.lineUserId||local?.id||'',String(currentUser.id||currentUser.username||currentUser.account||'')]));}
+const allowedOrder125=o=>['pending','processing','change_request','shipped'].includes(o.status)&&!isBackupOrder(o);
+function orderSignature125(o){return hash125(JSON.stringify([String(o.id),String(o.items||''),String(o.status||''),String(o.delivery||'')]));}
+function batchKey125(orders){return hash125(JSON.stringify(orders.map(orderSignature125).sort()));}
+function access125(){return canViewOrderBackup98()&&canAccessAdminTab('orderAdmin',false);}
+function alive(){if(!state||!identity()||state.actor!==actor125())return false;const a=window.StarredPageAccess112;return a&&!a.ready()?true:access125();}
+const storage125=()=>window.StarredStorage89.local;
+function read125(k){try{const obj=JSON.parse(storage125().getItem(k)||'{}');return obj&&typeof obj==='object'&&!Array.isArray(obj)?obj:{};}catch(_){return {};}}
+function write125(k,obj){try{return storage125().setItem(k,JSON.stringify(obj))!==false;}catch(_){return false;}}
+function memKey125(){return 'starred.picking1225.memory.'+state.actor;}
+function draftKey125(){return 'starred.picking1228.drafts.'+state.actor;}
+function saveDraft125(){if(!state)return;const drafts=read125(draftKey125()),now=Date.now();for(const k of Object.keys(drafts)){if(!drafts[k]||now-Number(drafts[k].at)>7*86400000)delete drafts[k];}
+ const changes=state.rows.filter(r=>r.touched125).map(r=>{const initial=r.original125||{},diff={};if(!r.excluded)for(const f of pickFields125)if(r[f]!==initial[f])diff[f]=r[f];return {id:r.id,fields:diff,excluded:!!r.excluded,confirmed:!!r.confirmed,issue:r.issue||'',pending126:r.pending126||'',manual:!!r.manual125,recovered:Number.isInteger(r.recovered125)?r.recovered125:null};});
+ if(changes.length)drafts[state.sourceKey]={at:now,changes,showAll:state.showAll};else delete drafts[state.sourceKey];
+ const keys=Object.keys(drafts).sort((a,b)=>Number(drafts[b].at)-Number(drafts[a].at));for(const k of keys.slice(8))delete drafts[k];state.draftSaved=write125(draftKey125(),drafts);}
+function restoreDraft125(parsed,draft){if(!draft||Date.now()-Number(draft.at)>7*86400000||!Array.isArray(draft.changes))return 0;let restored=0;
+ for(const c of draft.changes){if(!Number.isSafeInteger(c.id)||c.id<1||!c.fields||typeof c.fields!=='object')continue;let r=parsed.rows.find(x=>x.id===c.id);
+  if(!r&&c.manual){const recovered=Number.isInteger(c.recovered)?parsed.removed.find(x=>x.index125===c.recovered):null;if(c.recovered!==null&&!recovered)continue;r={id:c.id,source:recovered?.source||'手動新增',raw:recovered?.raw||'',name:recovered?.raw||'',color:'',size:'',qty:null,unit:'',category:UNKNOWN,issue:recovered?'從過濾文字恢復，請確認':'手動新增，請確認',excluded:false,confirmed:false,manual125:true,recovered125:recovered?.index125};r.original125=original125(r);parsed.rows.push(r);if(recovered)parsed.removed=parsed.removed.filter(x=>x!==recovered);}
+  if(!r)continue;const f=c.fields;for(const k of pickFields125){if(!Object.prototype.hasOwnProperty.call(f,k))continue;if(k==='qty'){if(f[k]===null||Number.isFinite(f[k]))r[k]=f[k];}else if(typeof f[k]==='string'&&(k!=='category'||CAT.includes(f[k])))r[k]=f[k];}
+  r.excluded=c.excluded===true;r.confirmed=c.confirmed===true;r.issue=typeof c.issue==='string'?c.issue:'請核對';r.touched125=true;r.learned125=false;r.pending126=['confirm','exclude','restore'].includes(c.pending126)?c.pending126:'';restored++;}
+ return restored;
+}
+function stage126(r,action){r.pending126=action;state.saved126=false;state.draftDirty127=true;}
+function dirty126(){return state.rows.some(r=>r.pending126||r.touched125&&!r.excluded&&!valid(r));}
+// Partial save concerns only staged human decisions and local drafts. Export still requires full review.
+function unsaved127(){return !!state&&(!!state.draftDirty127||state.rows.some(r=>r.pending126));}
+function syncSave127(){const b=$('pickingModal1224')?.querySelector('[data-pk="save"]');if(b)b.disabled=!alive();}
+function saveBatch126(){if(!guard())return;
+ const pending=state.rows.filter(r=>r.pending126==='exclude'&&r.excluded||r.pending126==='restore'&&!r.excluded||r.pending126==='confirm'&&r.confirmed&&valid(r));
+ const rules=read125(memKey125());let learned=0;for(const r of pending){if(remember125(r,rules,r.pending126))learned++;}
+ if(learned&&!write125(memKey125(),rules)){state.memorySaved=false;saveDraft125();state.draftDirty127=!state.draftSaved;memoryStatus125();syncSave127();$('pk1224-status').textContent='辨識記憶未能儲存，請確認瀏覽器空間後重試；目前畫面保留。';return;}
+ state.rules=rules;state.memorySaved=true;for(const r of pending)r.pending126='';
+ saveDraft125();state.draftDirty127=!state.draftSaved;state.saved126=!state.draftDirty127;
+ const scroll=$('pickingModal1224').querySelector('.pk1224-body'),top=scroll.scrollTop;
+ for(const tr of $('pk1224-review').querySelectorAll('[data-pk-row]')){const row=state.rows.find(x=>x.id===Number(tr.dataset.pkRow));if(row){tr.className=rowClass126(row);tr.querySelector('.pk1226-state').textContent=rowState126(row);}}
+ refresh126();scroll.scrollTop=top;
+ const remaining=state.rows.filter(r=>!r.excluded&&!valid(r)).length;
+ $('pk1224-status').textContent=(state.draftSaved?(pending.length?'已儲存 '+pending.length+' 筆人工判斷及目前草稿':'目前修改已儲存為草稿'):'辨識記憶已處理，但草稿儲存失敗，請重試')+(remaining?'｜尚有 '+remaining+' 筆待確認，可繼續處理。':'｜可在完成核對後匯出。');}
+function memoryStatus125(){if(!state)return;const b=$('pk1225-memory');if(!b)return;const applied=state.rows.filter(r=>r.learned125).length,pending=state.rows.filter(r=>r.pending126).length,warning=state.memorySaved===false||state.draftSaved===false;b.dataset.warn=warning?'1':'0';b.querySelector('span').textContent=warning?'瀏覽器儲存空間不足或不可用；本次修改仍在畫面。':'已套用記憶 '+applied+' 筆'+(state.restored?'｜已恢復上次 '+state.restored+' 筆處理進度':'')+(state.migrationSkipped128?'｜舊草稿 '+state.migrationSkipped128+' 筆因商品拆分改變，請重新核對':'')+'｜'+(pending?'有 '+pending+' 筆已處理、待儲存':state.draftDirty127?'有未儲存的草稿修改':'可隨時儲存目前進度')+'（同瀏覽器／帳號）';}
+
+function checkSource125(){if(!alive())return '登入或權限已變更，請重新登入。';if(!access125())return '正在確認後台權限，已保留處理進度；權限確認後再匯出。';const s=window.StarredOrderQuery99?.state?.admin;if(!s||s.auth!==identity()||s.phase!=='ready')return '背景訂單正在同步或查詢未完成，處理進度已保留；同步完成後再匯出。';const rows=new Map(s.rows.map(o=>[String(o.id),o]));for(const [id,sig] of state.snapshot){const o=rows.get(id);if(!o||!allowedOrder125(o)||orderSignature125(o)!==sig)return '有原選訂單已異動或不在目前查詢頁，為避免揀錯貨暫停匯出。請關閉後重新勾選；已確認的記憶及暫存會保留。';}return '';}
+function watch125(){if(!state)return;const auth=identity();if(auth&&state.actor!==actor125()){close(false);return;}const blocked=!alive();const modal=$('pickingModal1224');if(!modal)return;const lock=$('pk1226-lock');if(lock){lock.hidden=!blocked;modal.querySelector('.pk1224-body').hidden=blocked;modal.querySelectorAll('footer button:not([data-pk=close])').forEach(b=>{if(blocked)b.disabled=true;});if(!blocked&&state.blocked126)refresh126();}state.blocked126=blocked;}
+
+function mount(){if($('pickingModal1224'))return;const el=document.createElement('div');el.id='pickingModal1224';el.hidden=true;el.innerHTML='<section class="pk1224-dialog" role="dialog" aria-modal="true" aria-labelledby="pk1224-title"><header><div><h2 id="pk1224-title">揀貨分類表</h2><p id="pk1224-meta"></p></div><button type="button" data-pk="close" aria-label="關閉">×</button></header><div id="pk1226-lock" class="pk1226-lock" hidden>後台登入或權限暫時無法確認，編輯進度保留。驗證恢復後可繼續；如已登出請重新登入。</div><div class="pk1224-body"><div id="pk1224-summary"></div><div id="pk1225-memory" class="pk1225-memory"><span></span><button type="button" class="secondary" data-pk="clearMemory">清除辨識記憶</button></div><div id="pk1224-review"></div><div id="pk1224-result"></div><details id="pk1224-removed"><summary></summary><div></div></details></div><footer><span id="pk1224-status" role="status"></span><button type="button" class="secondary" data-pk="close">關閉</button><button type="button" class="primary" data-pk="save">儲存目前進度</button><button type="button" class="secondary" data-pk="excel">下載 Excel</button><button type="button" class="primary" data-pk="print">列印／另存 PDF</button></footer></section>';document.body.appendChild(el);el.addEventListener('click',handleClick126);el.addEventListener('input',e=>{e.stopPropagation();editInput125(e);});el.addEventListener('change',e=>{e.stopPropagation();if(e.target.matches?.('select[data-field]'))editInput125(e);});}
+function options(v){return CAT.map(c=>'<option '+(c===v?'selected':'')+'>'+esc(c)+'</option>').join('');}
+function rowClass126(r){return r.excluded?'pk1226-excluded':r.confirmed&&valid(r)?'pk1226-confirmed':r.touched125?'pk1226-edited':!valid(r)?'pk1224-review-row':'';}
+function rowState126(r){return r.excluded?(r.pending126?'已排除・待儲存':r.touched125?'已排除・已儲存':'已排除'):r.confirmed&&valid(r)?(r.pending126?'已確認・待儲存':r.touched125?'已確認・已儲存':'已確認'):r.touched125?'已修改・待確認':'';}
+function rowEditor(r){return '<tr class="'+rowClass126(r)+'" data-pk-row="'+r.id+'"><td><details><summary>'+esc(r.source)+'</summary><div class="pk1224-raw">'+esc(r.raw)+'</div></details>'+(r.issue?'<small>'+esc(r.issue)+'</small>':'')+(r.learned125?'<small class="pk1225-learned">已套用記憶</small>':'')+'<small class="pk1226-state">'+esc(rowState126(r))+'</small></td><td><select data-field="category" aria-label="商品分類">'+options(r.category)+'</select></td><td><input data-field="name" value="'+esc(r.name)+'" aria-label="品名"></td><td><input data-field="color" value="'+esc(r.color)+'" aria-label="顏色"></td><td><input data-field="size" value="'+esc(r.size)+'" aria-label="尺寸"></td><td><input type="number" min="1" max="99999" step="1" data-field="qty" value="'+esc(r.qty??'')+'" aria-label="數量"></td><td><input data-field="unit" value="'+esc(r.unit)+'" aria-label="單位"></td><td>'+(r.excluded?'<button type="button" data-pk="restore">恢復</button>':'<button type="button" data-pk="confirm">確認</button><button type="button" data-pk="exclude">非商品</button>')+'</td></tr>';}
+function resultTable(list){return CAT.map(c=>{const rs=list.filter(r=>r.category===c);if(!rs.length)return '';return '<section class="pk1224-group"><h3>'+esc(c)+' <small>'+rs.length+' 項</small></h3><table><thead><tr><th>商品名稱</th><th>顏色</th><th>尺寸</th><th>數量</th><th>單位</th></tr></thead><tbody>'+rs.map(r=>'<tr><td>'+esc(r.name)+(r.similar?'<small class="pk1224-similar">疑似同款</small>':'')+'</td><td>'+esc(r.color||'—')+'</td><td>'+esc(r.size||'—')+'</td><td class="pk1224-number">'+r.qty+'</td><td>'+esc(r.unit||'')+'</td></tr>').join('')+'</tbody></table></section>';}).join('')||'<p class="pk1224-empty">目前沒有可確認的商品。</p>';}
+function render(){if(!state)return;const body=$('pickingModal1224').querySelector('.pk1224-body'),top=body.scrollTop,left=$('pk1224-review').querySelector('.pk1224-edit-scroll')?.scrollLeft||0,removedOpen=$('pk1224-removed').open;const rows=state.rows,unresolved=rows.filter(r=>!r.excluded&&!valid(r)),list=aggregate(rows);$('pk1224-meta').textContent='v122.8｜勾選 '+state.count+' 筆訂單｜只整理商品，不更改訂單狀態';
+ const all=state.showAll;const visibleRows=all?rows:rows.filter(r=>!valid(r)&&!r.excluded||r.touched125);$('pk1224-review').innerHTML='<div class="pk1224-reviewhead"><div><h3>'+(unresolved.length?'待確認商品':'商品明細核對')+'</h3><p>淡黃＝待確認、淡藍＝已修改、淡綠＝已確認、灰色＝已排除。可隨時儲存已處理的品項，尚未確認的修改保留為草稿。有顏色或尺寸而未填數量，預設 1。</p></div><button type="button" class="secondary" data-pk="toggle">'+(all?'只看待確認':'編輯全部商品')+'</button><button type="button" class="secondary" data-pk="add">＋ 新增品項</button></div>'+(visibleRows.length?'<div class="pk1224-edit-scroll"><table><thead><tr><th>來源／原文</th><th>分類</th><th>商品名稱</th><th>顏色</th><th>尺寸</th><th>數量</th><th>單位</th><th>操作</th></tr></thead><tbody>'+visibleRows.map(rowEditor).join('')+'</tbody></table></div>':'');
+ refresh126();const det=$('pk1224-removed'),scroll=$('pk1224-review').querySelector('.pk1224-edit-scroll');if(scroll)scroll.scrollLeft=left;det.open=removedOpen;body.scrollTop=top;}
+function refresh126(){if(!state)return;const rows=state.rows,unresolved=rows.filter(r=>!r.excluded&&!valid(r)),list=aggregate(rows);$('pk1224-summary').innerHTML='<div><span>已分類品項</span><b>'+list.length+'</b></div><div><span>待核對明細</span><b>'+unresolved.length+'</b></div><div><span>已過濾／排除</span><b>'+(state.removed.length+rows.filter(r=>r.excluded).length)+'</b></div>';
+ $('pk1224-result').innerHTML='<h3 class="pk1224-result-title">分類合計 <small>相似名稱並排，不自動合併</small></h3>'+resultTable(list);
+ const det=$('pk1224-removed');det.querySelector('summary').textContent='查看自動過濾的原始文字（'+state.removed.length+' 段，不列印）';det.querySelector('div').innerHTML=state.removed.map((r,i)=>'<div class="pk1224-removed-row"><span>'+esc(r.raw)+'</span>'+(r.locked126?'<small>洗衣袋・不計算</small>':'<button type="button" data-pk="recover" data-index="'+i+'">恢復為待確認</button>')+'</div>').join('')||'沒有自動過濾文字';
+ const dirty=dirty126(),unsaved=unsaved127();$('pk1224-status').textContent=unresolved.length?'還有 '+unresolved.length+' 筆待確認。'+(unsaved?' 可先儲存目前進度。':''):unsaved?'全部核對完成，請儲存目前進度。':dirty?'請完成核對後再匯出。':list.length?'可下載 Excel 或列印／另存 PDF。':'沒有可輸出的商品。';syncSave127();document.querySelectorAll('#pickingModal1224 [data-pk="excel"],#pickingModal1224 [data-pk="print"]').forEach(b=>b.disabled=!!unresolved.length||dirty||unsaved||!list.length);memoryStatus125();}
+function legacyParse128(orders){
 const CAT=['日本今治','浴巾','毛巾','方巾','兒童毛巾／童巾','床蓋／毯子／被子','地墊','浴袍／浴衣／浴裙／斗篷／睡衣','包包','枕巾','拖鞋','娃娃／玩偶','其他商品','其他／待確認'];
 const UNKNOWN=CAT[CAT.length-1];
 const aliases=[[/日本今冶|今冶|今制|今置|今洽|今治巾/gu,m=>m==='今治巾'?'今治巾':m.startsWith('日本')?'日本今治':'今治'],[/浴斤|浴巾巾|浴中/gu,'浴巾'],[/毛斤|毛中/gu,'毛巾'],[/方斤|方中|方巾巾/gu,'方巾'],[/童斤|童中|兒童巾|小童巾|童毛巾|儿童毛巾|儿童巾/gu,'童巾'],[/兒童毛巾/gu,'童巾'],[/床盖|床葢|床概/gu,'床蓋'],[/斗逢|斗蓬/gu,'斗篷'],[/拖屣|拖靯/gu,'拖鞋'],[/浴依/gu,'浴衣'],[/地毯墊/gu,'地毯墊'],[/涼被子|凉被/gu,'涼被'],[/硅藻土|矽澡土|硅澡土|矽藻土|硅藻士|珪藻土/gu,'矽藻土'],[/地塾|地惦|地墊墊|地垫/gu,'地墊'],[/浴袍袍|浴泡|浴胞|浴跑/gu,'浴袍'],[/浴羣|浴群/gu,'浴裙'],[/睡依|睡服/gu,'睡衣'],[/枕斤|枕中/gu,'枕巾'],[/拖恊|拖鞵|拖協/gu,'拖鞋'],[/玩偶偶|玩耦/gu,'玩偶'],[/娃娃娃/gu,'娃娃'],[/米非兔|米菲兔|米飛免/gu,'米飛兔'],[/紗佈|纱布/gu,'紗布']];
@@ -27790,113 +28010,20 @@ function parseOrders(orders){const rows=[],removed=[];let serial=0;const issueFo
  flush();if(rows.length===before&&!removedWash){add({name:'',color:'',size:'',qty:null,unit:'',category:UNKNOWN},String(o.items||''),'訂單沒有辨識到商品，請核對原文');}
  }return {rows,removed};}
 
-function editDistance(a,b){if(Math.abs(a.length-b.length)>2)return 99;let row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next;}return row[b.length];}
-function valid(r){return !r.excluded&&!wash126(r.name)&&r.name.trim()&&CAT.includes(r.category)&&r.category!==UNKNOWN&&Number.isSafeInteger(r.qty)&&r.qty>0&&r.qty<=99999&&(!r.issue||r.confirmed);}
-function aggregate(rows){const map=new Map(),units=new Map(),good=rows.filter(valid);const baseKey=r=>JSON.stringify([r.category,key(r.name),key(colorNorm(r.color)),key(r.size)]);for(const r of good){const k=baseKey(r);if(!units.has(k))units.set(k,new Set());if(unitNorm(r.unit))units.get(k).add(unitNorm(r.unit));}for(const r of good){const bk=baseKey(r),known=units.get(bk),u=unitNorm(r.unit)||(known.size===1?[...known][0]:'');const k=JSON.stringify([bk,u]);let g=map.get(k);if(!g){g={category:r.category,name:r.name,color:colorNorm(r.color),size:r.size,qty:0,unit:u,sources:new Set(),rows:[],similar:false};map.set(k,g);}g.qty+=r.qty;g.sources.add(r.source);g.rows.push(r.id);}
- const list=[...map.values()].sort((a,b)=>CAT.indexOf(a.category)-CAT.indexOf(b.category)||a.name.localeCompare(b.name,'zh-Hant')||a.size.localeCompare(b.size,'zh-Hant')||a.color.localeCompare(b.color,'zh-Hant'));
- // Cluster near-spelled names for review only; don't combine their quantities.
- const out=[],used=new Set();for(let i=0;i<list.length;i++){if(used.has(i))continue;const a=list[i];out.push(a);used.add(i);const ak=key(a.name);for(let j=i+1;j<list.length;j++){if(used.has(j))continue;const b=list[j],bk=key(b.name);if(a.category!==b.category)break;if(ak===bk){out.push(b);used.add(j);continue;}if(ak.length>=4&&bk.length>=4&&(editDistance(ak,bk)<=1||(Math.min(ak.length,bk.length)>=6&&(ak.includes(bk)||bk.includes(ak))))){a.similar=b.similar=true;out.push(b);used.add(j);}}}return out;}
-// v122.5: persistent rule keys contain a hash of original text and parsed context,
-// not customer/order identifiers or unconfirmed delivery notes. Exact rules never
-// assume a quantity that is absent from a new order. Product-name rules preserve variants.
-const pickFields125=['category','name','color','size','qty','unit'];
-function hash125(value){
- const data=new TextEncoder().encode(String(value)),len=data.length,total=Math.ceil((len+9)/64)*64,buf=new Uint8Array(total);buf.set(data);buf[len]=128;
- const view=new DataView(buf.buffer);view.setUint32(total-8,Math.floor(len/0x20000000));view.setUint32(total-4,(len*8)>>>0);
- const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
- const h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],w=new Uint32Array(64),ro=(x,n)=>(x>>>n)|(x<<(32-n));
- for(let p=0;p<total;p+=64){for(let i=0;i<16;i++)w[i]=view.getUint32(p+i*4);for(let i=16;i<64;i++){const a=w[i-15],b=w[i-2];w[i]=(w[i-16]+(ro(a,7)^ro(a,18)^(a>>>3))+w[i-7]+(ro(b,17)^ro(b,19)^(b>>>10)))>>>0;}
-  let [a,b,c,d,e,f,g,j]=h;for(let i=0;i<64;i++){const t1=(j+(ro(e,6)^ro(e,11)^ro(e,25))+((e&f)^(~e&g))+K[i]+w[i])>>>0,t2=((ro(a,2)^ro(a,13)^ro(a,22))+((a&b)^(a&c)^(b&c)))>>>0;j=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;}[a,b,c,d,e,f,g,j].forEach((x,i)=>h[i]=(h[i]+x)>>>0);}
- return h.map(x=>x.toString(16).padStart(8,'0')).join('');
-}
-const fields125=r=>Object.fromEntries(pickFields125.map(f=>[f,f==='qty'?(r.qty??null):String(r[f]??'')]));
-function original125(r){const fields=fields125(r),raw=String(r.raw||'');return {...fields,raw,issue:String(r.issue||''),exact:raw?'e:'+hash125(JSON.stringify([fix(raw).replace(/\s+/g,' '),...pickFields125.map(f=>fields[f])])):'',product:fields.name.trim().length>=2?'p:'+hash125(key(fields.name)):''};}
-function positive125(q){return Number.isSafeInteger(q)&&q>0&&q<=99999;}
-function quantityEvidence125(o,q){if(!positive125(q))return false;if(o.qty===q)return true;const s=fix(o.raw).replace(dimRe,' ').replace(size126,' ');const matches=[...s.matchAll(new RegExp('(?:[x×*+]\\s*('+nump+')\\s*'+unitp+'?|('+nump+')\\s*'+unitp+')','giu'))];return matches.length===1&&number(matches[0][1]||matches[0][2])===q&&!/多個品項|多個顏色|找不到上一行/.test(o.issue);}
-function trustedFields125(f){return f&&CAT.includes(f.category)&&f.category!==UNKNOWN&&typeof f.name==='string'&&!!f.name.trim()&&f.name.length<=2000&&['color','size','unit'].every(k=>typeof f[k]==='string'&&f[k].length<=2000)&&positive125(f.qty);}
-function applyMemory125(r,rules){const o=r.original125||original125(r);r.original125=o;if(r.touched125)return false;const exact=o.exact&&rules[o.exact];
- if(exact?.type==='exclude'){r.excluded=true;r.confirmed=false;r.issue='';r.learned125=true;return true;}
- if(exact?.type==='confirm'&&trustedFields125(exact.fields)){const f=exact.fields;Object.assign(r,f);r.excluded=false;r.learned125=true;
-  if(quantityEvidence125(o,f.qty)){r.issue='';r.confirmed=true;}
-  else{r.qty=o.qty??null;r.issue='已記憶分類與規格，請確認本筆數量';r.confirmed=false;}return true;}
- const p=o.product&&rules[o.product];if(p?.type==='product'&&CAT.includes(p.category)&&p.category!==UNKNOWN&&typeof p.name==='string'&&p.name.trim()&&p.name.length<=2000&&(!o.issue||/^(?:無法辨識商品分類|缺少或無法辨識數量)$/.test(o.issue))){r.category=p.category;r.name=p.name;r.learned125=true;if(positive125(r.qty)&&(r.color||r.size)){r.issue='';r.confirmed=true;}else{r.issue=positive125(r.qty)?'已記憶商品分類，請確認顏色／尺寸':'已記憶商品分類，請確認本筆數量';r.confirmed=false;}return true;}
- return false;
-}
-function remember125(r,rules,action){const o=r.original125;if(!o?.exact)return false;
- if(action==='exclude'){rules[o.exact]={type:'exclude'};return true;}
- if(action==='restore'){delete rules[o.exact];return true;}
- if(action!=='confirm'||!valid(r))return false;
- const f=fields125(r);if(!trustedFields125(f))return false;rules[o.exact]={type:'confirm',fields:f};
- // Only learn a name/category alias across quantities if the original variant
- // fields were not changed, and there was no ambiguous/multi-item parse.
- if(o.product&&(!o.issue||/^(?:無法辨識商品分類|缺少或無法辨識數量)$/.test(o.issue))&&f.color===o.color&&f.size===o.size&&f.unit===o.unit&&f.qty===o.qty){rules[o.product]={type:'product',category:f.category,name:f.name};}
- else if(o.product&&rules[o.product]&&(rules[o.product].category!==f.category||rules[o.product].name!==f.name)){delete rules[o.product];}
- return true;
-}
-const api={parseOrders,aggregate,valid,cat,qty,parseOne,variants,CAT,hash125,original125,applyMemory125,remember125,quantityEvidence125};
-if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
-window.StarredPicking1224=api;
-const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let state=null,prev=null,guardTimer125=0;
-function identity(){const p=window.starredVerifiedLineUser||{},local=typeof getCurrentLineUser==='function'?getCurrentLineUser():null,id=String(p.lineUserId||local?.id||'');if(!id||p.isEnabled===false||local?.enabled===false||typeof currentUser==='undefined'||!currentUser?.adminSessionToken||currentUser.enabled===false||!isAdminLoginValid())return '';return id+'|'+currentUser.adminSessionToken;}
-function actor125(){const p=window.starredVerifiedLineUser||{},local=typeof getCurrentLineUser==='function'?getCurrentLineUser():null;return hash125(JSON.stringify([p.lineUserId||local?.id||'',String(currentUser.id||currentUser.username||currentUser.account||'')]));}
-const allowedOrder125=o=>['pending','processing','change_request','shipped'].includes(o.status)&&!isBackupOrder(o);
-function orderSignature125(o){return hash125(JSON.stringify([String(o.id),String(o.items||''),String(o.status||''),String(o.delivery||'')]));}
-function batchKey125(orders){return hash125(JSON.stringify(orders.map(orderSignature125).sort()));}
-function access125(){return canViewOrderBackup98()&&canAccessAdminTab('orderAdmin',false);}
-function alive(){if(!state||!identity()||state.actor!==actor125())return false;const a=window.StarredPageAccess112;return a&&!a.ready()?true:access125();}
-const storage125=()=>window.StarredStorage89.local;
-function read125(k){try{const obj=JSON.parse(storage125().getItem(k)||'{}');return obj&&typeof obj==='object'&&!Array.isArray(obj)?obj:{};}catch(_){return {};}}
-function write125(k,obj){try{return storage125().setItem(k,JSON.stringify(obj))!==false;}catch(_){return false;}}
-function memKey125(){return 'starred.picking1225.memory.'+state.actor;}
-function draftKey125(){return 'starred.picking1226.drafts.'+state.actor;}
-function saveDraft125(){if(!state)return;const drafts=read125(draftKey125()),now=Date.now();for(const k of Object.keys(drafts)){if(!drafts[k]||now-Number(drafts[k].at)>7*86400000)delete drafts[k];}
- const changes=state.rows.filter(r=>r.touched125).map(r=>{const initial=r.original125||{},diff={};if(!r.excluded)for(const f of pickFields125)if(r[f]!==initial[f])diff[f]=r[f];return {id:r.id,fields:diff,excluded:!!r.excluded,confirmed:!!r.confirmed,issue:r.issue||'',pending126:r.pending126||'',manual:!!r.manual125,recovered:Number.isInteger(r.recovered125)?r.recovered125:null};});
- if(changes.length)drafts[state.sourceKey]={at:now,changes,showAll:state.showAll};else delete drafts[state.sourceKey];
- const keys=Object.keys(drafts).sort((a,b)=>Number(drafts[b].at)-Number(drafts[a].at));for(const k of keys.slice(8))delete drafts[k];state.draftSaved=write125(draftKey125(),drafts);}
-function restoreDraft125(parsed,draft){if(!draft||Date.now()-Number(draft.at)>7*86400000||!Array.isArray(draft.changes))return 0;let restored=0;
- for(const c of draft.changes){if(!Number.isSafeInteger(c.id)||c.id<1||!c.fields||typeof c.fields!=='object')continue;let r=parsed.rows.find(x=>x.id===c.id);
-  if(!r&&c.manual){const recovered=Number.isInteger(c.recovered)?parsed.removed.find(x=>x.index125===c.recovered):null;if(c.recovered!==null&&!recovered)continue;r={id:c.id,source:recovered?.source||'手動新增',raw:recovered?.raw||'',name:recovered?.raw||'',color:'',size:'',qty:null,unit:'',category:UNKNOWN,issue:recovered?'從過濾文字恢復，請確認':'手動新增，請確認',excluded:false,confirmed:false,manual125:true,recovered125:recovered?.index125};r.original125=original125(r);parsed.rows.push(r);if(recovered)parsed.removed=parsed.removed.filter(x=>x!==recovered);}
-  if(!r)continue;const f=c.fields;for(const k of pickFields125){if(!Object.prototype.hasOwnProperty.call(f,k))continue;if(k==='qty'){if(f[k]===null||Number.isFinite(f[k]))r[k]=f[k];}else if(typeof f[k]==='string'&&(k!=='category'||CAT.includes(f[k])))r[k]=f[k];}
-  r.excluded=c.excluded===true;r.confirmed=c.confirmed===true;r.issue=typeof c.issue==='string'?c.issue:'請核對';r.touched125=true;r.learned125=false;r.pending126=['confirm','exclude','restore'].includes(c.pending126)?c.pending126:'';restored++;}
- return restored;
-}
-function stage126(r,action){r.pending126=action;state.saved126=false;state.draftDirty127=true;}
-function dirty126(){return state.rows.some(r=>r.pending126||r.touched125&&!r.excluded&&!valid(r));}
-// Partial save concerns only staged human decisions and local drafts. Export still requires full review.
-function unsaved127(){return !!state&&(!!state.draftDirty127||state.rows.some(r=>r.pending126));}
-function syncSave127(){const b=$('pickingModal1224')?.querySelector('[data-pk="save"]');if(b)b.disabled=!unsaved127();}
-function saveBatch126(){if(!guard()||!unsaved127())return;
- const pending=state.rows.filter(r=>r.pending126==='exclude'&&r.excluded||r.pending126==='restore'&&!r.excluded||r.pending126==='confirm'&&r.confirmed&&valid(r));
- const rules=read125(memKey125());let learned=0;for(const r of pending){if(remember125(r,rules,r.pending126))learned++;}
- if(learned&&!write125(memKey125(),rules)){state.memorySaved=false;saveDraft125();state.draftDirty127=!state.draftSaved;memoryStatus125();syncSave127();$('pk1224-status').textContent='辨識記憶未能儲存，請確認瀏覽器空間後重試；目前畫面保留。';return;}
- state.rules=rules;state.memorySaved=true;for(const r of pending)r.pending126='';
- saveDraft125();state.draftDirty127=!state.draftSaved;state.saved126=!state.draftDirty127;
- const scroll=$('pickingModal1224').querySelector('.pk1224-body'),top=scroll.scrollTop;
- for(const tr of $('pk1224-review').querySelectorAll('[data-pk-row]')){const row=state.rows.find(x=>x.id===Number(tr.dataset.pkRow));if(row){tr.className=rowClass126(row);tr.querySelector('.pk1226-state').textContent=rowState126(row);}}
- refresh126();scroll.scrollTop=top;
- const remaining=state.rows.filter(r=>!r.excluded&&!valid(r)).length;
- $('pk1224-status').textContent=(state.draftSaved?(pending.length?'已儲存 '+pending.length+' 筆人工判斷及目前草稿':'目前修改已儲存為草稿'):'辨識記憶已處理，但草稿儲存失敗，請重試')+(remaining?'｜尚有 '+remaining+' 筆待確認，可繼續處理。':'｜可在完成核對後匯出。');}
-function memoryStatus125(){if(!state)return;const b=$('pk1225-memory');if(!b)return;const applied=state.rows.filter(r=>r.learned125).length,pending=state.rows.filter(r=>r.pending126).length,warning=state.memorySaved===false||state.draftSaved===false;b.dataset.warn=warning?'1':'0';b.querySelector('span').textContent=warning?'瀏覽器儲存空間不足或不可用；本次修改仍在畫面。':'已套用記憶 '+applied+' 筆'+(state.restored?'｜已恢復上次 '+state.restored+' 筆處理進度':'')+'｜'+(pending?'有 '+pending+' 筆已處理、待儲存':state.draftDirty127?'有未儲存的草稿修改':'可隨時儲存目前進度')+'（同瀏覽器／帳號）';}
 
-function checkSource125(){if(!alive())return '登入或權限已變更，請重新登入。';if(!access125())return '正在確認後台權限，已保留處理進度；權限確認後再匯出。';const s=window.StarredOrderQuery99?.state?.admin;if(!s||s.auth!==identity()||s.phase!=='ready')return '背景訂單正在同步或查詢未完成，處理進度已保留；同步完成後再匯出。';const rows=new Map(s.rows.map(o=>[String(o.id),o]));for(const [id,sig] of state.snapshot){const o=rows.get(id);if(!o||!allowedOrder125(o)||orderSignature125(o)!==sig)return '有原選訂單已異動或不在目前查詢頁，為避免揀錯貨暫停匯出。請關閉後重新勾選；已確認的記憶及暫存會保留。';}return '';}
-function watch125(){if(!state)return;const auth=identity();if(auth&&state.actor!==actor125()){close(false);return;}const blocked=!alive();const modal=$('pickingModal1224');if(!modal)return;const lock=$('pk1226-lock');if(lock){lock.hidden=!blocked;modal.querySelector('.pk1224-body').hidden=blocked;modal.querySelectorAll('footer button:not([data-pk=close])').forEach(b=>{if(blocked)b.disabled=true;});if(!blocked&&state.blocked126)refresh126();}state.blocked126=blocked;}
-
-function mount(){if($('pickingModal1224'))return;const el=document.createElement('div');el.id='pickingModal1224';el.hidden=true;el.innerHTML='<section class="pk1224-dialog" role="dialog" aria-modal="true" aria-labelledby="pk1224-title"><header><div><h2 id="pk1224-title">揀貨分類表</h2><p id="pk1224-meta"></p></div><button type="button" data-pk="close" aria-label="關閉">×</button></header><div id="pk1226-lock" class="pk1226-lock" hidden>後台登入或權限暫時無法確認，編輯進度保留。驗證恢復後可繼續；如已登出請重新登入。</div><div class="pk1224-body"><div id="pk1224-summary"></div><div id="pk1225-memory" class="pk1225-memory"><span></span><button type="button" class="secondary" data-pk="clearMemory">清除辨識記憶</button></div><div id="pk1224-review"></div><div id="pk1224-result"></div><details id="pk1224-removed"><summary></summary><div></div></details></div><footer><span id="pk1224-status" role="status"></span><button type="button" class="secondary" data-pk="close">關閉</button><button type="button" class="primary" data-pk="save">儲存目前進度</button><button type="button" class="secondary" data-pk="excel">下載 Excel</button><button type="button" class="primary" data-pk="print">列印／另存 PDF</button></footer></section>';document.body.appendChild(el);el.addEventListener('click',handleClick126);el.addEventListener('input',e=>{e.stopPropagation();editInput125(e);});el.addEventListener('change',e=>{e.stopPropagation();if(e.target.matches?.('select[data-field]'))editInput125(e);});}
-function options(v){return CAT.map(c=>'<option '+(c===v?'selected':'')+'>'+esc(c)+'</option>').join('');}
-function rowClass126(r){return r.excluded?'pk1226-excluded':r.confirmed&&valid(r)?'pk1226-confirmed':r.touched125?'pk1226-edited':!valid(r)?'pk1224-review-row':'';}
-function rowState126(r){return r.excluded?(r.pending126?'已排除・待儲存':r.touched125?'已排除・已儲存':'已排除'):r.confirmed&&valid(r)?(r.pending126?'已確認・待儲存':r.touched125?'已確認・已儲存':'已確認'):r.touched125?'已修改・待確認':'';}
-function rowEditor(r){return '<tr class="'+rowClass126(r)+'" data-pk-row="'+r.id+'"><td><details><summary>'+esc(r.source)+'</summary><div class="pk1224-raw">'+esc(r.raw)+'</div></details>'+(r.issue?'<small>'+esc(r.issue)+'</small>':'')+(r.learned125?'<small class="pk1225-learned">已套用記憶</small>':'')+'<small class="pk1226-state">'+esc(rowState126(r))+'</small></td><td><select data-field="category" aria-label="商品分類">'+options(r.category)+'</select></td><td><input data-field="name" value="'+esc(r.name)+'" aria-label="品名"></td><td><input data-field="color" value="'+esc(r.color)+'" aria-label="顏色"></td><td><input data-field="size" value="'+esc(r.size)+'" aria-label="尺寸"></td><td><input type="number" min="1" max="99999" step="1" data-field="qty" value="'+esc(r.qty??'')+'" aria-label="數量"></td><td><input data-field="unit" value="'+esc(r.unit)+'" aria-label="單位"></td><td>'+(r.excluded?'<button type="button" data-pk="restore">恢復</button>':'<button type="button" data-pk="confirm">確認</button><button type="button" data-pk="exclude">非商品</button>')+'</td></tr>';}
-function resultTable(list){return CAT.map(c=>{const rs=list.filter(r=>r.category===c);if(!rs.length)return '';return '<section class="pk1224-group"><h3>'+esc(c)+' <small>'+rs.length+' 項</small></h3><table><thead><tr><th>商品名稱</th><th>顏色</th><th>尺寸</th><th>數量</th><th>單位</th></tr></thead><tbody>'+rs.map(r=>'<tr><td>'+esc(r.name)+(r.similar?'<small class="pk1224-similar">疑似同款</small>':'')+'</td><td>'+esc(r.color||'—')+'</td><td>'+esc(r.size||'—')+'</td><td class="pk1224-number">'+r.qty+'</td><td>'+esc(r.unit||'')+'</td></tr>').join('')+'</tbody></table></section>';}).join('')||'<p class="pk1224-empty">目前沒有可確認的商品。</p>';}
-function render(){if(!state)return;const body=$('pickingModal1224').querySelector('.pk1224-body'),top=body.scrollTop,left=$('pk1224-review').querySelector('.pk1224-edit-scroll')?.scrollLeft||0,removedOpen=$('pk1224-removed').open;const rows=state.rows,unresolved=rows.filter(r=>!r.excluded&&!valid(r)),list=aggregate(rows);$('pk1224-meta').textContent='勾選 '+state.count+' 筆訂單｜只整理商品，不更改訂單狀態';
- const all=state.showAll;const visibleRows=all?rows:rows.filter(r=>!valid(r)&&!r.excluded||r.touched125);$('pk1224-review').innerHTML='<div class="pk1224-reviewhead"><div><h3>'+(unresolved.length?'待確認商品':'商品明細核對')+'</h3><p>淡黃＝待確認、淡藍＝已修改、淡綠＝已確認、灰色＝已排除。可隨時儲存已處理的品項，尚未確認的修改保留為草稿。缺少數量不自動當成 1。</p></div><button type="button" class="secondary" data-pk="toggle">'+(all?'只看待確認':'編輯全部商品')+'</button><button type="button" class="secondary" data-pk="add">＋ 新增品項</button></div>'+(visibleRows.length?'<div class="pk1224-edit-scroll"><table><thead><tr><th>來源／原文</th><th>分類</th><th>商品名稱</th><th>顏色</th><th>尺寸</th><th>數量</th><th>單位</th><th>操作</th></tr></thead><tbody>'+visibleRows.map(rowEditor).join('')+'</tbody></table></div>':'');
- refresh126();const det=$('pk1224-removed'),scroll=$('pk1224-review').querySelector('.pk1224-edit-scroll');if(scroll)scroll.scrollLeft=left;det.open=removedOpen;body.scrollTop=top;}
-function refresh126(){if(!state)return;const rows=state.rows,unresolved=rows.filter(r=>!r.excluded&&!valid(r)),list=aggregate(rows);$('pk1224-summary').innerHTML='<div><span>已分類品項</span><b>'+list.length+'</b></div><div><span>待核對明細</span><b>'+unresolved.length+'</b></div><div><span>已過濾／排除</span><b>'+(state.removed.length+rows.filter(r=>r.excluded).length)+'</b></div>';
- $('pk1224-result').innerHTML='<h3 class="pk1224-result-title">分類合計 <small>相似名稱並排，不自動合併</small></h3>'+resultTable(list);
- const det=$('pk1224-removed');det.querySelector('summary').textContent='查看自動過濾的原始文字（'+state.removed.length+' 段，不列印）';det.querySelector('div').innerHTML=state.removed.map((r,i)=>'<div class="pk1224-removed-row"><span>'+esc(r.raw)+'</span>'+(r.locked126?'<small>洗衣袋・不計算</small>':'<button type="button" data-pk="recover" data-index="'+i+'">恢復為待確認</button>')+'</div>').join('')||'沒有自動過濾文字';
- const dirty=dirty126(),unsaved=unsaved127();$('pk1224-status').textContent=unresolved.length?'還有 '+unresolved.length+' 筆待確認。'+(unsaved?' 可先儲存目前進度。':''):unsaved?'全部核對完成，請儲存目前進度。':dirty?'請完成核對後再匯出。':list.length?'可下載 Excel 或列印／另存 PDF。':'沒有可輸出的商品。';syncSave127();document.querySelectorAll('#pickingModal1224 [data-pk="excel"],#pickingModal1224 [data-pk="print"]').forEach(b=>b.disabled=!!unresolved.length||dirty||unsaved||!list.length);memoryStatus125();}
+return parseOrders(orders);
+}
+function migrateDraft128(parsed,orders,draft){if(!draft||Date.now()-Number(draft.at)>7*86400000||!Array.isArray(draft.changes))return null;
+ const old=legacyParse128(orders),sig=r=>JSON.stringify([String(r.source||''),String(r.raw||'')]),newBy=new Map(),oldBy=new Map();
+ for(const r of parsed.rows){const k=sig(r);if(!newBy.has(k))newBy.set(k,[]);newBy.get(k).push(r);}
+ for(const r of old.rows){const k=sig(r);if(!oldBy.has(k))oldBy.set(k,[]);oldBy.get(k).push(r);}
+ const changes=[];let skipped=0,next=parsed.rows.reduce((m,r)=>Math.max(m,r.id),0);
+ for(const c of draft.changes){if(c.manual){let recovered=null;if(Number.isInteger(c.recovered)){const prev=old.removed[c.recovered];const matches=prev?parsed.removed.filter(r=>sig(r)===sig(prev)&&!r.locked126):[];if(matches.length!==1){skipped++;continue;}recovered=matches[0].index125;}changes.push({...c,id:++next,recovered});continue;}
+  const prev=old.rows.find(r=>r.id===c.id);if(!prev){skipped++;continue;}const k=sig(prev),matches=newBy.get(k)||[];if(matches.length!==1||oldBy.get(k)?.length!==1){if(c.excluded&&parsed.removed.some(r=>sig(r)===k))continue;skipped++;continue;}
+  changes.push({...c,id:matches[0].id});}
+ parsed.migrationSkipped128=skipped;return {...draft,changes};}
 function open(){if(state){$('pickingModal1224').hidden=false;watch125();if(state)return;}const auth=identity(),query=window.StarredOrderQuery99?.state?.admin;if(!auth||!access125()||query?.phase!=='ready'||query.auth!==auth)return showOrderAction('請先查詢訂單','請以有效後台身分完成查詢後再開啟。');const orders=(window.selectedOrdersForExport?.()||[]).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));if(!orders.length)return showOrderAction('尚未勾選訂單','請先勾選本頁要揀貨的訂單，再按揀貨分類表。');if(orders.some(o=>!allowedOrder125(o)))return showOrderAction('請核對訂單狀態','取消、退貨或已備份訂單不納入揀貨，請重新勾選。');mount();const parsed=parseOrders(orders),actor=actor125(),sourceKey=batchKey125(orders);parsed.rows.forEach(r=>r.original125=original125(r));parsed.removed.forEach((r,i)=>r.index125=i);
- state={...parsed,count:orders.length,auth,actor,sourceKey,snapshot:new Map(orders.map(o=>[String(o.id),orderSignature125(o)])),showAll:false,nextId:parsed.rows.length,rules:{},memorySaved:true,draftSaved:true,draftDirty127:false,restored:0};state.rules=read125(memKey125());const draft=read125(draftKey125())[sourceKey];state.restored=restoreDraft125(state,draft);if(state.restored)state.showAll=!!draft.showAll;state.nextId=state.rows.reduce((max,r)=>Math.max(max,r.id),0);state.rows.forEach(r=>applyMemory125(r,state.rules));
+ state={...parsed,count:orders.length,auth,actor,sourceKey,snapshot:new Map(orders.map(o=>[String(o.id),orderSignature125(o)])),showAll:false,nextId:parsed.rows.length,rules:{},memorySaved:true,draftSaved:true,draftDirty127:false,restored:0};state.rules=read125(memKey125());const draft=read125(draftKey125())[sourceKey]||migrateDraft128(state,orders,read125('starred.picking1226.drafts.'+state.actor)[sourceKey]);state.restored=restoreDraft125(state,draft);if(state.restored)state.draftDirty127=true;if(state.restored)state.showAll=!!draft.showAll;state.nextId=state.rows.reduce((max,r)=>Math.max(max,r.id),0);state.rows.forEach(r=>applyMemory125(r,state.rules));
  prev=document.activeElement;const modal=$('pickingModal1224');modal.hidden=false;$('pk1226-lock').hidden=true;modal.querySelector('.pk1224-body').hidden=false;modal.querySelector('.pk1224-body').scrollTop=0;render();modal.querySelector('[data-pk="close"]').focus({preventScroll:true});clearInterval(guardTimer125);guardTimer125=setInterval(watch125,1000);}
 function close(restoreFocus=true){if(state)saveDraft125();clearInterval(guardTimer125);guardTimer125=0;if($('pickingModal1224')){$('pickingModal1224').hidden=true;$('pk1224-review').innerHTML='';$('pk1224-result').innerHTML='';$('pk1224-removed').querySelector('div').innerHTML='';$('pk1224-removed').open=false;$('pk1224-meta').textContent='';$('pk1224-summary').textContent='';$('pk1224-status').textContent='';$('pk1225-memory').querySelector('span').textContent='';}state=null;if(restoreFocus&&prev?.isConnected)prev.focus({preventScroll:true});prev=null;}
 function guard(){if(!alive()){watch125();return false;}return true;}
