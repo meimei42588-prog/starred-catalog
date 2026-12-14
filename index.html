@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Frontend v122.3: admin order query pickup priority (server v122.3), pickup badge, remove redundant summary/help; API contract/SQL unchanged. -->
 <!-- Frontend v122.2: company-account cascading store/address selectors; v122 API/SQL unchanged. -->
 <!-- Frontend delivery 20261203-employee-purchase-ui-v1202. Employee purchase API/SQL compatibility: v120.1. -->
 <!-- v115: own-role declaration, conflict resolution and authorized backoffice entry. Requires v115 SQL + line-api on starred-order. -->
@@ -4756,7 +4757,7 @@ button.danger{border:1px solid #e6c0bc;background:#fff4f2}
 <button type="button" class="admin-status-btn returned" data-status="returned" onclick="setAdminOrderStatus('returned')">退貨 <b id="adminStatusReturned">0</b></button>
 </div><input id="adminOrderStatus" type="hidden" value="pending">
 <div class="order-admin-filter compact-filter"><input id="adminOrderKeyword" placeholder="搜尋姓名、電話、地址、商品" oninput="renderOrderAdmin()"><select id="adminOrderStoreFilter" onchange="renderOrderAdmin()"><option value="">全部門市</option></select><select id="adminOrderDeliveryFilter" onchange="renderOrderAdmin()"><option value="">全部配送方式</option><option value="總公司寄出">公司寄出</option><option value="門市自取">門市自取</option></select><div class="compact-date-field"><label>訂單日起</label><input id="adminOrderDateFrom" type="date" onchange="renderOrderAdmin()"></div><div class="compact-date-field"><label>訂單日迄</label><input id="adminOrderDateTo" type="date" onchange="renderOrderAdmin()"></div><button type="button" class="secondary compact-btn" onclick="clearAdminOrderFilters()">清除</button></div>
-<div class="compact-batch-panel"><div class="compact-process-row" role="group" aria-label="本頁一般訂單批次處理" aria-describedby="orderBatchHelp103"><label class="order-select-inline103" for="orderSelectAll" title="全選本頁一般訂單；不包含備份訂單"><input id="orderSelectAll" class="order-big-checkbox" type="checkbox" aria-label="全選本頁一般訂單" onchange="toggleAllOrders(this.checked)"><span>全選</span><span id="orderSelectedCount" role="status" aria-live="polite" aria-atomic="true" hidden></span></label><select id="orderHandler" aria-label="處理人" title="選擇處理人" onchange="updateConfirmShipButton()"><option value="">請選擇處理人</option></select><input id="orderShipDate" type="date" aria-label="寄出日期" title="寄出日期"><button id="confirmShipBtn" class="primary compact-action" onclick="markSelectedOrdersShipped()">確認寄出</button><button id="markPendingBtn" class="secondary compact-action" onclick="markSelectedOrdersPending()">改回待寄出</button><button id="approveChangeRequestBtn" class="secondary compact-action" style="display:none;background:#f5e7f4;color:#8a3f84" onclick="approveSelectedChangeRequests()">確認申請</button><button id="returnOrderBtn" class="secondary compact-action" style="background:#fff0dc;color:#a85a00" onclick="markSelectedOrdersReturned()">退貨</button><button id="cancelDeleteOrderBtn" class="secondary compact-action cancel-action" onclick="handleCancelDeleteSelectedOrders()">取消訂單</button><button type="button" class="secondary compact-action" onclick="exportOrdersExcel(event)">匯出 Excel</button><button class="secondary compact-action" onclick="exportPickingPdf()">匯出揀貨單 PDF</button></div></div>
+<div class="compact-batch-panel"><div class="compact-process-row" role="group" aria-label="本頁未備份訂單批次處理（含公司帳出貨單）"><label class="order-select-inline103" for="orderSelectAll" title="全選本頁未備份訂單（含公司帳出貨單）"><input id="orderSelectAll" class="order-big-checkbox" type="checkbox" aria-label="全選本頁未備份訂單" onchange="toggleAllOrders(this.checked)"><span>全選</span><span id="orderSelectedCount" role="status" aria-live="polite" aria-atomic="true" hidden></span></label><select id="orderHandler" aria-label="處理人" title="選擇處理人" onchange="updateConfirmShipButton()"><option value="">請選擇處理人</option></select><input id="orderShipDate" type="date" aria-label="寄出日期" title="寄出日期"><button id="confirmShipBtn" class="primary compact-action" onclick="markSelectedOrdersShipped()">確認寄出</button><button id="markPendingBtn" class="secondary compact-action" onclick="markSelectedOrdersPending()">改回待寄出</button><button id="approveChangeRequestBtn" class="secondary compact-action" style="display:none;background:#f5e7f4;color:#8a3f84" onclick="approveSelectedChangeRequests()">確認申請</button><button id="returnOrderBtn" class="secondary compact-action" style="background:#fff0dc;color:#a85a00" onclick="markSelectedOrdersReturned()">退貨</button><button id="cancelDeleteOrderBtn" class="secondary compact-action cancel-action" onclick="handleCancelDeleteSelectedOrders()">取消訂單</button><button type="button" class="secondary compact-action" onclick="exportOrdersExcel(event)">匯出 Excel</button><button class="secondary compact-action" onclick="exportPickingPdf()">匯出揀貨單 PDF</button></div></div>
 <div id="orderAdminList" class="order-admin-list clean-admin-list"></div></section></div>
     <div id="orderBackupTab" class="admin-tab-panel">
       <div class="backup-hub-heading">
@@ -23220,9 +23221,7 @@ window.StarredTyphoon97={build:BUILD,uiBuild:'20261125-store-closure-v116',open:
 #orderAdminTab .oq99-toolbar .oq99-check{flex-direction:row;align-items:center;min-height:44px;gap:8px}
 #orderAdminTab .oq99-check input{width:18px!important;height:18px!important;min-height:18px!important;flex:none}
 .oq99-toolbar-actions,.oq99-card-actions{display:flex;gap:8px;flex-wrap:wrap}
-#orderAdminTab .oq99-summary{margin:14px 0 8px;font-size:14px;line-height:1.6;color:#37596c}
 .oq99-export-status{font-size:13px;line-height:1.5;color:#536f80;overflow-wrap:anywhere}.oq99-export-status:empty{display:none}
-#orderAdminTab .oq99-bulk-note{font-size:13px;line-height:1.6;color:#627984;padding:0 0 9px}
 #orderAdminTab .oq99-card{grid-template-columns:34px minmax(0,1fr)!important;padding:16px!important;gap:12px!important}
 #orderAdminTab .oq99-card .admin-order-top{gap:9px;flex-wrap:wrap;align-items:flex-start}
 #orderAdminTab .oq99-card .admin-customer-head{flex:1;gap:7px;min-width:200px}
@@ -23233,6 +23232,7 @@ window.StarredTyphoon97={build:BUILD,uiBuild:'20261125-store-closure-v116',open:
 #orderAdminTab .oq99-readonly{font-size:11px;color:#748894;writing-mode:vertical-rl;padding:3px 7px;background:#edf2f5;border-radius:7px;justify-self:center}
 .oq99-badge{display:inline-flex;padding:4px 7px;border-radius:7px;background:#eef5fb;color:#40647c;font-size:11px;line-height:1.35;font-weight:400;white-space:nowrap}
 .oq99-badge.archived{background:#eef1f4;color:#657783}.oq99-badge.overdue{background:#fff2df;color:#995b15}
+#orderAdminTab .oq99-badge.pickup1223,#orderTextDetail99 .oq99-badge.pickup1223{background:#c2410c;color:#fff;font-weight:700;font-size:12px;white-space:nowrap}
 .oq99-overdue-text{display:block;color:#995b15;font-size:11px;margin-top:4px}
 .oq99-notice{padding:22px 15px;border:1px dashed #cad9e2;border-radius:12px;background:#f8fbfd;color:#607988;font-size:14px;line-height:1.7;text-align:center}
 .oq99-notice.error{background:#fff6f3;border-color:#e5b9aa;color:#994b36}.oq99-notice button{display:block!important;margin:12px auto 0}
@@ -23269,7 +23269,6 @@ window.StarredTyphoon97={build:BUILD,uiBuild:'20261125-store-closure-v116',open:
 #orderAdminTab .compact-date-field{min-width:0}
 #orderAdminTab .compact-date-field label{margin-bottom:5px!important}
 #orderAdminTab .oq99-hidden-clear{display:none!important}
-#orderAdminTab .oq99-summary{margin-top:2px!important}
 @media(max-width:1340px){
   #orderAdminTab .admin-order-status-buttons{grid-template-columns:repeat(4,minmax(0,1fr))!important}
   #orderAdminTab .compact-filter,#orderAdminTab .order-admin-filter.compact-filter{grid-template-columns:minmax(240px,1.25fr) repeat(2,minmax(140px,.8fr)) minmax(140px,.72fr) minmax(140px,.72fr)!important}
@@ -23531,7 +23530,6 @@ window.StarredTyphoon97={build:BUILD,uiBuild:'20261125-store-closure-v116',open:
  width:auto!important;min-width:0!important;max-width:none!important;
  padding:8px 12px!important;font-weight:500!important;box-shadow:none!important
 }
-#orderAdminTab #orderBatchHelp103{margin:0 0 6px!important;font-size:12px!important;line-height:1.5!important;font-weight:400!important}
 /* All seven status filters remain a single strip. Small screens scroll only within this strip. */
 #orderAdminTab .admin-order-status-buttons{
  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
@@ -23586,7 +23584,12 @@ function query(kind){
 function queryKey(kind){return auth(kind)+'|'+JSON.stringify(query(kind));}
 function scopeName(scope){return scope==='recent'?'未備份訂單':scope==='archived'?'已備份訂單':'全部訂單（含備份）';}
 function unfinished(o){return ['pending','processing','change_request'].includes(o.status)||o.status==='returned'&&!o.returnReceived;}
-function badges(o){return window.companyOrderMark122(o)+(isBackupOrder(o)?'<span class="oq99-badge archived">已備份・僅文字</span>':window.isCompanyOrder122(o)?'':'<span class="oq99-badge">一般訂單</span>')+(orderAgeDays(o)>60&&unfinished(o)?'<span class="oq99-badge overdue">逾 60 天未完成</span>':'');}
+function badges(o){
+ const pickup=o.delivery==='門市自取',archived=isBackupOrder(o),company=window.isCompanyOrder122(o);
+ return window.companyOrderMark122(o)+(pickup?'<span class="oq99-badge pickup1223">門市自取</span>':'')+
+  (archived?'<span class="oq99-badge archived">已備份・僅文字</span>':company||pickup?'':'<span class="oq99-badge">一般訂單</span>')+
+  (orderAgeDays(o)>60&&unfinished(o)?'<span class="oq99-badge overdue">逾 60 天未完成</span>':'');
+}
 function storeOptions(id){
  const box=el(id);if(!box)return;const old=box.value;
  const names=[...new Set([...storeNames,...(typeof stores!=='undefined'?stores:[]).map(s=>s.name),...orders.map(o=>o.store),old].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
@@ -23617,7 +23620,6 @@ function paintPending(kind,text,bad){
  const container=el(kind==='admin'?'orderAdminList':kind==='front'?'orderCardList':'orderBackupTableBody');if(container){container.inert=false;container.removeAttribute('aria-busy');}
  if(kind==='admin'){
   el('orderAdminList').innerHTML=bad?errorHtml(kind,text):'<div class="oq99-notice" role="status">'+esc(text)+'</div>';
-  if(el('orderQuerySummary99'))el('orderQuerySummary99').textContent=scopeName(query(kind).scope)+'・'+text;
   ['All','Pending','Processing','ChangeRequest','Shipped','Cancelled','Returned'].forEach(n=>{if(el('adminStatus'+n))el('adminStatus'+n).textContent='—';});selectionUi();
  }else if(kind==='front'){
   if(el('orderCardList'))el('orderCardList').innerHTML=bad?errorHtml(kind,text):'<div class="oq99-notice" role="status">'+esc(text)+'</div>';
@@ -23642,8 +23644,7 @@ function renderAdmin(){
  Object.entries(mapping).forEach(([name,key])=>{if(el('adminStatus'+name))el('adminStatus'+name).textContent=String(s.counts[key]||0);});
  document.querySelector('.admin-status-btn.change-request')?.classList.toggle('has-items',Number(s.counts.change_request)>0);
  document.querySelectorAll('#orderAdminTab .admin-status-btn').forEach(b=>b.classList.toggle('active',String(b.dataset.status||'')===value('adminOrderStatus')));
- const q=query('admin'),range=(q.dateFrom||q.dateTo)?'日期：'+(q.dateFrom||'不限')+' ～ '+(q.dateTo||'不限'):'不限日期';
- el('orderQuerySummary99').textContent=scopeName(q.scope)+'・'+({'':'全部狀態',pending:'待寄出',processing:'處理中',change_request:'更改申請',shipped:'已寄出',cancelled:'取消訂單',returned:'退貨',return_received:'已收回退貨'}[q.status]||q.status)+'・'+range+'・共 '+s.total+' 筆（已備份 '+s.archivedCount+' 筆）'+(s.overdueCount?'・逾 60 天未完成 '+s.overdueCount+' 筆':'');
+ const q=query('admin');
  el('orderAdminList').innerHTML=s.rows.length?s.rows.map(o=>{
   const id=esc(o.id),archived=isBackupOrder(o),statusClass=o.status==='returned'&&o.returnReceived?'return_received':o.status;
   return '<article class="order-admin-card clean-admin-card oq99-card '+(archived?'is-archived ':'')+(selectedOrderIds.has(o.id)?'selected':'')+'" data-oq99-id="'+id+'">'+
@@ -23699,7 +23700,7 @@ async function load(kind,options={}){
  const seq=++s.seq;s.phase='loading';
  if(keepView){
   const container=el(kind==='admin'?'orderAdminList':kind==='front'?'orderCardList':'orderBackupTableBody');if(container){container.inert=true;container.setAttribute('aria-busy','true');}
-  if(kind==='admin'){el('orderQuerySummary99').textContent='正在核對目前查詢結果…';selectionUi();}
+  if(kind==='admin')selectionUi();
   if(kind==='backup')el('orderBackupSummary').textContent='正在核對目前備份結果…';
  }else paintPending(kind,'正在查詢'+scopeName(q.scope)+'…',false);
  s.promise=(async()=>{
@@ -23799,12 +23800,11 @@ function mount(){
  const toolbar=document.createElement('div');toolbar.id='orderQueryToolbar99';toolbar.className='oq99-toolbar';
  toolbar.innerHTML='<label>資料範圍<select id="orderQueryScope99"><option value="all">全部訂單（含備份）</option><option value="recent">未備份訂單</option><option value="archived">已備份訂單</option></select></label><label>每頁筆數<select id="orderQuerySize99"><option value="50" selected>50 筆</option><option value="100">100 筆</option></select></label><label class="oq99-check"><input id="orderQueryOverdue99" type="checkbox"><span>只看逾 60 天未完成</span></label><div class="oq99-toolbar-actions"><button type="button" class="secondary" data-oq99-clear="admin">清除條件</button><button type="button" class="secondary" data-oq99-retry="admin">重新查詢</button><button type="button" class="primary" data-oq99-export="admin">匯出查詢文字</button></div>';
  root.querySelector('.order-title-row').insertAdjacentElement('afterend',toolbar);
- root.querySelector('.compact-batch-panel').insertAdjacentHTML('beforebegin','<p id="orderQuerySummary99" class="oq99-summary" role="status">預設待寄出・每頁 50 筆；可切換全部訂單查歷史資料。</p><p id="orderQueryExportStatus99" class="oq99-export-status" role="status"></p>');
+ root.querySelector('.compact-batch-panel').insertAdjacentHTML('beforebegin','<p id="orderQueryExportStatus99" class="oq99-export-status" role="status"></p>');
  el('orderAdminList').insertAdjacentHTML('afterend','<nav id="orderQueryPager99" class="oq99-pagination" aria-label="訂單管理分頁"></nav>');
  updateOrderSelectedLabel103();
  if(el('adminOrderKeyword')){el('adminOrderKeyword').placeholder='搜尋姓名、電話、商品、訂單編號';el('adminOrderKeyword').maxLength=120;el('adminOrderKeyword').setAttribute('aria-label','搜尋目前條件的訂單');}
  const filterClearButton=root.querySelector('.order-admin-filter .compact-btn');if(filterClearButton){filterClearButton.hidden=true;filterClearButton.disabled=true;filterClearButton.classList.add('oq99-hidden-clear');}
- root.querySelector('.compact-batch-panel').insertAdjacentHTML('beforebegin','<div id="orderBatchHelp103" class="oq99-bulk-note">可處理本頁一般訂單及公司帳出貨單；備份訂單不可勾選。純查詢匯出請使用上方「匯出查詢文字」。</div>');
  if(el('orderBackupSection')){
   el('orderBackupSection').querySelector('.backup-table-wrap').insertAdjacentHTML('afterend','<nav id="orderBackupPager99" class="oq99-pagination" aria-label="訂單備份分頁"></nav><p id="orderBackupExportStatus99" class="oq99-export-status" role="status"></p>');
   const b=el('orderBackupSection').querySelector('.backup-export-btn');if(b){b.removeAttribute('onclick');b.dataset.oq99Export='backup';b.textContent='匯出篩選文字';}
