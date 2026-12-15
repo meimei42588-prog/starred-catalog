@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Frontend v122.12: admin rush badges. Deploy with line-api v122.12, no SQL changes. -->
 <!-- Frontend v122.11: counted variant punctuation and direct/partial picking print; v122.3 API/SQL unchanged. -->
 <!-- Frontend v122.10: partial save auto-confirms complete edited picking rows, updates totals and learns variants; v122.3 API/SQL unchanged. -->
 <!-- Frontend v122.7: partial picking review save, stable rows and draft continuation. v122.3 API/SQL unchanged. -->
@@ -23238,6 +23239,16 @@ window.StarredTyphoon97={build:BUILD,uiBuild:'20261125-store-closure-v116',open:
 .oq99-badge{display:inline-flex;padding:4px 7px;border-radius:7px;background:#eef5fb;color:#40647c;font-size:11px;line-height:1.35;font-weight:400;white-space:nowrap}
 .oq99-badge.archived{background:#eef1f4;color:#657783}.oq99-badge.overdue{background:#fff2df;color:#995b15}
 #orderAdminTab .oq99-badge.pickup1223,#orderTextDetail99 .oq99-badge.pickup1223{background:#c2410c;color:#fff;font-weight:700;font-size:12px;white-space:nowrap}
+/* v122.12: compact alert at the start of the order header, including narrow screens. */
+#orderAdminTab .oq99-urgent,#orderTextDetail99 .oq99-urgent{
+ display:inline-flex;align-items:center;gap:5px;flex:none;white-space:nowrap;
+ padding:4px 9px 4px 5px;border-radius:7px;background:#bd2634;color:#fff;
+ font-size:14px;font-weight:700;line-height:18px
+}
+#orderAdminTab .oq99-urgent>span,#orderTextDetail99 .oq99-urgent>span{
+ display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;
+ background:#fff;color:#bd2634;font:bold 15px/1 Arial,sans-serif
+}
 .oq99-overdue-text{display:block;color:#995b15;font-size:11px;margin-top:4px}
 .oq99-notice{padding:22px 15px;border:1px dashed #cad9e2;border-radius:12px;background:#f8fbfd;color:#607988;font-size:14px;line-height:1.7;text-align:center}
 .oq99-notice.error{background:#fff6f3;border-color:#e5b9aa;color:#994b36}.oq99-notice button{display:block!important;margin:12px auto 0}
@@ -23589,6 +23600,9 @@ function query(kind){
 function queryKey(kind){return auth(kind)+'|'+JSON.stringify(query(kind));}
 function scopeName(scope){return scope==='recent'?'未備份訂單':scope==='archived'?'已備份訂單':'全部訂單（含備份）';}
 function unfinished(o){return ['pending','processing','change_request'].includes(o.status)||o.status==='returned'&&!o.returnReceived;}
+function urgentOrderBadge(o){
+ return o.isUrgent ? '<span class="oq99-urgent"><span aria-hidden="true">!</span>急單</span>' : '';
+}
 function badges(o){
  const pickup=o.delivery==='門市自取',archived=isBackupOrder(o),company=window.isCompanyOrder122(o);
  return window.companyOrderMark122(o)+(pickup?'<span class="oq99-badge pickup1223">門市自取</span>':'')+
@@ -23604,7 +23618,13 @@ function merge(rows){
  const map=new Map(orders.map(o=>[String(o.id),o]));rows.forEach(o=>map.set(String(o.id),o));orders=[...map.values()];
  if(typeof orderSearchCache!=='undefined')orderSearchCache.clear();
 }
-function localRow(raw){const row=cloudOrderToLocal(raw);row.detailLoaded99=raw.detail_loaded99===true;row.storeFloor99=String(raw.store?.floor||'');return row;}
+function localRow(raw){
+ const row=cloudOrderToLocal(raw);
+ row.isUrgent=raw.is_urgent===true;
+ row.detailLoaded99=raw.detail_loaded99===true;
+ row.storeFloor99=String(raw.store?.floor||'');
+ return row;
+}
 function clearSelection(){selectedOrderIds.clear();selectionUi();}
 function currentRows(kind){const s=state[kind];return s.phase==='ready'&&s.key===queryKey(kind)&&s.auth===auth(kind)?s.rows:[];}
 function selectable(){return currentRows('admin').filter(o=>!isBackupOrder(o));}
@@ -23654,7 +23674,7 @@ function renderAdmin(){
   const id=esc(o.id),archived=isBackupOrder(o),statusClass=o.status==='returned'&&o.returnReceived?'return_received':o.status;
   return '<article class="order-admin-card clean-admin-card oq99-card '+(archived?'is-archived ':'')+(selectedOrderIds.has(o.id)?'selected':'')+'" data-oq99-id="'+id+'">'+
    (archived?'<span class="oq99-readonly" aria-label="已備份，僅供查閱">唯讀</span>':'<label class="admin-check-wrap"><input type="checkbox" class="order-big-checkbox" aria-label="選取 '+esc(o.name)+'" data-oq99-select="'+id+'" '+(selectedOrderIds.has(o.id)?'checked':'')+'></label>')+
-   '<div class="admin-order-main"><div class="admin-order-top"><div class="admin-customer-head"><b>'+esc(o.name)+'</b><span class="order-status '+esc(statusClass)+'">'+esc(backupStatusLabel(o))+'</span>'+badges(o)+'<time>'+esc(orderDateValue(o))+'</time></div><div class="oq99-card-actions"><button type="button" class="secondary" data-oq99-detail="'+id+'">'+(archived?'查看文字明細':'查看明細')+'</button>'+(archived||window.isCompanyOrder122(o)?'':'<button type="button" class="secondary" data-oq99-edit="'+id+'">修改／原始資料</button>')+'</div></div>'+
+   '<div class="admin-order-main"><div class="admin-order-top"><div class="admin-customer-head">'+urgentOrderBadge(o)+'<b>'+esc(o.name)+'</b><span class="order-status '+esc(statusClass)+'">'+esc(backupStatusLabel(o))+'</span>'+badges(o)+'<time>'+esc(orderDateValue(o))+'</time></div><div class="oq99-card-actions"><button type="button" class="secondary" data-oq99-detail="'+id+'">'+(archived?'查看文字明細':'查看明細')+'</button>'+(archived||window.isCompanyOrder122(o)?'':'<button type="button" class="secondary" data-oq99-edit="'+id+'">修改／原始資料</button>')+'</div></div>'+
    '<div class="oq99-number">'+esc(o.orderNumber||o.id)+'・'+esc([o.store,o.storeFloor99].filter(Boolean).join('｜'))+'</div>'+
    '<div class="admin-order-columns"><div class="admin-customer-block"><div><span>電話</span><b>'+esc(o.phone)+'</b></div><div><span>'+(o.delivery==='門市自取'?'取件門市':'地址')+'</span><b>'+esc(o.delivery==='門市自取'?(o.pickupStore||o.address):o.address)+'</b></div><div><span>配送</span><b>'+esc(o.delivery)+'</b></div></div><div class="admin-product-block"><span>商品／備註</span><b>'+esc(o.items)+'</b></div></div>'+
    '<div class="admin-order-footer"><span>回傳人員：<b>'+esc(o.returnPerson||'—')+'</b></span><span>處理人：<b>'+esc(o.handler||'—')+'</b></span><span>寄出日期：<b>'+esc(o.shippedDate||'—')+'</b></span></div></div></article>';
@@ -23764,7 +23784,7 @@ async function openDetail(id){
  try{
   const o=await detail(id,visible('backup')?'backup':'admin');if(token!==detailSeq)return;
   const archived=isBackupOrder(o),fields=[['訂單編號',o.orderNumber||o.id],['訂單日期',orderDateValue(o)],['門市',[o.store,o.storeFloor99].filter(Boolean).join('｜')],['回傳人員',o.returnPerson],['姓名',o.name],['電話',o.phone],['配送',o.delivery],['地址／取件門市',o.delivery==='門市自取'?(o.pickupStore||o.address):o.address],['商品／備註',o.items],['訂單備註',o.note&&o.note!==o.items?o.note:''],['處理狀態',backupStatusLabel(o)],['處理人',o.handler],['寄出日期',o.shippedDate],['最後更新',orderLastUpdatedValue(o)]];
-  el('orderTextDetailBody99').innerHTML='<div class="oq99-detail-badges">'+badges(o)+'</div><p class="oq99-detail-note">'+(archived?'此筆已備份，保留文字、原始資料與修改紀錄；不顯示照片，僅供查閱。':'這是唯讀明細；修改訂單請回到清單使用「修改／原始資料」。')+'</p><dl class="oq99-detail-grid">'+fields.filter(([k,v])=>k!=='訂單備註'||v).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v||'—')+'</dd></div>').join('')+'</dl>'+
+  el('orderTextDetailBody99').innerHTML='<div class="oq99-detail-badges">'+urgentOrderBadge(o)+badges(o)+'</div><p class="oq99-detail-note">'+(archived?'此筆已備份，保留文字、原始資料與修改紀錄；不顯示照片，僅供查閱。':'這是唯讀明細；修改訂單請回到清單使用「修改／原始資料」。')+'</p><dl class="oq99-detail-grid">'+fields.filter(([k,v])=>k!=='訂單備註'||v).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v||'—')+'</dd></div>').join('')+'</dl>'+
    (o.original?'<details class="oq99-original"><summary>原始文字資料</summary><dl class="oq99-detail-grid">'+[['姓名',o.original.name],['電話',o.original.phone],['地址',o.original.address],['配送',o.original.delivery],['商品',o.original.items]].map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v||'—')+'</dd></div>').join('')+'</dl></details>':'')+
    (buildCompactEditHistory(o)||'<p class="oq99-detail-note">沒有修改紀錄。</p>')+
    (!archived&&getOrderPhotoKeys(o).length?'<button type="button" class="secondary" data-oq99-photo="'+esc(o.id)+'">查看照片（'+getOrderPhotoKeys(o).length+' 張）</button>':'');
