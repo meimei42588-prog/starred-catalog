@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- v123.4 | LINE 使用者待審提醒與直接審核，搭配 v123.4 line-api。 -->
+<!-- v123.5 | 人事待辦總覽與約聘提醒。先更新 02 SQL 及 line-api。 -->
 <!-- Frontend v122.15: order synchronization paired with line-api v122.15. No schema change. -->
 <!-- Frontend v122.14: locale-independent Taipei day for expense requests. Compatible with line-api v122.12. -->
 <!-- Frontend v122.13: grouped picking specifications and quantities. Compatible with line-api v122.12. -->
@@ -4700,6 +4700,7 @@ button.danger{border:1px solid #e6c0bc;background:#fff4f2}
       <button id="orderBackupTabBtn" onclick="showAdminTab('orderBackup')">備份</button>
       <button id="expenseAdminTabBtn" onclick="showAdminTab('expenseAdmin')">費用明細</button>
       <button id="salesReportTabBtn" onclick="showAdminTab('salesReport')">業績報表</button>
+      <button type="button" id="hrTodoTabBtn" hidden>人事待辦總覽</button>
       <button id="accountTabBtn" onclick="showAdminTab('account')">管理員設定</button>
       <button id="lineUserTabBtn" onclick="showAdminTab('lineUser',true)">LINE 使用者</button>
     </div>
@@ -5043,6 +5044,33 @@ button.danger{border:1px solid #e6c0bc;background:#fff4f2}
         <div id="accountList" class="account-list"></div>
       </section>
     </div>
+<div id="hrTodoTab" class="admin-tab-panel" hidden>
+ <section class="ht125">
+  <header class="ht125-head">
+   <div><h2>人事待辦總覽</h2><div id="ht125-sync" role="status" aria-live="polite"></div></div>
+   <div class="ht125-tools"><button type="button" data-ht="history">審核歷史</button><button type="button" data-ht="images">證件查閱紀錄</button><button type="button" data-ht="refresh">重新整理</button></div>
+  </header>
+  <div id="ht125-problem" role="alert" hidden></div>
+  <div id="ht125-board" hidden>
+   <div id="ht125-cards" aria-label="人事待辦分類"></div>
+   <nav id="ht125-more" aria-label="其他追蹤項目"></nav>
+   <section class="ht125-tablebox" id="ht125-list">
+    <div class="ht125-listhead">
+     <div><h3 id="ht125-title">待辦名單</h3><p id="ht125-about"></p></div>
+     <button type="button" data-ht="export" class="ht125-export">匯出未填寫名單</button>
+    </div>
+    <div id="ht125-stages" aria-label="進一步篩選"></div>
+    <div class="ht125-query">
+     <input type="search" id="ht125-search" placeholder="搜尋姓名、LINE 暱稱、公司" aria-label="搜尋姓名、LINE 暱稱、公司" autocomplete="off">
+     <select id="ht125-store" aria-label="篩選門市"><option value="">全部門市</option></select>
+     <button type="button" data-ht="clear">清除條件</button>
+    </div>
+    <div id="ht125-feedback" role="status" aria-live="polite"></div>
+    <div id="ht125-rows"></div>
+   </section>
+  </div>
+ </section>
+</div>
     <div id="lineUserTab" class="admin-tab-panel">
       <section class="panel">
         <div class="manage-list-heading"><div><h2>LINE 使用者</h2><div class="manage-list-description">有員工資料管理權限的人可點「待審核」或「修改待審」直接審核。停用帳號後，該使用者將無法登入。</div></div><div class="lu1233-counts"><button id="lineQueue1234" type="button" class="secondary" aria-pressed="false" aria-controls="lineUserList" onclick="luQueue1234()" hidden>全部待審</button><button type="button" class="secondary" id="lineMissing1233" aria-pressed="false" aria-controls="lineUserList" onclick="filterMissing1233()" hidden>未填寫</button><div id="lineUserCount" class="manage-result-count">0 位</div></div></div>
@@ -17091,6 +17119,14 @@ function number(value){value=Number(value||0);return Number.isFinite(value)&&val
 function compact(value){value=number(value);return value>99?'99+':String(value)}
 function ensureBanner(){var banner=el('adminAttentionSummaryV35');if(banner)banner.remove();return null}
 function setBadge(id,count,title){var button=el(id);if(!button)return;var old=button.querySelector('.admin-attention-badge');count=number(count);button.classList.toggle('has-attention',count>0);if(count>0){if(!old){old=document.createElement('span');old.className='admin-attention-badge';old.setAttribute('aria-label','待處理');button.appendChild(old)}old.textContent=compact(count);button.title=title||('有 '+String(count)+' 筆待處理')}else{if(old)old.remove();button.removeAttribute('title')}}
+window.paintTodo125=function(count){
+ const title=count?'合約到期或換約提醒 '+count+' 位，點數字查看名單':'人事待辦總覽';
+ setBadge('hrTodoTabBtn',count,title);
+ const b=el('hrTodoTabBtn');if(!b)return;
+ b.title=title;
+ const badge=b.querySelector('.admin-attention-badge');
+ if(badge)badge.setAttribute('aria-label',title);
+};
 window.paintLineReview1234=function(count,title){
  setBadge('lineUserTabBtn',count,title);
  const badge=el('lineUserTabBtn')?.querySelector('.admin-attention-badge');
@@ -19612,11 +19648,59 @@ function hrPanel123(p){
 function hrPendingPerson123(p){
  return '<section class="leave68-person-hero"><div><h3>'+esc(p.employeeName)+'</h3><p>待建檔人員</p></div></section>'+hrPanel123(p)+'<p class="hr123-note">已列入員工名單。可在「查看基本資料」核對既有員工或先建檔，待本人填寫後審核。建檔前不計算年資與特休。</p>'+contractPerson123(p);
 }
+// 離職時只提供明確停用操作。後端重新確認目前綁定、權限與在職狀態。
+let disabling125=false;
+function offAuth125(){
+ const a=window.StarredPageAccess112;
+ return a?.canWrite('leaveAdmin')&&a.canWrite('lineUser')&&window.starredVerifiedLineUser?.lineUserId?hrIdentity123():'';
+}
+window.hrDisableLine125=async function(lineId,employeeId,displayName){
+ const session=offAuth125();
+ if(!session){alert('請由具有員工資料與 LINE 管理權限的系統管理員處理。');return false}
+ if(!lineId||!employeeId||disabling125)return false;
+ if(lineId===window.starredVerifiedLineUser?.lineUserId||lineId===lineIdentity().id){alert('無法停用自己正在使用的 LINE 帳號。');return false}
+ const message='「'+String(displayName||'已離職員工')+'」已離職。\n是否停用此人的 LINE 登入權限？\n\n確定後將無法使用門市系統，原員工檔與歷史紀錄會保留。取消會保留登入權限。';
+ if(!confirm(message)||session!==offAuth125())return false;
+ disabling125=true;
+ let done=false;
+ try{
+  const r=await api('hr_admin_disable125',{lineUserId:lineId,employeeId,confirmed:true});
+  if(session!==offAuth125())return false;
+  if(r?.disabled!==true||!r.success)throw new Error('請重新核對停用狀態。');
+  done=true;state.loaded=false;
+  const p=profileById(employeeId);
+  if(p&&p.hrLineId===lineId)p.hrEnabled=false;
+  if(typeof lineUsers!=='undefined'&&Array.isArray(lineUsers)){
+   const u=lineUsers.find(x=>x.id===lineId);
+   if(u){u.enabled=false;persistLineUsers();renderLineUsers()}
+  }
+ }catch(error){
+  if(session===offAuth125())alert('請重新核對 LINE 帳號狀態。\n'+String(error?.message||'尚未確認結果。'));
+ }finally{
+  disabling125=false;
+  if(session===offAuth125()){
+   Promise.resolve().then(()=>window.refreshHrTodos125?.()).catch(()=>{});
+   if(typeof luActive1234==='function'&&luActive1234())window.refreshLineProfiles1233?.();
+  }
+ }
+ return done;
+};
+async function hrExitPrompt125(old,saved,result,session){
+ if(!session||session!==hrIdentity123()||!old||!saved||old.lineUserId!==saved.lineUserId||old.isActive===false||
+    result?.leftEmployment125!==true||saved.isActive!==false||!old.hrLineId||old.hrEnabled===false)return;
+ if(!['approved','manual','id'].includes(old.hrMatch)&&!old.hrHasApproved&&old.hrLineId!==old.lineUserId){
+  alert('離職資料已儲存。LINE 帳號尚未正式核對，請先確認對應員工再處理登入權限。');return;
+ }
+ if(!offAuth125()){alert('離職資料已儲存。請由系統管理員確認是否停用該員工的 LINE 帳號。');return}
+ const display=String(saved.employeeName||old.employeeName||'')+(old.hrDisplay?'（LINE '+old.hrDisplay+'）':'');
+ await window.hrDisableLine125(old.hrLineId,saved.lineUserId,display);
+}
+
 function hrIdentity123(){
  return canAccessLocal()?String(current()?.adminSessionToken||'')+'|'+lineIdentity().id:'';
 }
 function hrSelect123(id){
- const person=state.profiles.find(p=>p.hrLineId===id);
+ const person=state.profiles.find(p=>p.hrLineId===id||(!p.hrLineId&&p.lineUserId===id));
  if(!person){setStatus('沒有找到對應的 LINE 人員，請重新載入名單。','error');return;}
  const mode=person.isActive===false?'former':'active',part=leave68ModeParts(mode);
  for(const field of [part.search,part.company,e('hr123Filter')])if(field)field.value='';
@@ -19684,16 +19768,19 @@ function hrReviewFields123(person,r,compare,photos){
     (other.length?'<details><summary>未變更的欄位（'+other.length+'）</summary><dl>'+other.join('')+'</dl></details>':'');
   return {html,overwrites};
 }
-async function hrReview123(id,direct=false){
+async function hrReview123(id,direct=false,waiting125=false){
+ const todo125=direct==='todo';
+ const resync125=()=>{if(todo125)window.refreshHrTodos125?.();window.luAfterReview1234?.()};
  const session=hrIdentity123();
- if(direct&&(!session||!id||!window.StarredPageAccess112?.can('lineUser')||!luActive1234()))return;
+ if(todo125&&(!session||!id||!e('hrTodoTab')?.classList.contains('active')))return;
+ if(direct&&!todo125&&(!session||!id||!window.StarredPageAccess112?.can('lineUser')||!luActive1234()))return;
  let person=direct?{employeeName:'讀取員工資料中…'}:state.profiles.find(p=>p.hrLineId===id);
  if(!session||!person)return;
  if(!window.StarredPageAccess112?.canWrite('leaveAdmin')){alert('查閱身分證與審核資料需要員工資料管理權限。');return}
  hrClose123();
  const d=document.createElement('dialog');hrDialog123=d;d.id='hr123Review';d.setAttribute('aria-labelledby','hr123Heading');
- if(direct)d.dataset.fromLine1234='1';
- const live=()=>hrDialog123===d&&d.open&&session===hrIdentity123()&&window.StarredPageAccess112?.canWrite('leaveAdmin')&&(!direct||window.StarredPageAccess112?.can('lineUser'));
+ if(todo125)d.dataset.fromTodo125='1';else if(direct)d.dataset.fromLine1234='1';
+ const live=()=>hrDialog123===d&&d.open&&session===hrIdentity123()&&window.StarredPageAccess112?.canWrite('leaveAdmin')&&(!direct||todo125||window.StarredPageAccess112?.can('lineUser'));
  d.innerHTML='<header><div><div class="hr123-note">員工基本資料</div><h2 id="hr123Heading">'+esc(person.employeeName)+'</h2></div><button class="secondary" type="button" data-close>關閉</button></header><div class="hr123-body"></div><footer><p role="status"></p><div class="hr123-actions"></div></footer>';
  const main=d.querySelector('.hr123-body'),actions=d.querySelector('.hr123-actions'),note=d.querySelector('[role=status]');
  let busy=false,changed=false;
@@ -19701,11 +19788,11 @@ async function hrReview123(id,direct=false){
  d.querySelector('[data-close]').onclick=close;d.oncancel=ev=>{ev.preventDefault();close()};
  d.oninput=()=>{changed=true};document.body.appendChild(d);d.showModal();main.textContent='讀取資料中…';
  try{
-  const result=await api('hr_admin_detail',{lineUserId:id,...(direct?{fromLine1234:true}:{})});if(!live())return;
+  const result=await api('hr_admin_detail',{lineUserId:id,...(todo125?{fromTodo125:true,waiting125}:direct?{fromLine1234:true}:{})});if(!live())return;
   if(direct){
    const ctx=result.lineReview1234;
-   if(result.status!=='submitted'||!result.form?.fields||!ctx||ctx.person?.hrLineId!==id||!Array.isArray(ctx.choices)){
-    main.textContent='無法確認待審資料，請確認已部署 v123.4 的 line-api，再重新整理。';luAfterReview1234();return;
+   if(((!todo125||waiting125)&&(result.status!=='submitted'||!result.form?.fields))||!ctx||ctx.person?.hrLineId!==id||!Array.isArray(ctx.choices)){
+    main.textContent='無法確認資料，請確認已部署 v123.5 的 line-api，再重新整理。';resync125();return;
    }
    person=ctx.person;d.querySelector('#hr123Heading').textContent=person.employeeName;
   }
@@ -19783,15 +19870,16 @@ async function hrReview123(id,direct=false){
    try{
     await api('hr_admin_save',data);if(!live())return;
     hrClose123();state.loaded=false;
-    if(direct){await luAfterReview1234();return}
+    window.refreshHrTodos125?.();
+    if(direct){await window.luAfterReview1234?.();return}
     window.luAfterReview1234?.();
     closeModal('leave66PersonModal');await hrJump123(id);
    }
-   catch(err){if(live()){if(direct)luAfterReview1234();busy=false;note.textContent=String(err.message||'請重新開啟核對儲存結果。');d.querySelectorAll('button,input,textarea,select').forEach(x=>x.disabled=false);}}
+   catch(err){if(live()){if(direct)resync125();busy=false;note.textContent=String(err.message||'請重新開啟核對儲存結果。');d.querySelectorAll('button,input,textarea,select').forEach(x=>x.disabled=false);}}
   };
- }catch(err){if(live()){main.textContent=String(err.message||'無法讀取員工資料。');if(direct)luAfterReview1234()}}
+ }catch(err){if(live()){main.textContent=String(err.message||'無法讀取員工資料。');if(direct)resync125()}}
 }
-window.EmployeeAdmin123={openLine:hrJump123,reviewLine:id=>hrReview123(id,true),close:hrClose123};
+window.EmployeeAdmin123={openLine:hrJump123,reviewLine:id=>hrReview123(id,true),reviewTodo:(id,waiting)=>hrReview123(id,'todo',!!waiting),close:hrClose123};
 document.addEventListener('click',ev=>{const b=ev.target.closest?.('[data-hr-review]');if(b)hrReview123(b.dataset.hrReview)});
 window.addEventListener('hr-line-name-updated',()=>{state.loaded=false});
 window.addEventListener('pagehide',hrClose123);
@@ -19895,6 +19983,7 @@ saveEmployee=async function(){
   }
   var btn=e('leave66EmployeeSaveBtn'),old=btn.textContent;btn.disabled=true;btn.textContent='儲存中…';leave785Lock(true);
   try{
+    const offSession125=hrIdentity123();
     var result=await api(leave789Supported()?'leave_employee_save_v789':leave788Supported()?'leave_employee_save_v788':leave785Supported()?(leave787OptionalBirthSupported()?'leave_employee_save_v787':leave786ContactsSupported()?'leave_employee_save_v786':'leave_employee_save_v785'):'leave_employee_save_v2',{
       employeeId:employeeId,
       ...(leave788Supported()?{annualLeaveEnabled:annualEnabled}:{}),
@@ -19922,7 +20011,10 @@ saveEmployee=async function(){
     var saved=result&&result.profile||null;
     if(leave789Supported())leave789VerifySaved(dependents785,result,saved&&saved.dependents);
     if(saved&&saved.lineUserId){if(saved.isActive===false)state.selectedFormerEmployeeId=String(saved.lineUserId);else state.selectedActiveEmployeeId=String(saved.lineUserId);state.selectedEmployeeId=String(saved.lineUserId)}
-    var returnView788=leave785Edit?.returnView;leave785Lock(false);leave785Accept();closeModal('leave66EmployeeModal');state.loaded=false;await load(true);if(returnView788!=='personnel')showView(saved&&saved.isActive===false?'former':'employees');if(e('leave66PersonModal')&&e('leave66PersonModal').classList.contains('show'))renderPerson()
+    var returnView788=leave785Edit?.returnView;leave785Lock(false);leave785Accept();closeModal('leave66EmployeeModal');state.loaded=false;
+    await hrExitPrompt125(oldProfile,saved,result,offSession125);
+    if(!offSession125||offSession125!==hrIdentity123())return;
+    await load(true);if(returnView788!=='personnel')showView(saved&&saved.isActive===false?'former':'employees');if(e('leave66PersonModal')&&e('leave66PersonModal').classList.contains('show'))renderPerson()
   }catch(error){leave785Error('員工資料未確認儲存成功：'+String(error&&error.message||error)+'\n已保留畫面內容，請核對後再儲存。')}
   finally{leave785Lock(false);btn.disabled=false;btn.textContent=old;leave785UpdateIndicator()}
 };window.leave66SaveEmployee=saveEmployee;
@@ -19978,6 +20070,7 @@ window.leave68ImportEmployeeExcel=function(event){
       if(!confirm('Excel 共找到 '+String(valid.length)+' 筆有效員工資料。\n相同員工ID或身分證會更新；公司不同時會保留公司更換紀錄。確定匯入嗎？'))return;
       setStatus('正在匯入 0／'+String(valid.length)+'…','working');
       var byId=new Map(state.profiles.map(function(p){return [String(p.lineUserId),p]})),byNational=new Map(state.profiles.filter(function(p){return String(p.nationalId||'').trim()}).map(function(p){return [String(p.nationalId).trim().toUpperCase(),p]})),byNamePhone=new Map(state.profiles.filter(function(p){return String(p.phone||'').trim()}).map(function(p){return [String(p.employeeName||'').trim()+'|'+String(p.phone||'').trim(),p]}));
+      const offImportAuth125=hrIdentity123(),exits125=new Set();
       var created=0,updated=0,rehired=0,companyChanged=0,errors=[];
       for(var i=0;i<valid.length;i++){
         var item=valid[i],row=item.row,national=String(leave68Value(row,['身分證字號','身分證'])).trim().toUpperCase(),phone=String(leave68Value(row,['電話','手機'])).trim(),rawId=String(leave68Value(row,['員工ID','ID'])).trim(),existing=byId.get(rawId)||byNational.get(national)||(phone?byNamePhone.get(item.name+'|'+phone):null)||null,exit=leave68ExcelDate(leave68Value(row,['離職日期','離職日'])),companyCell=String(leave68Value(row,['所在公司','公司'])).trim(),company=companyCell||(existing?String(existing.company||''):'星紅'),birthCell=leave68Value(row,['出生年月日','出生日期','生日']),birthText=String(birthCell==null?'':birthCell).trim(),birth=birthText===''&&existing?String(existing.birthDate||''):leave68ExcelDate(birthCell),salaryCell=leave68Value(row,['底薪','基本薪資','基本薪']),salaryText=String(salaryCell==null?'':salaryCell).replace(/[,，$\s]/g,''),baseSalary=salaryText===''?(existing&&existing.baseSalary!==undefined?existing.baseSalary:null):Number(salaryText),companyChangeDate=leave68ExcelDate(leave68Value(row,['公司更換生效日','公司異動日','公司調動日'])),daily=Math.min(24,Math.max(1,n(leave68Value(row,['每日正常工時','每日工時']))||8)),deferred=Math.max(0,n(leave68Value(row,['協議遞延特休','遞延特休'])));
@@ -19990,6 +20083,8 @@ window.leave68ImportEmployeeExcel=function(event){
           importAction=leave788PrepareImport(row,existing,payload,importAction);
           importAction=leave789ImportAction(payload,importAction);
           var result=await api(importAction,payload),saved=result&&result.profile||null;
+          if(saved?.lineUserId&&result.leftEmployment125===true&&saved.isActive===false)exits125.add(saved.lineUserId);
+          else if(saved?.isActive)exits125.delete(saved.lineUserId);
           if(saved){byId.set(String(saved.lineUserId),saved);if(String(saved.nationalId||'').trim())byNational.set(String(saved.nationalId).trim().toUpperCase(),saved);if(String(saved.phone||'').trim())byNamePhone.set(String(saved.employeeName||'').trim()+'|'+String(saved.phone).trim(),saved)}
           if(changed)companyChanged++;
           if(payload.employeeId)updated++;else created++
@@ -19999,7 +20094,10 @@ window.leave68ImportEmployeeExcel=function(event){
       state.loaded=false;await load(true);showView('employees');
       var text='Excel 匯入完成：新增 '+String(created)+'、更新 '+String(updated)+'、重新到職 '+String(rehired)+'、公司更換 '+String(companyChanged);
       if(errors.length)text+='；失敗 '+String(errors.length)+' 筆\n\n'+errors.slice(0,12).join('\n');
-      setStatus(text,errors.length?'error':'ok');alert(text)
+      setStatus(text,errors.length?'error':'ok');
+      if(exits125.size&&offImportAuth125&&offImportAuth125===hrIdentity123()&&window.StarredPageAccess112?.canWrite('leaveAdmin')&&window.openHrTodos125){
+        if(confirm(text+'\n\n有 '+exits125.size+' 位轉為已離職，是否前往人事待辦核對 LINE 帳號？'))window.openHrTodos125('exit');
+      }else alert(text)
     }catch(error){setStatus('Excel 匯入失敗：'+String(error&&error.message||error),'error');alert('Excel 匯入失敗：'+String(error&&error.message||error))}
     finally{event.target.value=''}
   };
@@ -20117,13 +20215,13 @@ function leave76EnsureUI(){
   if(!e('leave76ContractsView'))panel.querySelector('.leave66-panel')?.appendChild(leave76CreateNode(`
     <section id="leave76ContractsView" class="leave66-view">
       <div id="contractFilter123" class="contract-person123" hidden></div>
-      <div class="leave66-section-head leave76-section-head"><div><h3>約聘區</h3><p>每期分開記錄公司、簽署日、聘期與投保。到期與換約預設提前 30 天提醒。</p></div><div class="leave76-head-actions"><button id="leave76TemplateSettingsBtn" type="button" class="secondary" onclick="leave76OpenTemplateEditor()">範本設定</button><button type="button" class="primary" onclick="leave76OpenContract()">＋ 新增檔期合約</button></div></div>
+      <div class="leave66-section-head leave76-section-head"><div><h3>約聘區</h3><p>每期分開記錄公司、簽署日、聘期與投保。換約依 30、14、7 天分級提醒。未設定換約日的已簽合約，依結束日提醒。</p></div><div class="leave76-head-actions"><button id="leave76TemplateSettingsBtn" type="button" class="secondary" onclick="leave76OpenTemplateEditor()">範本設定</button><button type="button" class="primary" onclick="leave76OpenContract()">＋ 新增檔期合約</button></div></div>
       <div id="leave76ContractSummary" class="leave76-summary-strip"></div>
       <section class="leave76-template-section"><div class="leave76-block-title"><div><h4>合約範本</h4><p>可編輯文字、下載 Word 或直接列印；既有合約會保留建立當下的範本快照。</p></div></div><div id="leave76TemplateList" class="leave76-list-shell"><div class="leave66-empty">正在準備範本…</div></div></section>
       <section class="leave76-contract-section"><div class="leave76-block-title"><div><h4>檔期合約紀錄</h4><p>快到期的合約會顯示提醒；已簽署、完成或取消的紀錄不會消失。</p></div></div>
         <div class="leave76-filter-bar contract">
           <label>搜尋<input id="leave76ContractSearch" type="search" placeholder="人員、檔期、店點" oninput="leave76RenderContracts()"></label>
-          <label>狀態<select id="leave76ContractStatus" onchange="leave76RenderContracts()"><option value="">全部狀態</option><option value="draft">草稿</option><option value="issued">已發出</option><option value="signed">已簽署</option><option value="completed">已完成</option><option value="cancelled">已取消</option><option value="expiring">到期／換約提醒</option><option value="uninsured">任一項未投保</option><option value="expired">已到期</option></select></label>
+          <label>狀態<select id="leave76ContractStatus" onchange="leave76RenderContracts()"><option value="">全部狀態</option><option value="draft">草稿</option><option value="issued">已發出</option><option value="signed">已簽署</option><option value="completed">已完成</option><option value="cancelled">已取消</option><option value="expiring">到期／換約提醒</option><option value="due7">今天至 7 天內</option><option value="due14">8 至 14 天</option><option value="due30">15 至 30 天</option><option value="dueoverdue">換約或到期逾期</option><option value="uninsured">任一項未投保</option><option value="expired">已到期</option></select></label>
           <label>結束年度<select id="leave76ContractYear" onchange="leave76RenderContracts()"><option value="">全部年度</option></select></label>
           <button type="button" class="secondary" onclick="leave76LoadContracts(true)">重新整理</button>
         </div>
@@ -20135,7 +20233,7 @@ function leave76EnsureUI(){
     <div id="leave76SettlementModal" class="leave66-modal" onclick="if(event.target===this)leave76CloseSettlement()"><div class="leave66-dialog"><header class="leave66-dialog-head"><div><h2>確認特休清算</h2><p>確認給付後狀態會改為「清算完成」，員工、期間、日數、金額與確認人都會留存。</p></div><button type="button" class="leave66-dialog-close" onclick="leave76CloseSettlement()">×</button></header><div class="leave66-dialog-body"><input id="leave76SettlementId" type="hidden"><div id="leave76SettlementModalInfo" class="leave76-modal-info"></div><div class="leave66-form-grid"><label>清算日期（民國） *<input id="leave76SettlementDate" inputmode="numeric" placeholder="115/09/10"></label><label>未休特休日數<input id="leave76SettlementDays" readonly></label><label>單日換算金額<input id="leave76SettlementRate" type="number" min="0" step="0.01" inputmode="decimal" oninput="leave76SyncSettlementAmount()"></label><label>本次清算金額<input id="leave76SettlementAmount" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="full">清算備註<textarea id="leave76SettlementNote" rows="3" maxlength="2000" placeholder="例如：已匯入 115 年 9 月薪資"></textarea></label></div></div><footer class="leave66-dialog-foot"><button type="button" class="secondary" onclick="leave76CloseSettlement()">取消</button><button id="leave76SettlementConfirmBtn" type="button" class="primary" onclick="leave76ConfirmSettlement()">確認清算完成</button></footer></div></div>`));
   if(!e('leave76ContractModal'))holder.appendChild(leave76CreateNode(`
     <div id="leave76ContractModal" class="leave66-modal" onclick="if(event.target===this)leave76CloseContract()"><div class="leave66-dialog wide leave76-contract-dialog"><header class="leave66-dialog-head"><div><h2 id="leave76ContractModalTitle">新增檔期合約</h2><p>每次簽約建立新紀錄。請核對實際聘期與雇主，再產生文件。</p></div><button type="button" class="leave66-dialog-close" onclick="leave76CloseContract()">×</button></header><div class="leave66-dialog-body"><form class="leave66-form-grid" onsubmit="event.preventDefault();leave76SaveContract()"><input id="leave76ContractId" type="hidden"><div id="contractPrior123" class="contract-hint123 full" hidden></div><div class="leave66-form-section">受僱人與公司</div><label class="span2">LINE 使用者 *<select id="leave76ContractLineUser" onchange="leave76ContractUserChanged(true)"><option value="">請選擇櫃上人員</option></select></label><label>員工姓名 *<input id="leave76ContractEmployeeName" maxlength="120"></label><label>身分證字號<input id="leave76ContractNationalId" maxlength="60"></label><label>聯絡電話<input id="leave76ContractPhone" maxlength="80" inputmode="tel"></label><label class="span2">員工地址<input id="leave76ContractEmployeeAddress" maxlength="1000"></label><label>甲方公司名稱 *<input id="leave76ContractCompanyName" list="contractCompanies123" placeholder="請選擇或輸入實際公司全名" maxlength="200" onchange="contractCompany123()"><datalist id="contractCompanies123"><option value="星紅實業有限公司"></option><option value="星博實業有限公司"></option></datalist></label><label>代表人<input id="leave76ContractRepresentative" maxlength="120" value="張永豊"></label><label class="span2">公司地址<input id="leave76ContractCompanyAddress" maxlength="1000" value="臺中市沙鹿區福至路51巷31號1樓"></label><div class="leave66-form-section">檔期與合約期間</div><label class="span2">檔期名稱 *<input id="leave76ContractCampaign" maxlength="300" placeholder="例如：台中新光 9 月檔期"></label><label>快速帶入店點<select id="leave76ContractStore" onchange="leave76ContractStoreChanged()"><option value="">自行填寫工作地點</option></select></label><label>職務<input id="leave76ContractJobTitle" maxlength="200" value="毛巾門市銷售人員"></label><label class="span2">工作地點 *<input id="leave76ContractLocation" maxlength="500" placeholder="例如：台中新光 6F"></label><label>合約開始日（民國） *<input id="leave76ContractStart" onchange="contractMonths123(0,true)" inputmode="numeric" placeholder="115/09/01"></label><label>合約結束日（民國） *<input id="leave76ContractEnd" inputmode="numeric" placeholder="115/09/30"></label><label>簽署日期（民國，已簽署必填）<input id="leave76ContractSignedDate" inputmode="numeric" placeholder="115/09/01"></label><label>提前提醒天數<input id="leave76ContractReminder" type="number" min="0" max="365" step="1" value="30"></label><label>建立狀態<select id="leave76ContractInitialStatus"><option value="draft">草稿</option><option value="issued">已發出</option><option value="signed">已簽署（補登）</option></select></label><label>下次換約日（民國）<input id="renewalOn123" autocomplete="off" inputmode="numeric" placeholder="116/03/01" oninput="this.dataset.manual='1'"></label>
-<div class="full contract-hint123"><span>下次換約日預設為起日後 6 個月，可自行修改或留空停用。合約起訖日請按實際約定填寫。</span><button type="button" class="secondary" onclick="contractMonths123(0)">重算換約日</button><button type="button" class="secondary" onclick="contractMonths123(1)">填入 1 個月聘期</button><button type="button" class="secondary" onclick="contractMonths123(6)">填入 6 個月聘期</button></div>
+<div class="full contract-hint123"><span>下次換約日預設為起日後 6 個月。可自行修改，留空時僅依合約結束日提醒。合約起訖日請按實際約定填寫。</span><button type="button" class="secondary" onclick="contractMonths123(0)">重算換約日</button><button type="button" class="secondary" onclick="contractMonths123(1)">填入 1 個月聘期</button><button type="button" class="secondary" onclick="contractMonths123(6)">填入 6 個月聘期</button></div>
 <div class="leave66-form-section">投保紀錄</div>
 <label>勞保<select id="laborInsurance123" onchange="contractCoverage123()"><option value="unknown">待確認</option><option value="yes">已投保</option><option value="no">未投保</option></select></label>
 <label>健保<select id="healthInsurance123" onchange="contractCoverage123()"><option value="unknown">待確認</option><option value="yes">已投保</option><option value="no">未投保</option></select></label>
@@ -20250,14 +20348,14 @@ window.leave76PrintSettlements=function(){var rows=leave76SettlementRows();if(!r
 function leave76ContractStatusLabel(value){return{draft:'草稿',issued:'已發出',signed:'已簽署',completed:'已完成',cancelled:'已取消'}[String(value)]||String(value||'—')}
 function leave76ContractRows(){
   var q=String(e('leave76ContractSearch')&&e('leave76ContractSearch').value||'').trim().toLowerCase(),status=String(e('leave76ContractStatus')&&e('leave76ContractStatus').value||''),year=String(e('leave76ContractYear')&&e('leave76ContractYear').value||'');
-  return state.contracts.filter(function(row){var statusOk=!status||(status==='expiring'?row.expiringSoon:status==='uninsured'?([row.laborInsurance,row.healthInsurance].includes('no')):status==='expired'?row.expired:row.status===status),yearOk=!year||String(row.contractEnd||'').slice(0,4)===year,search=[row.employeeName,row.campaignName,row.workLocation,row.companyName,row.contractNo].join(' ').toLowerCase();return (!state.contractPerson123||row.lineUserId===state.contractPerson123)&&statusOk&&yearOk&&(!q||search.includes(q))}).sort(function(a,b){return state.contractPerson123?(String(b.contractStart||'').localeCompare(String(a.contractStart||''))||String(b.createdAt).localeCompare(String(a.createdAt))):Number(b.expiringSoon)-Number(a.expiringSoon)||(a.expiringSoon?String(a.renewalDue?a.renewalOn:a.contractEnd).localeCompare(String(b.renewalDue?b.renewalOn:b.contractEnd)):0)||Number(b.expired)-Number(a.expired)||String(b.contractEnd||'').localeCompare(String(a.contractEnd||''))||leave76NameCompare(a,b)})
+  return state.contracts.filter(function(row){var statusOk=!status||(status==='expiring'?row.expiringSoon:status.startsWith('due')?row.stage125===status.slice(3):status==='uninsured'?([row.laborInsurance,row.healthInsurance].includes('no')):status==='expired'?row.expired:row.status===status),yearOk=!year||String(row.contractEnd||'').slice(0,4)===year,search=[row.employeeName,row.campaignName,row.workLocation,row.companyName,row.contractNo].join(' ').toLowerCase();return (!state.contractPerson123||row.lineUserId===state.contractPerson123)&&statusOk&&yearOk&&(!q||search.includes(q))}).sort(function(a,b){return state.contractPerson123?(String(b.contractStart||'').localeCompare(String(a.contractStart||''))||String(b.createdAt).localeCompare(String(a.createdAt))):Number(b.expiringSoon)-Number(a.expiringSoon)||(a.expiringSoon?String(a.renewalDue?a.renewalOn:a.contractEnd).localeCompare(String(b.renewalDue?b.renewalOn:b.contractEnd)):0)||Number(b.expired)-Number(a.expired)||String(b.contractEnd||'').localeCompare(String(a.contractEnd||''))||leave76NameCompare(a,b)})
 }
 function leave76FillContractFilters(){var select=e('leave76ContractYear');if(!select)return;var old=select.value,years=Array.from(new Set(state.contracts.map(function(row){return String(row.contractEnd||'').slice(0,4)}).filter(Boolean))).sort().reverse();select.innerHTML='<option value="">全部年度</option>'+years.map(function(v){return'<option value="'+esc(v)+'">民國'+String(Number(v)-1911)+' 年</option>'}).join('');if(years.includes(old))select.value=old}
 function leave76RenderContractSummary(){var box=e('leave76ContractSummary');if(!box)return;var s=state.contractSummary||{},signed=state.contracts.filter(function(r){return r.status==='signed'}).length;box.innerHTML='<article><span>合約總數</span><b>'+String(n(s.total)||state.contracts.length)+'</b></article><article class="warn"><span>到期／換約提醒</span><b>'+String(n(s.expiringSoon))+'</b></article><article class="danger"><span>已到期未完成</span><b>'+String(n(s.expired))+'</b></article><article><span>已簽署進行中</span><b>'+String(signed)+'</b></article>'}
 function leave76TemplateRow(t){return'<div class="leave76-template-row"><span class="leave76-cell title" data-label="範本"><b>'+esc(t.title||t.templateKey)+'</b><small>'+esc(t.versionLabel||'未設定版本')+'</small></span><span class="leave76-cell source" data-label="原始檔案">'+esc(t.originalFilename||'網站文字範本')+'<small>'+(t.updatedByName?'最後修改：'+esc(t.updatedByName)+'・'+esc(dateTime(t.updatedAt)):'附件原始版')+'</small></span><span class="leave76-cell actions" data-label="操作">'+(state.contractCanEditTemplates?'<button class="secondary" onclick="leave76OpenTemplateEditor(\''+js(t.templateKey)+'\')">編輯</button>':'')+'<button class="secondary" onclick="leave76PrintContractDocument(\'\',\''+js(t.templateKey)+'\')">列印空白</button><button class="secondary" onclick="leave76DownloadContractDocument(\'\',\''+js(t.templateKey)+'\')">下載 Word</button></span></div>'}
 function leave76RenderTemplates(){var box=e('leave76TemplateList');if(!box)return;box.innerHTML=state.contractTemplates.length?'<div class="leave76-template-head"><span>範本／版本</span><span>來源／異動</span><span>操作</span></div><div>'+state.contractTemplates.map(leave76TemplateRow).join('')+'</div>':'<div class="leave66-empty">目前沒有合約範本。請先執行 v76 SQL。</div>';var settings=e('leave76TemplateSettingsBtn');if(settings)settings.hidden=!state.contractCanEditTemplates}
 function leave76ContractActions(row){var out=[contractAction123(row)];if(['draft','issued'].includes(row.status))out.push('<button class="secondary" onclick="leave76OpenContract(\''+js(row.id)+'\')">編輯</button>');out.push('<button class="secondary" onclick="leave76OpenDocuments(\''+js(row.id)+'\')">文件</button>');if(row.status==='draft')out.push('<button class="primary" onclick="leave76SetContractStatus(\''+js(row.id)+'\',\'issued\')">標記發出</button>');if(row.status==='issued')out.push('<button class="primary" onclick="leave76SetContractStatus(\''+js(row.id)+'\',\'signed\')">標記簽署</button>');if(row.status==='signed')out.push('<button class="primary" onclick="leave76SetContractStatus(\''+js(row.id)+'\',\'completed\')">標記完成</button>');if(!['completed','cancelled'].includes(row.status))out.push('<button class="danger" onclick="leave76SetContractStatus(\''+js(row.id)+'\',\'cancelled\')">取消</button>');return out.join('')}
-function leave76ContractRow(row){var reminder=row.expired?'<span class="leave76-expiry expired">已到期 '+esc(roc(row.contractEnd))+'</span>':row.expiringSoon&&row.daysUntilExpiry<=row.reminderDays&&row.daysUntilExpiry>=0?'<span class="leave76-expiry soon">剩 '+String(row.daysUntilExpiry)+' 天</span>':'<span class="leave76-expiry normal">'+esc(row.contractEnd?roc(row.contractEnd):'—')+'</span>';return'<div class="leave76-contract-row"><span class="leave76-cell employee" data-label="人員"><b>'+esc(row.employeeName)+'</b><small>'+esc(row.companyName||'')+'</small><small>'+esc(row.contractNo||'')+'</small></span><span class="leave76-cell campaign" data-label="檔期／地點"><b>'+esc(row.campaignName||'未填檔期')+'</b><small>'+esc(row.workLocation||'未填工作地點')+'</small>'+contractInsurance123(row)+'</span><span class="leave76-cell period" data-label="合約期間"><b>'+esc(leave76ShortRoc(row.contractStart))+'～'+esc(leave76ShortRoc(row.contractEnd))+'</b><small>提醒 '+String(row.reminderDays)+' 天前</small></span><span class="leave76-cell expiry" data-label="到期／換約">'+reminder+contractDue123(row)+'</span><span class="leave76-cell status" data-label="狀態"><span class="leave76-status-pill '+esc(row.status)+'">'+esc(leave76ContractStatusLabel(row.status))+'</span>'+(row.signedDate?'<small>簽署 '+esc(leave76ShortRoc(row.signedDate))+'</small>':'')+'</span><span class="leave76-cell actions" data-label="操作">'+leave76ContractActions(row)+'</span></div>'}
+function leave76ContractRow(row){var reminder=row.expired?'<span class="leave76-expiry expired">已到期 '+esc(roc(row.contractEnd))+'</span>':row.expiringSoon&&(row.renewalOn||!row.stage125)&&row.daysUntilExpiry<=row.reminderDays&&row.daysUntilExpiry>=0?'<span class="leave76-expiry soon">剩 '+String(row.daysUntilExpiry)+' 天</span>':'<span class="leave76-expiry normal">'+esc(row.contractEnd?roc(row.contractEnd):'—')+'</span>';return'<div class="leave76-contract-row"><span class="leave76-cell employee" data-label="人員"><b>'+esc(row.employeeName)+'</b><small>'+esc(row.companyName||'')+'</small><small>'+esc(row.contractNo||'')+'</small></span><span class="leave76-cell campaign" data-label="檔期／地點"><b>'+esc(row.campaignName||'未填檔期')+'</b><small>'+esc(row.workLocation||'未填工作地點')+'</small>'+contractInsurance123(row)+'</span><span class="leave76-cell period" data-label="合約期間"><b>'+esc(leave76ShortRoc(row.contractStart))+'～'+esc(leave76ShortRoc(row.contractEnd))+'</b><small>提醒 '+String(row.reminderDays)+' 天前</small></span><span class="leave76-cell expiry" data-label="到期／換約">'+reminder+contractStage125(row)+contractDue123(row)+'</span><span class="leave76-cell status" data-label="狀態"><span class="leave76-status-pill '+esc(row.status)+'">'+esc(leave76ContractStatusLabel(row.status))+'</span>'+(row.signedDate?'<small>簽署 '+esc(leave76ShortRoc(row.signedDate))+'</small>':'')+'</span><span class="leave76-cell actions" data-label="操作">'+leave76ContractActions(row)+'</span></div>'}
 function leave76RenderContracts(){leave76EnsureUI();contractFilter123();leave76FillContractFilters();leave76RenderContractSummary();leave76RenderTemplates();var box=e('leave76ContractList');if(!box)return;if(!state.contractsLoaded){box.innerHTML='<div class="leave66-empty">正在載入約聘合約…</div>';return}var rows=leave76ContractRows();box.innerHTML=rows.length?'<div class="leave76-contract-head"><span>人員</span><span>檔期／地點</span><span>合約期間</span><span>到期／換約</span><span>狀態</span><span>操作</span></div><div>'+rows.map(leave76ContractRow).join('')+'</div>':'<div class="leave66-empty">目前篩選條件沒有合約紀錄。</div>';leave76UpdateBadges()}
 window.leave76RenderContracts=leave76RenderContracts;
 window.leave76LoadContracts=async function(force){leave76EnsureUI();if(state.contractsLoading)return;if(state.contractsLoaded&&!force){leave76RenderContracts();return}const who=contractAuth123();if(!who)return;const run=state.contractRun123=(state.contractRun123||0)+1;state.contractsLoading=true;var box=e('leave76ContractList');if(box)box.innerHTML='<div class="leave66-empty">正在讀取合約範本與檔期紀錄…</div>';try{var r=await api('employment_contract_bootstrap',{});if(who!==contractAuth123()||run!==state.contractRun123)return;if(r.contractBuild123!==true)throw Error('請先部署新版 line-api。');state.contractTemplates=Array.isArray(r.templates)?r.templates:[];state.contracts=Array.isArray(r.contracts)?r.contracts:[];state.contractUsers=Array.isArray(r.users)?r.users:[];state.contractStores=Array.isArray(r.stores)?r.stores:[];state.contractSummary=r.summary||{};state.contractCanEditTemplates=!!r.canEditTemplates;state.contractsLoaded=true;state.summary.expiringContracts=n(state.contractSummary.expiringSoon);leave76RenderContracts();updateDashboardFromData()}catch(error){if(box)box.innerHTML='<div class="leave66-empty">約聘區載入失敗：'+esc(String(error&&error.message||error))+'</div>'}finally{if(run===state.contractRun123)state.contractsLoading=false}};
@@ -20269,6 +20367,67 @@ function contractPerson123(p){
  const id=esc(key);
  return '<section class="contract-person123"><b>約聘紀錄</b><button type="button" class="secondary" data-staff="'+id+'" onclick="contractHistory123(this.dataset.staff)">歷次簽約與投保</button></section>';
 }
+// Open the selected employee's records before editing. Resolve the target again
+// after the refresh so another reviewer's new draft cannot create a duplicate.
+let contractClick125=0;
+window.hrOpenContract125=async function(lineId,contractId,mode){
+ const token=contractAuth123(),access=window.StarredPageAccess112;
+ const allowed=()=>!!token&&token===contractAuth123()&&access?.can('leaveAdmin')&&(mode==='history'||access.canWrite('leaveAdmin'));
+ if(!allowed()){alert('請使用具備相應人事權限的帳號。');return}
+ if(!lineId||!['new','history','renew','insurance'].includes(mode)){alert('請先確認員工的 LINE 帳號連結。');return}
+ if(!leave785CanLeave()||!ins787CanLeave())return;
+ const ticket=++contractClick125;
+ if(!await access.ensure()||ticket!==contractClick125||!allowed())return;
+ state.hrTarget123='';
+ window.showAdminTab('leaveAdmin');
+ if(!e('leaveAdminTab')?.classList.contains('active')||!allowed())return;
+ ensureUI();clearContractFilters123();
+ state.contractPerson123=String(lineId);
+ // Supersede any earlier read in progress, preserving existing request guards.
+ state.contractsLoaded=false;state.contractsLoading=false;
+ const loading=window.leave76LoadContracts(true);
+ showView('contracts');
+ await loading;
+ if(ticket!==contractClick125||!allowed()||state.view!=='contracts'||state.contractPerson123!==String(lineId)||
+    !e('leaveAdminTab')?.classList.contains('active'))return;
+ if(!state.contractsLoaded){setStatus('合約載入失敗，請重新整理後再試。','error');return}
+ const scoped=state.contracts.filter(c=>c.lineUserId===lineId);
+ if(mode==='history'){e('contractFilter123')?.scrollIntoView({block:'nearest'});return}
+ const stale=()=>{alert('合約狀態已變動，請在此人的最新紀錄中核對。');window.refreshHrTodos125?.()};
+ const clicked=contractId?scoped.find(c=>c.id===contractId):null;
+ if(contractId&&(!clicked||clicked.status==='cancelled'))return stale();
+ const drafts=scoped.filter(c=>['draft','issued'].includes(c.status)).sort((a,b)=>String(b.contractStart).localeCompare(String(a.contractStart)));
+ const later=clicked&&scoped.some(c=>['signed','completed'].includes(c.status)&&c.contractStart>clicked.contractStart);
+ if(later&&mode!=='insurance')return stale();
+ if(mode==='insurance'){
+  if(clicked)await window.leave76OpenContract(clicked.id);
+  else if(!scoped.some(c=>c.status!=='cancelled'))await window.leave76OpenContract();
+  else return stale();
+  if(ticket===contractClick125&&allowed()&&e('leave76ContractModal')?.classList.contains('show')){
+   const field=e('laborInsurance123');field?.focus({preventScroll:true});field?.scrollIntoView({block:'center'});
+  }
+  return;
+ }
+ if(clicked&&drafts.includes(clicked))return window.leave76OpenContract(clicked.id);
+ if(mode==='renew'&&clicked){
+  const next=clicked.successorId?drafts.find(c=>c.id===clicked.successorId):
+   drafts.find(c=>!c.renewalOf&&c.contractStart>clicked.contractStart);
+  if(next)return window.leave76OpenContract(next.id);
+  if(clicked.successorId||clicked.renewed)return stale();
+  return window.leave76OpenContract(null,clicked.id);
+ }
+ if(drafts.length)return window.leave76OpenContract(drafts[0].id);
+ if(scoped.some(c=>['signed','completed'].includes(c.status)))return stale();
+ return window.leave76OpenContract();
+};
+function contractStage125(row){
+ if(!row.stage125)return '';
+ const due=row.dueDays125;
+ const title=row.renewalOn?'換約':'到期';
+ const label=due<0?title+'逾 '+(-due)+' 天':due===0?'今天'+title:'距'+title+' '+due+' 天';
+ return '<span class="leave76-expiry '+(due<=7?'expired':'soon')+'">'+esc(label)+'</span>';
+}
+
 function contractAuth123(){return canAccessLocal()?String(current()?.adminSessionToken||'')+'|'+lineIdentity().id:'';}
 function contractSeason123(iso,count){
  if(!iso)return '';
@@ -20342,7 +20501,7 @@ function contractDue123(row){
  if(!row.renewalOn||row.status==='cancelled')return '';
  if(row.renewed)return '<small>已續約</small>';
  const msg=row.remaining==null?'':row.remaining===0?'今天換約':row.remaining<0?'換約逾 '+String(-row.remaining)+' 天':'距換約 '+String(row.remaining)+' 天';
- return '<small>換約 '+esc(leave76ShortRoc(row.renewalOn))+'</small>'+(row.renewalDue?'<span class="leave76-expiry soon">'+esc(msg)+'</span>':'')+(row.successorId?'<small>新一期待簽</small>':'');
+ return '<small>換約 '+esc(leave76ShortRoc(row.renewalOn))+'</small>'+(row.renewalDue&&!row.stage125?'<span class="leave76-expiry soon">'+esc(msg)+'</span>':'')+(row.successorId?'<small>新一期待簽</small>':'');
 }
 window.leave76OpenContract=async function(id,renewId){
  const auth=contractAuth123();if(!auth)return;
@@ -20417,7 +20576,7 @@ async function contractFollowup123(){
  try{
    await api('employment_contract_followup123',{contractId:e('leave76ContractId').value,expectedUpdatedAt:modal.dataset.version,laborInsurance:labor,healthInsurance:health,insuranceNote:note,renewalOn:date||null,reminderDays:n(e('leave76ContractReminder').value)});
    if(auth!==contractAuth123())return;
-   closeModal('leave76ContractModal');state.contractsLoaded=false;await window.leave76LoadContracts(true);
+   window.refreshHrTodos125?.();closeModal('leave76ContractModal');state.contractsLoaded=false;await window.leave76LoadContracts(true);
    if(state.contractsLoaded)setStatus('已更新投保及提醒設定，原簽約文件保留。','ok');
  }catch(err){alert(String(err.message||err))}finally{btn.disabled=false;}
 }
@@ -20428,8 +20587,8 @@ window.leave76SaveContract=async function(){if(e('leave76ContractModal').dataset
  if([labor,health].includes('no')&&!insNote){alert('請填寫未投保原因或待辦事項。');e('insuranceNote123').focus();return;}
  if(status==='signed'&&(!signed||signed>today())){alert('請填寫正確的實際簽署日期。');return;}
  if(status==='signed'&&!confirm('確認已簽署？儲存後合約將鎖定，下一期請另開新紀錄。'))return;
- var btn=e('leave76ContractSaveBtn'),old=btn.textContent;if(btn.disabled)return;btn.disabled=true;btn.textContent='儲存中…';try{const result=await api('employment_contract_save',{contractBuild123:true,expectedUpdatedAt:modal.dataset.version,renewalOf:modal.dataset.renewalOf,renewalOn:renewal||null,laborInsurance:labor,healthInsurance:health,insuranceNote:insNote,contractId:id,lineUserId:lineUserId,employeeName:name,employeeNationalId:String(e('leave76ContractNationalId').value||'').trim(),employeePhone:String(e('leave76ContractPhone').value||'').trim(),employeeAddress:String(e('leave76ContractEmployeeAddress').value||'').trim(),companyName:String(e('leave76ContractCompanyName').value||'').trim(),companyAddress:String(e('leave76ContractCompanyAddress').value||'').trim(),representativeName:String(e('leave76ContractRepresentative').value||'').trim(),campaignName:campaign,workLocation:location,jobTitle:String(e('leave76ContractJobTitle').value||'').trim(),contractStart:start,contractEnd:end,signedDate:signed||null,reminderDays:n(e('leave76ContractReminder').value),status:String(e('leave76ContractInitialStatus').value||'draft'),note:String(e('leave76ContractNote').value||'').trim()});if(saveAuth123!==contractAuth123())return;closeModal('leave76ContractModal');state.contractsLoaded=false;clearContractFilters123();await window.leave76LoadContracts(true);if(!state.contractsLoaded){alert('合約已儲存。請重新整理查看，不要重複送出。');return;}showView('contracts');setStatus('合約已儲存，可列印或下載 Word 文件。','ok');if(result.contract?.id)window.leave76OpenDocuments(result.contract.id)}catch(error){alert('合約儲存失敗：'+String(error&&error.message||error))}finally{btn.disabled=false;btn.textContent=old}};
-window.leave76SetContractStatus=async function(id,status){var row=state.contracts.find(function(x){return String(x.id)===String(id)});if(!row)return;var label=leave76ContractStatusLabel(status),signedDate=null;if(status==='signed'){var input=String(prompt('請輸入簽署日期（民國），例如 115/09/08：',rocInput(row.signedDate||today()))||'').trim();if(!input)return;signedDate=parseRoc(input);if(!signedDate){alert('簽署日期格式錯誤');return}}if(!confirm('確定將「'+row.employeeName+'｜'+row.campaignName+'」改為「'+label+'」？'))return;try{await api('employment_contract_status_update',{contractId:id,status:status,signedDate:signedDate});state.contractsLoaded=false;await window.leave76LoadContracts(true);showView('contracts')}catch(error){alert('狀態更新失敗：'+String(error&&error.message||error))}};
+ var btn=e('leave76ContractSaveBtn'),old=btn.textContent;if(btn.disabled)return;btn.disabled=true;btn.textContent='儲存中…';try{const result=await api('employment_contract_save',{contractBuild123:true,expectedUpdatedAt:modal.dataset.version,renewalOf:modal.dataset.renewalOf,renewalOn:renewal||null,laborInsurance:labor,healthInsurance:health,insuranceNote:insNote,contractId:id,lineUserId:lineUserId,employeeName:name,employeeNationalId:String(e('leave76ContractNationalId').value||'').trim(),employeePhone:String(e('leave76ContractPhone').value||'').trim(),employeeAddress:String(e('leave76ContractEmployeeAddress').value||'').trim(),companyName:String(e('leave76ContractCompanyName').value||'').trim(),companyAddress:String(e('leave76ContractCompanyAddress').value||'').trim(),representativeName:String(e('leave76ContractRepresentative').value||'').trim(),campaignName:campaign,workLocation:location,jobTitle:String(e('leave76ContractJobTitle').value||'').trim(),contractStart:start,contractEnd:end,signedDate:signed||null,reminderDays:n(e('leave76ContractReminder').value),status:String(e('leave76ContractInitialStatus').value||'draft'),note:String(e('leave76ContractNote').value||'').trim()});if(saveAuth123!==contractAuth123())return;window.refreshHrTodos125?.();closeModal('leave76ContractModal');state.contractsLoaded=false;clearContractFilters123();await window.leave76LoadContracts(true);if(!state.contractsLoaded){alert('合約已儲存。請重新整理查看，不要重複送出。');return;}showView('contracts');setStatus('合約已儲存，可列印或下載 Word 文件。','ok');if(result.contract?.id)window.leave76OpenDocuments(result.contract.id)}catch(error){alert('合約儲存失敗：'+String(error&&error.message||error))}finally{btn.disabled=false;btn.textContent=old}};
+window.leave76SetContractStatus=async function(id,status){var row=state.contracts.find(function(x){return String(x.id)===String(id)});if(!row)return;var label=leave76ContractStatusLabel(status),signedDate=null;if(status==='signed'){var input=String(prompt('請輸入簽署日期（民國），例如 115/09/08：',rocInput(row.signedDate||today()))||'').trim();if(!input)return;signedDate=parseRoc(input);if(!signedDate){alert('簽署日期格式錯誤');return}}if(!confirm('確定將「'+row.employeeName+'｜'+row.campaignName+'」改為「'+label+'」？'))return;const who125=contractAuth123();if(!who125)return;try{await api('employment_contract_status_update',{contractId:id,status:status,signedDate:signedDate});if(who125!==contractAuth123())return;window.refreshHrTodos125?.();state.contractsLoaded=false;await window.leave76LoadContracts(true);showView('contracts')}catch(error){alert('狀態更新失敗：'+String(error&&error.message||error))}};
 
 window.leave76OpenTemplateEditor=function(key){if(!state.contractCanEditTemplates&&!isSystemAdmin()){alert('只有系統管理員可以編輯範本');return}var select=e('leave76TemplateKey');select.innerHTML=state.contractTemplates.map(function(t){return'<option value="'+esc(t.templateKey)+'">'+esc(t.title||t.templateKey)+'</option>'}).join('');select.value=key||String(state.contractTemplates[0]&&state.contractTemplates[0].templateKey||'');window.leave76TemplateChanged();openModal('leave76TemplateModal')};
 window.leave76CloseTemplateEditor=function(){closeModal('leave76TemplateModal')};
@@ -26124,6 +26283,7 @@ function can(key){
 function expenseModeAllowed(mode){return mode==='expense'?can('expenseAdmin'):mode==='company'?(can('externalAccountAdmin')||can('salesReport')):mode==='deduction'?(can('deductionAdmin')||can('salesReport')):mode==='employee'?(['admin','accounting'].includes(role())&&(can('externalAccountAdmin')||can('deductionAdmin'))):false;}
 function expenseRootAllowed(){return ['expense','company','deduction','employee'].some(expenseModeAllowed);}
 function allowedTab(key,notify=false){
+ if(key==='hrTodo')return canWrite('leaveAdmin');
  if(state.navDepth>0&&key==='dashboard'&&state.rootTab!=='dashboard')return true;
  const allowed=key==='orderBackup'?can('backup'):key==='expenseAdmin'?expenseRootAllowed():can(key);
  if(!allowed&&notify&&valid()&&ready())window.alert('目前帳號沒有這個後台區域的查看權限，請洽系統管理員。');
@@ -26149,6 +26309,7 @@ function panelFor(key){return $(key==='dashboard'?'dashboardPage':key+'Tab');}
 function sync(){
  const logged=valid(),loaded=ready(),root=$('adminContent');
  luAccess1234();
+ window.HrTodos125?.access();
  if((!can('lineUser')||luDirectory1233.owner&&luDirectory1233.owner!==luAuth1233())&&luDirectory1233.owner){
   luReset1233();
   const list=$('lineUserList');
@@ -26198,6 +26359,7 @@ function accept(meta){
  if(current()){currentUser.role=meta.role;currentUser.enabled=meta.enabled;}
  sync();
  if(can('lineUser')&&(!luActive1234()||luDirectory1233.mode!=='ready'))luCheck1234();
+ window.HrTodos125?.check();
 }
 function acceptLogin(result){
  state.seq++;state.busy=null;state.records.clear();state.auth='';state.meta=null;
@@ -26300,6 +26462,8 @@ function navigate(tab,openQueue=false){
   if(!first){sync();return;}
   tab=first[0];
  }
+ if(tab==='hrTodo'){window.HrTodos125?.enter();sync();return;}
+ window.HrTodos125?.leave();
  state.navDepth++;state.rootTab=tab;
  try{if(typeof oldShow==='function')oldShow.call(window,tab);}
  finally{state.navDepth--;if(!state.navDepth)state.rootTab='';sync();}
@@ -28741,7 +28905,7 @@ async function send(s,event){
   const result=await window.starredApi('hr_self_submit',{expectedOwner:s.owner,version:s.version,fields:values,front:s.photos.front,back:s.photos.back,reuseFront:Boolean(s.original&&!s.photos.front),reuseBack:Boolean(s.original&&!s.photos.back),signature:s.signature,termsVersion:PROFILE_VERSION,consent:true});
   if(!live(s))return;
   if(!['submitted','approved','returned'].includes(result?.status)||result.version<=s.version)throw new Error('未收到完整送出結果。');
-  window.luAfterReview1234?.();display(s,result);el('result').focus();
+  window.refreshHrTodos125?.();window.luAfterReview1234?.();display(s,result);el('result').focus();
  }catch(error){
   if(!live(s)||s.stage!=='form')return;
   let status;
@@ -28815,7 +28979,7 @@ function build(s,status){
  }
  el('sign').onclick=()=>openBoard(s);
 }
-async function open(){
+async function open(resume125=false){
  const root=page(),owner=identity();
  if(!root)return;
  if(live(state)&&(state.stage==='loading'||dirty()))return;
@@ -28827,6 +28991,7 @@ async function open(){
   const status=await window.starredApi('hr_self_status',{expectedOwner:s.owner});
   if(!live(s))return;
   display(s,status);
+  if(resume125===true&&status.status==='returned'&&live(s))await loadExisting(s);
  }catch(error){
   if(!live(s))return;
   s.stage='error';summary('暫時無法載入員工資料',String(error?.message||'請確認網路連線後再試。'),'重新載入');
@@ -28923,12 +29088,58 @@ window.EmployeeForm123=Object.freeze({open,reset,dirty});
 }
 
 </style>
+<style id="hr-return-125">
+#hrReturn125{width:min(390px,calc(100vw - 32px));max-width:none;box-sizing:border-box;padding:22px;border-radius:18px;border:1px solid #d7e3ea;margin:auto;color:#213f51;background:#fff;box-shadow:0 14px 56px #182f4525}
+#hrReturn125::backdrop{background:#18344568;backdrop-filter:blur(3px)}
+#hrReturn125 h2{font-size:20px;color:#233e4e;margin:0 0 8px}
+#hrReturn125 p{font-size:15px;line-height:1.65;color:#526b7a;margin:0 0 18px}
+#hrReturn125 div{display:flex;gap:9px}
+#hrReturn125 button{min-height:44px;flex:1;min-width:0;font-size:15px;padding:9px 4px}
+#hrReturn125 button.primary{color:#fff;background:#245953}
+@media print{#hrReturn125{display:none!important}}
+</style>
 <script id="hr123-navigation">
 (function(){
  'use strict';
  const nav=document.getElementById('employeeProfileNav'),page=document.getElementById('employeeProfilePage'),form=window.EmployeeForm123;
  const uid=()=>window.starredVerifiedLineUser?.isEnabled===false?'':String(window.starredVerifiedLineUser?.lineUserId||'');
  let currentOwner='',seq=0;
+ // Only a verified LINE status may open the in-app prompt. No return reason is kept here.
+ let pendingTimer125=0,notice125=null,lastSeen125='';
+ function dismiss125(){
+  clearTimeout(pendingTimer125);
+  if(notice125){const d=notice125;notice125=null;if(d.open)d.close();d.remove()}
+ }
+ function prompt125(user,r,ticket){
+  if(r.status!=='returned'||!Number.isSafeInteger(r.version)||!user||r.profileBuild1232!==true){dismiss125();return}
+  const marker=user+'|'+r.version,storage=window.StarredStorage89?.session;
+  if(notice125||lastSeen125===marker)return;
+  try{if(storage?.getItem('hr-return-seen125')===marker)return}catch(_){}
+  const active=()=>seq===ticket&&uid()===user&&currentOwner===user&&nav.dataset.status==='returned';
+  clearTimeout(pendingTimer125);
+  function openPrompt(){
+   if(!active()||page.classList.contains('active')||form.dirty())return;
+   if(document.hidden||document.querySelector('dialog[open],#systemLoadingOverlay.show,.leave66-modal.show')||
+      document.activeElement?.matches('input,select,textarea,[contenteditable="true"]')||window.StarredEmployee785?.dirty?.()){
+    pendingTimer125=setTimeout(openPrompt,1250);return
+   }
+   const d=document.createElement('dialog');d.id='hrReturn125';
+   d.setAttribute('aria-labelledby','hrReturnTitle125');d.setAttribute('aria-describedby','hrReturnText125');
+   d.innerHTML='<h2 id="hrReturnTitle125">員工基本資料待補件</h2><p id="hrReturnText125">人事已退回您的申請。請查看補件說明，修改後重新簽名送審。</p><div><button type="button" data-later class="secondary">稍後處理</button><button type="button" data-now class="primary">立即補件</button></div>';
+   d.oncancel=ev=>{ev.preventDefault();dismiss125()};
+   d.querySelector('[data-later]').onclick=dismiss125;
+   d.querySelector('[data-now]').onclick=()=>{
+    dismiss125();if(active()&&!form.dirty())window.showPage('employeeProfile',true);
+   };
+   document.body.appendChild(d);notice125=d;
+   try{d.showModal()}catch(_){dismiss125();return}
+   lastSeen125=marker;
+   try{storage?.setItem('hr-return-seen125',marker)}catch(_){}
+  }
+  pendingTimer125=setTimeout(openPrompt,250);
+ }
+ window.addEventListener('pagehide',dismiss125);
+
  function update(s){
   const title=s==='returned'?'基本資料補件':s==='submitted'?'基本資料進度':'員工基本資料';
   const short=s==='returned'?'資料補件':s==='submitted'?'審核進度':'基本資料';
@@ -28938,6 +29149,7 @@ window.EmployeeForm123=Object.freeze({open,reset,dirty});
   nav.dataset.status=s;
  }
  window.hrStatus123=async function(){
+  dismiss125();
   const user=uid(),ticket=++seq;
   if(!user||currentOwner!==user){
    form.reset();currentOwner=user;nav.hidden=true;
@@ -28950,13 +29162,14 @@ window.EmployeeForm123=Object.freeze({open,reset,dirty});
   if(!user)return;
   try{
    const r=await window.starredApi('hr_self_status',{expectedOwner:user});
-   if(seq===ticket&&uid()===user&&r?.success)update(r.status);
+   if(seq===ticket&&uid()===user&&r?.success){update(r.status);prompt125(user,r,ticket)}
   }catch(_){if(ticket===seq&&uid()===user)update('pending')}
  };
- window.addEventListener('hr-profile-updated',ev=>{if(uid()&&currentOwner===uid()){seq++;update(ev.detail?.status||'submitted')}});
+ window.addEventListener('hr-profile-updated',ev=>{if(uid()&&currentOwner===uid()){dismiss125();seq++;update(ev.detail?.status||'submitted')}});
  const prior=window.showPage;
  window.showPage=function(name){
   const open=name==='employeeProfile',was=page.classList.contains('active');
+  if(open||currentOwner!==uid())dismiss125();
   if(currentOwner!==uid()){seq++;currentOwner=uid();form.reset();nav.hidden=!currentOwner}
   if(open&&(!uid()||!enforceLineUserAccess())){form.reset();nav.hidden=true;return}
   if(was&&!open&&form.dirty()&&!confirm('基本資料尚未送出，離開將清除本次輸入。確定離開？'))return;
@@ -28973,15 +29186,532 @@ window.EmployeeForm123=Object.freeze({open,reset,dirty});
   if(!document.getElementById('homePage')?.classList.contains('active'))return;
   document.querySelectorAll('main.container>.page.active,.topbar .nav button.active').forEach(n=>n.classList.remove('active'));
   window.EmployeeAdmin123?.close();nav.classList.add('active');page.classList.add('active');nav.hidden=false;
-  window.scrollTo(0,0);form.open();
+  window.scrollTo(0,0);form.open(arguments[1]===true);
  };
  const logout=window.logout;
  window.logout=function(){
   if(form.dirty()&&!confirm('尚未送出的員工資料將被清除，確定離開？'))return;
-  seq++;form.reset();window.EmployeeAdmin123?.close();page.classList.remove('active');nav.classList.remove('active');
+  dismiss125();seq++;form.reset();window.EmployeeAdmin123?.close();page.classList.remove('active');nav.classList.remove('active');
   return logout.apply(this,arguments);
  };
 })();
+</script>
+<style id="hr-tasks-v1235">
+#adminContent>.admin-tabs>#hrTodoTabBtn.has-attention{padding-right:43px!important;width:max-content!important}
+#adminContent>.admin-tabs>#hrTodoTabBtn[hidden],#hrTodoTab[hidden],#hrTodoTab .ht125 [hidden]{display:none!important}
+#hrTodoTab.active:not([hidden]){display:block!important;width:100%;max-width:1420px;margin:0 auto}
+#hrTodoTab .ht125{--ht-ink:#1e3b4c;--ht-base:#597180;--ht-border:#d9e3e8;--ht-accent:#225f5d;--ht-red:#a3382e;line-height:1.5;font-size:15px;text-align:left;color:var(--ht-ink);padding:6px 6px 48px;min-width:0;max-width:100%}
+#hrTodoTab .ht125 *{box-sizing:border-box}
+#hrTodoTab .ht125 h2,#hrTodoTab .ht125 h3,#hrTodoTab .ht125 p{padding:0;margin:0;letter-spacing:0;color:inherit}
+#hrTodoTab .ht125 h2{font-size:23px;font-weight:700;line-height:1.4}
+#hrTodoTab .ht125 h3{font-size:19px;font-weight:700}
+#hrTodoTab .ht125 p,#ht125-sync,#ht125-feedback{font-size:14px;color:var(--ht-base);margin:3px 0 0}
+#hrTodoTab .ht125 button,#hrTodoTab .ht125 select,#hrTodoTab .ht125 input{width:auto;max-width:100%;min-width:0;min-height:38px;margin:0;padding:7px 12px;line-height:1.45;border-radius:9px;background:#fff;border:1px solid var(--ht-border);font:inherit;font-size:14px;color:var(--ht-ink);box-shadow:none;white-space:normal}
+#hrTodoTab .ht125 button{font-weight:600;cursor:pointer;transform:none}
+#hrTodoTab .ht125 button:disabled{opacity:.55;cursor:default}
+#hrTodoTab .ht125 button:hover:not(:disabled){border-color:#719895;background:#eff7f6}
+#hrTodoTab .ht125 :focus-visible{outline:3px solid #76aca8;outline-offset:2px}
+#hrTodoTab .ht125-head,#hrTodoTab .ht125-listhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#hrTodoTab .ht125-head{margin:0 0 15px}
+#hrTodoTab .ht125-tools,#ht125-stages,#ht125-more,#hrTodoTab .ht125-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+#hrTodoTab #ht125-problem{margin-bottom:12px;padding:12px;background:#fff2e4;color:#853a12;border-radius:10px;overflow-wrap:anywhere}
+#ht125-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#hrTodoTab #ht125-cards button{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;padding:13px 16px;border-radius:13px;font-size:15px;font-weight:600;box-shadow:0 1px 3px #19465306}
+#ht125-cards .ht125-top{display:flex;gap:4px;align-items:center;justify-content:space-between}
+#hrTodoTab #ht125-cards b{font-size:27px;font-weight:650;line-height:1.18;font-variant-numeric:tabular-nums}
+#hrTodoTab #ht125-cards small{font-size:14px;color:var(--ht-base);font-weight:400}
+#hrTodoTab .ht125 .ht125-hot b,#hrTodoTab .ht125 .ht125-hot{color:var(--ht-red)}
+#hrTodoTab #ht125-cards button[aria-pressed=true]{background:#e6f3f1;color:#164f4d;border-color:var(--ht-accent);box-shadow:inset 0 0 0 1px var(--ht-accent)}
+#hrTodoTab #ht125-cards button[aria-pressed=true] small{color:#375f62}
+#ht125-more{margin:11px 0 16px}
+#hrTodoTab #ht125-more button,#hrTodoTab #ht125-stages button{display:inline-flex;gap:9px;align-items:center;border-radius:9px;min-height:36px;font-size:14px;padding:6px 12px}
+#ht125-more b,#ht125-stages b{font-variant-numeric:tabular-nums}
+#hrTodoTab .ht125 button.ht125-primary,#hrTodoTab .ht125 button.ht125-export,#hrTodoTab #ht125-stages button[aria-pressed=true],#hrTodoTab #ht125-more button[aria-pressed=true]{background:var(--ht-accent);border-color:var(--ht-accent);color:white}
+#hrTodoTab .ht125 button.ht125-primary:hover,#hrTodoTab .ht125 button.ht125-export:hover{background:#1b5150}
+#hrTodoTab .ht125-tablebox{border:1px solid var(--ht-border);border-radius:15px;padding:17px;background:white;scroll-margin-top:90px}
+#hrTodoTab #ht125-stages:not(:empty){margin-top:12px}
+#hrTodoTab .ht125-query{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:8px;margin:14px 0}
+#hrTodoTab .ht125-query select,#hrTodoTab .ht125-query input{width:100%;padding:9px 11px}
+#hrTodoTab #ht125-feedback:not(:empty){margin:8px 0;color:#245b5c}
+#hrTodoTab .ht125-row{display:grid;grid-template-columns:minmax(120px,.85fr) minmax(110px,.8fr) minmax(210px,1.65fr) minmax(190px,1.1fr);align-items:center;gap:16px;padding:14px 12px;border-bottom:1px solid #e3eaee;overflow-wrap:anywhere}
+#hrTodoTab .ht125-row:last-child{border:0}
+#hrTodoTab .ht125-row.ht125-label{font-size:14px;font-weight:600;color:#496272;background:#f1f5f8;border:0;padding-block:8px;border-radius:8px}
+#hrTodoTab .ht125-row strong{font-size:16px;font-weight:650}
+#hrTodoTab .ht125-row small{display:block;font-size:14px;color:var(--ht-base);margin-top:3px}
+#hrTodoTab .ht125-row small.ht125-hot{color:var(--ht-red);font-weight:600}
+#hrTodoTab .ht125-row .ht125-reason{white-space:pre-line}
+#hrTodoTab .ht125-actions{justify-content:flex-end}
+#hrTodoTab .ht125-actions button{min-height:35px;padding:6px 10px}
+#hrTodoTab .ht125-actions button.ht125-danger{color:#a13327;border-color:#e3ada7;background:#fff3f1}
+#hrTodoTab .ht125-actions button.ht125-minor{border:0;color:#486b7c;font-weight:500;background:none;padding:3px 5px;min-height:30px}
+#hrTodoTab .ht125-pill{font-size:14px;display:inline-block;color:#2d5a76;background:#edf4f9;font-weight:600;padding:2px 8px;border-radius:6px}
+#hrTodoTab .ht125-pill.ht125-hot{color:var(--ht-red);background:#fff1ed}
+#hrTodoTab .ht125-empty{text-align:center;color:#526c7d;font-size:15px;padding:36px 8px}
+@media(max-width:960px){
+ #hrTodoTab .ht125-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px;padding:14px 3px}
+ #hrTodoTab .ht125-row.ht125-label{display:none}
+ #hrTodoTab .ht125-actions{align-self:end}
+ #hrTodoTab #ht125-cards button{padding:12px}
+}
+@media(max-width:760px){
+ #hrTodoTab .ht125{padding:3px 0 35px}
+ #hrTodoTab .ht125-head{margin-bottom:11px;gap:7px}
+ #hrTodoTab .ht125 h2{font-size:21px}
+ #hrTodoTab .ht125-tools{width:100%;gap:6px}
+ #hrTodoTab .ht125-tools button{padding:7px;flex:1 1 auto}
+ #ht125-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #hrTodoTab #ht125-cards button{gap:3px;padding:9px 10px;font-size:14px}
+ #hrTodoTab #ht125-cards b{font-size:23px}
+ #hrTodoTab #ht125-cards small{font-size:13px}
+ #ht125-more{margin:9px 0 12px}
+ #hrTodoTab #ht125-more button,#hrTodoTab #ht125-stages button{padding:6px 9px;gap:6px}
+ #hrTodoTab .ht125-tablebox{padding:12px}
+ #hrTodoTab .ht125-query{grid-template-columns:minmax(0,1fr) auto}
+ #hrTodoTab .ht125-query input{grid-column:1/-1}
+ #hrTodoTab .ht125-query input,#hrTodoTab .ht125-query select{font-size:16px}
+ #hrTodoTab .ht125-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px 8px}
+ #hrTodoTab .ht125-row>div:nth-child(3),#hrTodoTab .ht125-actions{grid-column:1/-1}
+ #hrTodoTab .ht125-actions{justify-content:flex-start}
+ #hrTodoTab .ht125-actions button{min-height:38px}
+}
+@media(max-width:370px){#hrTodoTab #ht125-cards small{display:none}#hrTodoTab .ht125-tools button{padding-inline:5px;font-size:13px}}
+#ht125-match{position:fixed;inset:0;margin:auto;width:min(440px,94vw);max-height:90dvh;background:white;border:0;border-radius:16px;color:#243e50;padding:20px}
+#ht125-match::backdrop{background:rgba(25,45,57,.42)}
+#ht125-match>div{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+#ht125-match select{display:block;width:100%;min-width:0;font-size:16px}
+@media(min-width:901px) and (max-width:1199px){
+ body:has(#adminPage.active #hrTodoTab.active),body:has(#adminPage.active #lineUserTab.active){min-width:0!important}
+}
+@media(max-width:540px){
+ #hrTodoTab #ht125-more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #hrTodoTab #ht125-more button{justify-content:space-between}
+}
+#hrAudit125{width:min(820px,96vw);max-width:96vw;height:min(810px,90vh);height:min(810px,92dvh);max-height:96vh;max-height:96dvh;border:1px solid #d5e0e5;border-radius:18px;padding:0;color:#213e4c;background:#f5f8fa;font-size:15px;box-shadow:0 18px 70px #152f4038;overflow:hidden;margin:auto}
+#hrAudit125[open]{display:flex;flex-direction:column}
+#hrAudit125::backdrop{background:#19394d78;backdrop-filter:blur(3px)}
+#hrAudit125 [hidden]{display:none!important}
+#hrAudit125 header,#hrAudit125 .ha-event,#hrAudit125 .ha-by,#hrAudit125 .ha-info,#hrAudit125 form{display:flex;gap:10px;align-items:center;justify-content:space-between}
+#hrAudit125 header{position:static;background:white;padding:17px 20px;border-bottom:1px solid #d9e3e8}
+#hrAudit125 header>div{min-width:0}
+#hrAudit125 h2,#hrAudit125 p{margin:0;overflow-wrap:anywhere}
+#hrAudit125 h2{font-size:21px;line-height:1.4}
+#hrAudit125 .ha-sub,#hrAudit125 .ha-help,#hrAudit125 .ha-bottom,#hrAudit125 time,#hrAudit125 .ha-info,#hrAudit125 .ha-by{color:#4c6876;font-size:14px;line-height:1.5}
+#hrAudit125 .ha-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hrAudit125 button,#hrAudit125 input{font-size:14px!important;min-height:36px!important;padding:6px 12px!important;border-radius:9px!important;box-shadow:none!important;line-height:1.4!important}
+#hrAudit125 button{width:auto!important;flex-shrink:0}
+#hrAudit125 .ha-switch{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;margin:14px 20px 0;background:#e3ebef;border-radius:12px}
+#hrAudit125 .ha-switch button{background:transparent;color:#3e5d6d;border:1px solid transparent}
+#hrAudit125 .ha-switch button[aria-pressed=true]{background:white;color:#154e55;border-color:#c3d4dd}
+#hrAudit125 form{margin:12px 20px 0}
+#hrAudit125 input{width:100%;min-width:0;flex:1;font-size:16px!important}
+#hrAudit125 .ha-info{padding:6px 20px}
+#hrAudit125 .ha-info button{background:transparent;border:0}
+#hrAudit125 .ha-scroll{overflow:auto;min-height:0;flex:1;overscroll-behavior:contain;padding:0 20px 16px}
+#hrAudit125 .ha-card{background:#fff;border-radius:12px;padding:13px 15px;border:1px solid #d8e2e7;margin-bottom:7px;overflow-wrap:anywhere}
+#hrAudit125 .ha-event{justify-content:flex-start;flex-wrap:wrap;line-height:1.5}
+#hrAudit125 .ha-action{padding:3px 8px;border-radius:6px;background:#e9f1f8;color:#2b557a;font-size:14px}
+#hrAudit125 .ha-action[data-event="approve"]{color:#1e684c;background:#e3f4eb}
+#hrAudit125 .ha-action[data-event="return"]{color:#92322b;background:#ffebe8}
+#hrAudit125 time{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#hrAudit125 .ha-by{margin-top:7px}
+#hrAudit125 .ha-by>span{min-width:0}
+#hrAudit125 .ha-diff{border-top:1px solid #dce6eb;padding-top:10px;margin-top:10px}
+#hrAudit125 .ha-note{color:#8a4230;padding-bottom:5px;white-space:pre-wrap}
+#hrAudit125 .ha-field{display:grid;grid-template-columns:minmax(90px,.6fr) 1fr 1fr;gap:8px;margin-top:8px;background:#f5f8fa;padding:8px;border-radius:8px;white-space:pre-wrap;font-size:14px}
+#hrAudit125 .ha-field>span:last-child{color:#176558;font-weight:600}
+#hrAudit125 .ha-bottom{background:#fff;border-top:1px solid #dde6eb;padding:10px 20px}
+@media(max-width:600px){
+ #hrAudit125 header,#hrAudit125 .ha-bottom{padding:10px 12px}
+ #hrAudit125 form,#hrAudit125 .ha-switch{margin:9px 10px 0;gap:5px}
+ #hrAudit125 .ha-info,#hrAudit125 .ha-scroll{padding-inline:10px}
+ #hrAudit125 .ha-card{padding:10px}
+ #hrAudit125 .ha-event{gap:5px}
+ #hrAudit125 time{margin-left:0;width:100%}
+ #hrAudit125 .ha-field{grid-template-columns:minmax(0,1fr);gap:4px}
+ #hrAudit125 button,#hrAudit125 input{padding-inline:8px!important}
+}
+@media(max-height:500px){#hrAudit125 .ha-bottom,#hrAudit125 .ha-sub{display:none}}
+
+</style>
+<script id="hr-worklist-v1235">
+(function(){
+'use strict';
+let dialog=null;
+function owner(){
+ if(!window.StarredPageAccess112?.canWrite('leaveAdmin')||typeof currentUser==='undefined'||!currentUser?.adminSessionToken)return '';
+ return JSON.stringify([currentUser.id,currentUser.adminSessionToken,window.starredVerifiedLineUser?.lineUserId||'']);
+}
+function close(){
+ const d=dialog;dialog=null;
+ if(d){clearInterval(d.watch125);d.close();d.replaceChildren();d.remove()}
+}
+const names={submit:'送件',approve:'核准',save:'儲存審核欄',return:'退回補件',create:'建立員工檔',link:'變更連結',disable_line125:'離職停用 LINE',
+ view_front:'身分證正面',view_back:'身分證反面',view_signature:'本人簽名',view_approved_front:'前次核准 · 正面',view_approved_back:'前次核准 · 反面'};
+const dt=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function el(tag,cls,label){
+ const n=document.createElement(tag);n.className=cls;
+ if(tag==='button')n.type='button';
+ if(label!=null)n.textContent=String(label);
+ return n;
+}
+function action(item){
+ if(item.action!=='submit')return names[item.action]||'人事操作';
+ if(!item.version)return '送件';
+ return (item.priorApproved?'修改':item.version===1?'首次':'初次申請')+(item.resubmitted?'補件重送':'送件');
+}
+async function open(lineId='',mode='review'){
+ const auth=owner();
+ if(!auth)return alert('查詢紀錄需要員工資料管理權限。');
+ close();
+ const d=dialog=el('dialog','');d.id='hrAudit125';d.setAttribute('aria-labelledby','hrAuditTitle125');
+ let ticket=0,rows=[],next='',search='',scope=String(lineId||''),view=mode==='images'?'images':'review',subject='';
+ const live=()=>{if(dialog!==d||!d.open)return false;if(auth!==owner()){close();return false}return true};
+ d.innerHTML='<header><div><p class="ha-sub"></p><h2 id="hrAuditTitle125">人事紀錄</h2></div><button type="button" class="secondary ha-close">關閉</button></header>'+
+  '<div class="ha-switch"><button type="button" data-mode="review">審核歷史</button><button type="button" data-mode="images">證件查閱紀錄</button></div>'+
+  '<form><input type="search" maxlength="60" autocomplete="off" aria-label="搜尋員工或經辦人" placeholder="員工姓名或經辦人"><button type="submit" class="secondary">搜尋</button><button type="button" class="secondary ha-clear">清除</button></form>'+
+  '<div class="ha-info"><span role="status"></span><button type="button" class="secondary ha-refresh">重新整理</button></div>'+
+  '<div class="ha-scroll" tabindex="0"><div class="ha-log"></div><button type="button" class="secondary ha-more" hidden>載入更多</button></div>'+
+  '<p class="ha-bottom"></p>';
+ const find=q=>d.querySelector(q),status=find('[role=status]'),input=find('input'),log=find('.ha-log'),more=find('.ha-more'),scroll=find('.ha-scroll');
+ const update=()=>{
+  find('.ha-sub').textContent=scope?(subject||'個人紀錄'):'全體員工';
+  find('h2').textContent=view==='images'?'證件查閱紀錄':'審核歷史';
+  d.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.mode===view)));
+  find('.ha-bottom').textContent=(view==='images'?'紀錄顯示查閱請求時間，無法確認圖片是否完整顯示。':'異動比對以相鄰兩次送件為準。')+'時間均為台灣時間。姓名旁的「現名」表示當時未留姓名快照。';
+ };
+ async function detail(item,card,button){
+  const prev=card.querySelector('.ha-diff');
+  if(prev){prev.remove();button.setAttribute('aria-expanded','false');button.textContent='查看變更';return}
+  if(!live())return;
+  const box=el('div','ha-diff','讀取異動中…');card.append(box);button.disabled=true;
+  try{
+   const res=await window.starredApi('hr_admin_history125',{mode:'review',lineUserId:item.lineUserId,event:item.id});
+   if(!live()||!box.isConnected)return;
+   if(!res.history125||!Array.isArray(res.changes))throw Error('請更新 v123.5 的 line-api。');
+   box.replaceChildren();
+   if(item.action==='return')box.append(el('p','ha-note',res.returnNote?'補件說明　'+res.returnNote:'舊紀錄未保存補件原因。'));
+   const info=!res.recorded?'此紀錄缺少送件版本，無法比對。':!res.hasPrevious?'首次送件，沒有前次版本。':
+    '與第 '+(item.version-1)+' 次送件'+(res.previousApproved?'（已核准）':'')+'比對，'+(res.changes.length?'共 '+res.changes.length+' 項變更。':'欄位和證件均未變更。');
+   box.append(el('p','ha-help',info));
+   for(const c of res.changes){
+    const r=el('div','ha-field');
+    r.append(el('strong','',c.label),el('span','','前次　'+c.old),el('span','','本次　'+c.value));box.append(r);
+   }
+  }catch(err){if(live()&&box.isConnected)box.textContent=String(err.message||'無法讀取異動。請收起後再試。')}
+  finally{if(live()&&button.isConnected){button.disabled=false;button.textContent='收起';button.setAttribute('aria-expanded','true')}}
+ }
+ function append(item){
+  const image=view==='images',article=el('article','ha-card'),summary=el('div','ha-event'),time=el('time','',dt.format(new Date(item.at)));
+  const label=el('b','ha-action',action(item));label.dataset.event=item.action;
+  summary.append(label,el('strong','ha-name',item.target),time);
+  const by=el('div','ha-by'),who=(image?'查閱人':item.action==='submit'?'送件人':'經辦人')+'　'+item.actor+(item.inferred?'（現名）':'')+(item.suffix?' · 帳號末碼 '+item.suffix:'');
+  const v=item.version?'第 '+item.version+' 次送件'+(item.sourceVersion?' · 沿用第 '+item.sourceVersion+' 次影像':''):'';
+  by.append(el('span','',who+(v?'　｜　'+v:'')));
+  if(!image&&['submit','return','approve'].includes(item.action)&&item.version){
+   const more=el('button','secondary','查看變更');more.setAttribute('aria-expanded','false');more.onclick=()=>detail(item,article,more);by.append(more);
+  }
+  article.append(summary,by);log.append(article);
+ }
+ async function load(appendPage=false){
+  if(!live())return;
+  const stamp=++ticket;
+  if(!appendPage){rows=[];next='';log.replaceChildren();scroll.scrollTop=0}
+  update();more.hidden=true;status.textContent='正在讀取紀錄…';
+  try{
+   const r=await window.starredApi('hr_admin_history125',{mode:view,lineUserId:scope,query:search,before:next});
+   if(!live()||stamp!==ticket)return;
+   if(!r.history125||!Array.isArray(r.items))throw Error('請更新 v123.5 的 line-api。');
+   if(scope&&r.items.length)subject=r.items[0].target;
+   update();rows.push(...r.items);r.items.forEach(append);next=r.next||'';
+   status.textContent=rows.length?'顯示 '+rows.length+' / '+r.total+' 筆':search?'沒有符合搜尋條件的紀錄。':'目前尚無紀錄。';
+  }catch(err){if(live()&&stamp===ticket)status.textContent=String(err.message||'讀取失敗，請重新整理。')}
+  finally{if(live()&&stamp===ticket)more.hidden=!next}
+ }
+ d.querySelectorAll('[data-mode]').forEach(x=>x.onclick=()=>{if(view!==x.dataset.mode){view=x.dataset.mode;input.value=search='';load()}});
+ find('.ha-close').onclick=close;find('.ha-clear').onclick=()=>{input.value=search='';load()};find('.ha-refresh').onclick=()=>load();
+ find('form').onsubmit=ev=>{ev.preventDefault();search=input.value.trim();load()};more.onclick=()=>load(true);
+ d.oncancel=e=>{e.preventDefault();close()};document.body.append(d);d.showModal();
+ d.watch125=setInterval(live,800);
+ await load();
+}
+window.openHrHistory125=open;window.closeHrHistory125=close;
+window.addEventListener('pagehide',close);
+})();
+
+(()=>{
+'use strict';
+const el=id=>document.getElementById(id),panel=el('hrTodoTab'),tab=el('hrTodoTabBtn');
+if(!panel||!tab)return;
+const q=id=>el('ht125-'+id),can=()=>window.StarredPageAccess112?.canWrite('leaveAdmin')===true;
+const identity=()=>can()?luAuth1233():'';
+const active=()=>panel.classList.contains('active')&&el('adminPage')?.classList.contains('active');
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cards={
+ review:['基本資料待審','初次送件與修改','可在這裡直接核准或退回，最早送件的排在前面。'],
+ returned:['退回補件','等待員工重送','天數從最近一次退回日算起。可複製提醒文字，由你自行傳達。'],
+ pending:['未填寫','尚未送出基本資料','在職或啟用中的 LINE 帳號，尚未送出基本資料。缺到職日期者不計逾期。'],
+ late:['逾期未填','到職超過 3 天','依台灣日期計算。到職當日為第 0 天，超過 3 天仍未填寫會標紅。'],
+ incomplete:['資料不齊','證件、簽名、薪資等','檢查最新送件的證件和簽名、約定工資或底薪、已簽合約與投保紀錄。未投保但已註記仍可追蹤。'],
+ due:['到期與換約','30 天內及逾期','依指定換約日分級。未指定時，依已簽合約的結束日提醒。已有續約草稿可接續填寫。'],
+ uninsured:['未投保','勞保或健保未投保','只列已明確登記未投保的人員。尚無投保資料請查看「投保待確認」。'],
+ exit:['離職待停用','LINE 帳號仍啟用','最後在職日的隔天起列入。請核對員工與 LINE 綁定，僅系統管理員可確認停用。'],
+ all:['全部待辦','','同一人有多項待辦時只列一筆。可從各分類查看對應項目。'],
+ unknown:['投保待確認','','尚未登記勞保或健保狀態。沒有合約時請先確認是否適用約聘。'],
+ unsigned:['合約待確認','','尚無已簽約紀錄，或有待簽的草稿與已出單合約。依實際聘用方式處理。'],
+ unlinked:['綁定待核對','','含同名衝突與尚未綁定 LINE 的員工檔。請先核對本人，再連結原有檔案。'],
+ submitted:['待審核'],change:['修改待審'],dueoverdue:['已逾期'],due7:['今天至 7 天'],due14:['8 至 14 天'],due30:['15 至 30 天']
+};
+const main=['review','returned','pending','late','incomplete','due','uninsured','exit'];
+const more=['all','unlinked','unsigned','unknown'],stages={review:['review','submitted','change'],due:['due','dueoverdue','due7','due14','due30']};
+const parent=k=>Object.keys(stages).find(t=>stages[t].includes(k))||k;
+const labels={submitted:'待審核',change:'修改待審',pending:'未填寫',returned:'退回補件',approved:'已核准',unlinked:'未綁定'};
+let owner='',serial=0,rows=[],key='',target='',ready=false,last=0,loading=false,listed=[],totals={},shownBefore=false;
+const has=(r,t)=>t==='all'||r.tags.includes(t);
+function message(t){q('feedback').textContent=t}
+function problem(t){q('problem').textContent=t;q('problem').hidden=!t}
+function clearFilters(){q('search').value='';q('store').value='';message('')}
+function clear(){
+ ++serial;rows=[];listed=[];ready=false;loading=false;last=0;key='';target='';totals={};shownBefore=false;
+ q('board').hidden=true;problem('');clearFilters();
+ for(const k of ['rows','cards','more','stages','store','sync','title','about'])q(k).replaceChildren();
+ panel.hidden=true;panel.classList.remove('active');tab.classList.remove('active');
+ window.paintTodo125?.(0);
+ if(el('hr123Review')?.dataset.fromTodo125)window.EmployeeAdmin123?.close();
+ window.closeHrHistory125?.();
+ el("ht125-match")?.remove();
+}
+function access(){
+ const auth=identity();
+ if(owner!==auth){clear();owner=auth}
+ if(tab.hidden===!!owner)tab.hidden=!owner;
+ if(!owner)panel.hidden=true;
+ return !!owner;
+}
+function tile(k,large=false){
+ const n=totals[k]||0,selected=(large?parent(key):key)===k;
+ const hot=n&&['late','dueoverdue','exit','due7'].includes(k);
+ return '<button type="button" data-filter="'+k+'" class="'+(hot?'ht125-hot':'')+'" aria-pressed="'+selected+'">'+
+  (large?'<span class="ht125-top"><span>'+cards[k][0]+'</span><b>'+n+'</b></span><small>'+cards[k][1]+'</small>':cards[k][0]+'<b>'+n+'</b>')+'</button>';
+}
+const formatInsurance=r=>'勞保 '+insurance(r.labor)+'　健保 '+insurance(r.health);
+const insurance=v=>v==='yes'?'已投保':v==='no'?'未投保':'待確認';
+const whenDue=r=>r.days<0?'已逾期 '+(-r.days)+' 天':r.days===0?'今天到期':'剩 '+r.days+' 天';
+const context=(r,k)=>{
+ const pill=(t,hot=false)=>'<span class="ht125-pill'+(hot?' ht125-hot':'')+'">'+esc(t)+'</span>';
+ const sub=(t,hot=false)=>t?'<small class="ht125-reason'+(hot?' ht125-hot':'')+'">'+esc(t)+'</small>':'';
+ if(k==='all')return r.tags.filter(x=>main.includes(x)||more.includes(x)).map(t=>pill(cards[t][0],['late','exit'].includes(t))).join(' ');
+ if(k==='due')return pill(whenDue(r),r.days<=7)+sub((r.dueKind==='renewal'?'換約日 ':'合約到期日 ')+r.due)+sub(r.unsignedDraft?'已有待簽合約':'');
+ if(k==='review')return pill(labels[r.status])+sub(r.submitted?r.submitted+' 送件':'')+sub(!r.active?'已離職，核准前請核對在職狀態':'',true);
+ if(k==='returned')return pill(r.returned?'等待 '+r.waitDays+' 天':'退回日期未留存',r.waitDays>3)+sub(r.returned?r.returned+' 退回':'')+sub(r.reason||'未留補件說明');
+ if(k==='exit')return pill('LINE 仍啟用',true)+sub('最後在職日 '+r.exitDate)+sub(r.confirmed?'':'請先核對綁定',true);
+ if(k==='unlinked')return pill(r.line?'同名待核對':'尚未綁定 LINE')+sub(r.employee?'已有員工檔':'請核對既有員工');
+ if(k==='unsigned')return pill(r.unsignedDraft?'已有待簽合約':'無已簽合約')+sub(r.due?'換約提醒 '+r.due:'');
+ if(k==='unknown'||k==='uninsured')return pill(formatInsurance(r),k==='uninsured')+sub(r.insuranceNote||(!r.insuranceId?'無合約紀錄':''));
+ if(k==='incomplete')return pill(labels[r.status])+sub('缺少 '+r.missing.join('、'));
+ return pill(has(r,'late')?'已到職 '+r.age+' 天':'未填寫',has(r,'late'))+sub(r.hire?'到職日 '+r.hire:'尚無到職日');
+};
+function filter(r){
+ const query=q('search').value.trim().normalize('NFKC').toLowerCase().split(/\s+/);
+ const text=[r.name,r.nick,r.company,r.store].join(' ').normalize('NFKC').toLowerCase();
+ return (!q('store').value||r.store===q('store').value)&&query.every(t=>text.includes(t));
+}
+const compare=(a,b)=>String(a||'').localeCompare(String(b||''),'zh-Hant');
+const byName=(a,b)=>compare(a.store,b.store)||compare(a.name,b.name)||compare(a.nick,b.nick);
+function actions(r,k){
+ const list=[];
+ const add=(op,label,style='')=>{if(!list.some(x=>x.op===op))list.push({op,label,style})};
+ const canDisable=r.confirmed&&window.StarredPageAccess112.canWrite('lineUser')&&r.line!==window.starredVerifiedLineUser?.lineUserId;
+ const canNew=r.line&&r.enabled&&r.active;
+ const contract=()=>{
+  if(r.insuranceId&&['unknown','uninsured'].includes(k))add('insurance','投保紀錄');
+  else if(k==='due'&&canNew)add('renew',r.unsignedDraft?'接續待簽':'開新一期');
+  else if(canNew&&has(r,'unsigned'))add('new',r.unsignedDraft?'接續待簽':'建立合約');
+  else if(r.insuranceId)add('contracts','歷次合約');
+ };
+ if(has(r,'exit')&&canDisable)add('disable','停用 LINE','ht125-danger');
+ if(['due','unsigned','unknown','uninsured'].includes(k))contract();
+ if(r.line&&has(r,'review'))add('detail',r.status==='change'?'審核修改':'直接審核');
+ if(['pending','late','returned'].includes(k))add('copy','複製提醒');
+ if(k==='incomplete'){
+  if(r.line&&r.missing.some(t=>/薪資|簽名|身分證/.test(t)))add('detail','核對資料');
+  if(has(r,'unknown')||has(r,'unsigned')||has(r,'uninsured')){
+   if(r.insuranceId&&(has(r,'unknown')||has(r,'uninsured')))add('insurance','投保紀錄');
+   if(canNew&&has(r,'unsigned'))add('new',r.unsignedDraft?'接續待簽':'建立合約');
+  }
+ }
+ if(k==='all'){
+  if(has(r,'due')&&canNew)add('renew',r.unsignedDraft?'接續待簽':'開新一期');
+  if(has(r,'unknown')||has(r,'uninsured')){if(r.insuranceId)add('insurance','投保紀錄');else contract()}
+  if(has(r,'pending')||has(r,'returned'))add('copy','複製提醒');
+ }
+ if(r.line&&!['exit','due','unknown','uninsured','unsigned'].includes(k))add('detail',k==='unlinked'?'核對連結':k==='returned'?'查看補件':'基本資料');
+ if(!r.line)add('match','核對綁定');
+ if(!list.length||k==='exit'||!r.line||['late','pending'].includes(k))add('profile','員工檔');
+ if(r.line&&!r.enabled&&window.StarredPageAccess112.can('lineUser'))add('line','核對帳號');
+ if(r.line&&['review','returned','incomplete'].includes(k))add('history','個人歷史','ht125-minor');
+ if(r.line&&['due','unknown','uninsured','unsigned'].includes(k))add('contracts','歷次合約');
+ return list.map((a,i)=>'<button type="button" data-op="'+a.op+'" class="'+(a.style||(!i?'ht125-primary':''))+'">'+a.label+'</button>').join('');
+}
+function renderRows(){
+ if(!ready)return;
+ const k=parent(key);
+ listed=rows.filter(r=>has(r,key)&&filter(r)).sort((a,b)=>{
+  if(k==='due')return a.days-b.days||byName(a,b);
+  if(k==='review')return compare(a.submitted,b.submitted)||byName(a,b);
+  if(k==='returned')return (b.waitDays??-1)-(a.waitDays??-1)||byName(a,b);
+  if(k==='pending'||k==='late')return (b.age??-1)-(a.age??-1)||byName(a,b);
+  if(k==='incomplete')return b.missing.length-a.missing.length||byName(a,b);
+  return byName(a,b);
+ });
+ q('title').textContent=cards[key][0];
+ q('about').textContent=cards[k][2];
+ const restricted=!!q('search').value||!!q('store').value;
+ message(restricted?'篩選結果共 '+listed.length+' 位':'');
+ const label='<div class="ht125-row ht125-label"><div>員工／LINE 暱稱</div><div>門市／公司</div><div>待辦內容</div><div style="text-align:right">處理</div></div>';
+ q('rows').innerHTML=listed.length?label+listed.map((r,i)=>'<article class="ht125-row" data-i="'+i+'"><div><strong>'+esc(r.name)+'</strong>'+
+   (r.nick?'<small>LINE　'+esc(r.nick)+'</small>':'')+(r.line&&!r.enabled?'<small class="ht125-hot">帳號已停用</small>':'')+'</div><div>'+esc(r.store)+'<small>'+esc(r.company)+'</small></div><div>'+
+   context(r,k)+'</div><div class="ht125-actions">'+actions(r,k)+'</div></article>').join(''):
+   '<div class="ht125-empty">'+(restricted?'沒有符合條件的人員，請調整搜尋或門市。':'此分類目前沒有待辦。')+'</div>';
+}
+function render(){
+ if(!ready)return;
+ q('cards').innerHTML=main.map(t=>tile(t,true)).join('');
+ q('more').innerHTML=more.map(t=>tile(t)).join('');
+ q('stages').innerHTML=(stages[parent(key)]||[]).map(t=>tile(t)).join('');
+ renderRows();
+}
+async function refresh(force=false){
+ if(!access()||document.hidden||(!force&&loading))return;
+ const ticket=++serial,auth=owner,full=active();
+ const live=()=>ticket===serial&&identity()===auth;
+ loading=true;
+ if(full&&!ready)q('sync').textContent='正在核對員工與合約紀錄…';
+ try{
+  const result=await window.starredApi('hr_admin_todos125',{summaryOnly:!full});
+  if(!live())return;
+  if(!result?.success||!result.hrTodos125||!Number.isSafeInteger(result.renewals)||(full&&!Array.isArray(result.rows)))throw Error('請先更新 v123.5 的 line-api 和 SQL。');
+  window.paintTodo125?.(result.renewals);last=Date.now();
+  if(!full||!active())return;
+  rows=result.rows;totals=Object.fromEntries(Object.keys(cards).map(k=>[k,rows.filter(r=>has(r,k)).length]));
+  if(totals.due!==result.renewals)throw Error('換約名單有異動，請重新整理。');
+  const store=q('store').value;
+  q('store').innerHTML='<option value="">全部門市</option>'+[...new Set(rows.map(r=>r.store))].sort(compare).map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join('');
+  q('store').value=store;if(q('store').selectedIndex===-1)q('store').selectedIndex=0;
+  if(!key)key=['review','returned','due','late','exit','pending','incomplete','all'].find(t=>totals[t])||'all';
+  ready=true;problem('');q('board').hidden=false;
+  q('sync').textContent='截至 '+result.today+'　點選人數查看名單';
+  render();
+ }catch(error){
+  if(!live())return;
+  last=Date.now();
+  if(tab)tab.title='換約提醒尚未同步，請進入人事待辦總覽重新整理。';
+  if(full&&active()){
+   ready=false;rows=[];listed=[];q('rows').replaceChildren();q('board').hidden=true;q('sync').textContent='待辦尚未同步';
+   problem(error?.message||'無法取得完整名單，請重新整理。');
+  }
+ }finally{if(ticket===serial)loading=false}
+}
+function enter(){
+ if(!access()||!window.StarredEmployee785?.canLeave())return;
+ document.querySelectorAll('#adminContent>.admin-tab-panel.active,#adminContent>.admin-tabs>button.active').forEach(n=>n.classList.remove('active'));
+ panel.hidden=false;panel.classList.add('active');tab.classList.add('active');
+ if(target){key=target;clearFilters()}else if(!shownBefore)key='';
+ shownBefore=true;target='';ready=false;q('board').hidden=true;problem('');
+ refresh(true);
+}
+function leave(){
+ if(panel.classList.contains('active')){
+  serial++;loading=false;panel.classList.remove('active');tab.classList.remove('active');panel.hidden=true;
+  ready=false;rows=[];listed=[];q('rows').replaceChildren();
+ }
+}
+function open(group){
+ if(!access())return;
+ target=Object.hasOwnProperty.call(cards,group)?group:'';
+ window.showAdminTab('hrTodo');
+}
+async function copyText(r){
+ const text=r.status==='returned'?'您好，員工基本資料有項目需要補件，請登入門市系統，點「員工基本資料」查看補件說明，修改並重新簽名送出，謝謝。':
+ '您好，請登入門市系統，點「員工基本資料」，填寫資料、上傳證件並簽名送出，謝謝。';
+ try{await navigator.clipboard.writeText(text);message('已複製提醒文字，尚未傳送。')}
+ catch{window.prompt('請複製提醒文字',text)}
+}
+function exportPending(){
+ if(!can()||!ready)return;
+ const people=rows.filter(r=>has(r,key==='late'?'late':'pending')&&filter(r)).sort(byName);
+ if(!people.length){message('目前搜尋與門市條件下沒有未填寫的人員。');return}
+ const safe=v=>{const s=String(v??'').replace(/[\u0000-\u001F\u007F]/g,' ');return /^[\s\uFEFF]*[=+@－\-＝＋＠]/.test(s)?"'"+s:s};
+ const matrix=[['門市','姓名／備註本名','LINE 暱稱','公司','到職日期','已到職天數','基本資料狀態','帳號狀態'],...people.map(p=>[p.store,p.name,p.nick,p.company,p.hire,p.age===null||p.age<0?'':p.age,has(p,'late')?'逾期未填':'未填寫',p.enabled?'已啟用':'已停用'].map(safe))];
+ const base='員工'+(key==='late'?'逾期未填':'未填寫')+'名單_'+new Date(Date.now()+28800000).toISOString().slice(0,10);
+ const x=window.XLSX;
+ if(x?.utils?.aoa_to_sheet&&x?.writeFile){
+  const wb=x.utils.book_new(),sheet=x.utils.aoa_to_sheet(matrix);
+  sheet['!cols']=[26,23,24,24,15,14,16,13].map(wch=>({wch}));sheet['!autofilter']={ref:sheet['!ref']};
+  x.utils.book_append_sheet(wb,sheet,'未填寫名單');x.writeFile(wb,base+'.xlsx');
+ }else{
+  const csv=matrix.map(cols=>cols.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8;'}));
+  const link=document.createElement('a');link.href=url;link.download=base+'.csv';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }
+ message('已依門市整理 '+people.length+' 位未填寫人員，不含證號、電話或薪資。');
+}
+function matchAccount(){
+ // Only an authorized reviewer can select a candidate. Linking is confirmed in the standard HR dialog.
+ const people=rows.filter(p=>p.line&&(!p.employee||!p.confirmed)&&!p.tags.includes('exit')&&p.status!=='approved'&&p.status!=='change');
+ if(!people.length){message('目前沒有可供核對的 LINE 帳號，請先確認員工已登入。');return}
+ const dlg=document.createElement('dialog');dlg.id='ht125-match';
+ dlg.innerHTML='<h3>核對 LINE 帳號</h3><p>選擇本人帳號後，在「核對及連結既有員工」中核對姓名與證號，再確認連結。</p><select aria-label="選擇 LINE 使用者"><option value="">請選擇本人帳號</option>'+
+  people.sort(byName).map((r,i)=>'<option value="'+i+'">'+esc(r.name+' ／ '+r.nick+' ／ '+r.store+' 　末碼 '+r.line.slice(-5))+'</option>').join('')+
+  '</select><div><button type="button" class="secondary">取消</button><button type="button" class="primary" disabled>開啟核對</button></div>';
+ const select=dlg.querySelector('select'),[cancel,next]=dlg.querySelectorAll('button'),auth=owner;
+ select.onchange=()=>next.disabled=!select.value;cancel.onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();
+ next.onclick=()=>{if(select.value&&auth===identity()){dlg.close();window.EmployeeAdmin123.reviewTodo(people[Number(select.value)].line)}};
+ document.body.appendChild(dlg);dlg.showModal();
+}
+async function run(op,r){
+ if(!r||!can())return;
+ if(op==='copy')return copyText(r);
+ if(op==='disable')return window.hrDisableLine125(r.line,r.employee,r.name);
+ if(op==='detail')return window.EmployeeAdmin123.reviewTodo(r.line,has(r,'review'));
+ if(op==='match')return matchAccount();
+ if(op==='profile')return window.EmployeeAdmin123.openLine(r.line||r.employee);
+ if(op==='history')return window.openHrHistory125(r.line,'review');
+ if(op==='line'){
+  window.showAdminTab('lineUser');
+  const search=el('lineUserSearch92');if(search){resetLineUserFilters92();search.value=r.line;filterLineUsers92()}
+  return;
+ }
+ if(['new','renew','insurance','contracts'].includes(op)){
+  const mode=op==='contracts'?'history':op;
+  return window.hrOpenContract125(r.line,mode==='insurance'?r.insuranceId:r.renewId,mode);
+ }
+}
+panel.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b||!access())return;
+ try{
+  const a=b.dataset.ht,k=b.dataset.filter;
+  if(a==='history'||a==='images')return window.openHrHistory125('',a==='images'?'images':'review');
+  if(a==='refresh')return refresh(true);
+  if(!ready)return;
+  if(k&&cards[k]){
+   key=k;clearFilters();render();
+   const list=q('list');if(list.getBoundingClientRect().top>window.innerHeight*.52||window.innerWidth<761)list.scrollIntoView({block:'start'});
+  }else if(a==='clear'){clearFilters();renderRows()}
+  else if(a==='export')exportPending();
+  else if(b.dataset.op)await run(b.dataset.op,listed[Number(b.closest('[data-i]')?.dataset.i)]);
+ }catch(err){message(err.message||'請重新整理後再試。')}
+});
+q('store').onchange=renderRows;q('search').oninput=renderRows;
+tab.addEventListener('click',e=>open(e.target.closest('.admin-attention-badge')?'due':''));
+window.openHrTodos125=open;
+window.refreshHrTodos125=()=>refresh(true);
+window.HrTodos125={access,enter,leave,clear,check:()=>{if(access()&&(!last||Date.now()-last>45000))refresh()}};
+window.addEventListener('pagehide',()=>{clear();owner=''});
+window.addEventListener('pageshow',ev=>{if(ev.persisted&&access())refresh(true)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&access()&&Date.now()-last>12000)refresh()});
+if(access())refresh();
+})();
+
 </script>
 </body>
 </html>
