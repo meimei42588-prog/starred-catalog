@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- v123.7 | 員工基本資料自動判定完成，搭配本包 line-api，沿用 v123.5 資料表。 -->
 <!-- v123.6 | 揀貨分類表分辨多款、多色及尺寸，沿用 v123.5 的 line-api 與資料表。 -->
 <!-- v123.5 | 人事待辦總覽與約聘提醒。先更新 02 SQL 及 line-api。 -->
 <!-- Frontend v122.15: order synchronization paired with line-api v122.15. No schema change. -->
@@ -5078,7 +5079,7 @@ button.danger{border:1px solid #e6c0bc;background:#fff4f2}
         <div id="lineUserFilters92" class="lu92-toolbar" hidden>
           <label class="lu92-search-label" for="lineUserSearch92"><span>搜尋</span><input id="lineUserSearch92" type="search" placeholder="LINE 名稱／本名／ID" aria-label="搜尋 LINE 名稱、本名或 ID" autocomplete="off" oninput="filterLineUsers92(event)" oncompositionend="filterLineUsers92(event)"></label>
           <label class="lu92-status-label" for="lineUserStatus92"><span>帳號</span><select id="lineUserStatus92" aria-label="帳號狀態" onchange="filterLineUsers92()"><option value="">全部帳號</option><option value="enabled">已啟用</option><option value="disabled">已停用</option></select></label>
-          <label class="lu92-status-label lu1233-filter" for="lineProfileFilter1233"><span>基本資料</span><select id="lineProfileFilter1233" aria-label="基本資料填寫狀態" onchange="filterLineUsers92()" disabled><option value="">全部填寫狀態</option><option value="review">全部待審</option><option value="pending">未填寫</option><option value="submitted">待審核</option><option value="approved">已核准</option><option value="change">修改待審</option><option value="returned">退回補件</option></select></label>
+          <label class="lu92-status-label lu1233-filter" for="lineProfileFilter1233"><span>基本資料</span><select id="lineProfileFilter1233" aria-label="基本資料填寫狀態" onchange="filterLineUsers92()" disabled><option value="">全部填寫狀態</option><option value="review">全部待審</option><option value="pending">未填寫</option><option value="complete">填寫完成</option><option value="submitted">待審核</option><option value="approved">已核准</option><option value="change">修改待審</option><option value="returned">退回補件</option></select></label>
           <div class="lu1233-buttons"><button type="button" class="secondary" onclick="resetLineUserFilters92()">清除篩選</button><button type="button" class="secondary" id="lineReload1233" onclick="refreshLineProfiles1233()">重新整理</button></div>
           <label class="lu92-id-option"><input id="lineUserShowId92" type="checkbox" onchange="filterLineUsers92()">顯示 LINE ID</label>
           <span id="lineUserFilterCount92" role="status" aria-live="polite"></span>
@@ -5606,7 +5607,7 @@ function luStatusButton1234(row,key){
 }
 
 // Separate from the general LINE cache used by orders and sales. Never persist review status.
-const luLabels1233=Object.freeze({pending:'未填寫',submitted:'待審核',approved:'已核准',change:'修改待審',returned:'退回補件'});
+const luLabels1233=Object.freeze({pending:'未填寫',complete:'填寫完成',submitted:'待審核',approved:'已核准',change:'修改待審',returned:'退回補件'});
 const luDirectory1233={owner:'',run:0,mode:'idle',statuses:new Map()};
 function luAuth1233(){
  const token=currentUser?.adminSessionToken;
@@ -5685,7 +5686,7 @@ function filterLineUsers92(event){
  const query=String($('lineUserSearch92')?.value||'').trim().normalize('NFKC').toLocaleLowerCase('zh-Hant');
  const tokens=query.split(/\s+/).filter(Boolean),status=String($('lineUserStatus92')?.value||'');
  const review=String($('lineProfileFilter1233')?.value||'');
- const counts={pending:0,submitted:0,approved:0,change:0,returned:0,unknown:0,review:0};
+ const counts={pending:0,complete:0,submitted:0,approved:0,change:0,returned:0,unknown:0,review:0};
  let total=0;
  const showId=!!$('lineUserShowId92')?.checked;
  list.classList.toggle('lu92-show-id',showId);
@@ -19302,7 +19303,7 @@ renderEmployees=function(){
   var box=e('leave66EmployeeList');if(!box)return;var rows=leave67FilteredProfiles();
   if(!rows.length){box.innerHTML='<div class="leave66-empty">目前沒有符合條件的員工資料。</div>';state.selectedEmployeeId='';leave67RenderEmployeeWorkspace();return}
   if(!rows.some(function(p){return String(p.lineUserId)===String(state.selectedEmployeeId)}))state.selectedEmployeeId=String(rows[0].lineUserId);
-  box.innerHTML=rows.map(function(p){var annual=p.balances&&p.balances.annual||{},active=String(p.lineUserId)===String(state.selectedEmployeeId);return '<button type="button" class="leave67-employee-nav '+(active?'active':'')+'" onclick="leave67SelectEmployee(\''+js(p.lineUserId)+'\')"><span class="leave66-avatar">'+esc(initial(p.employeeName))+'</span><span class="leave67-employee-nav-copy"><span class="leave67-employee-nav-name">'+esc(p.employeeName||'未命名員工')+'</span><span>'+esc(p.company||'未填公司')+'・'+(p.isActive===false?'已離職':'在職')+'</span></span><span class="leave67-employee-nav-balance '+balanceClass(annual.remaining,annual.expiringSoon)+'">'+(p.hrStatus&&p.hrStatus!=='approved'?hrChip123(p):(p.annualLeaveEnabled===false?'不自動計算':('特休 '+esc(numberText(annual.remaining==null?0:annual.remaining)))))+'</span></button>'}).join('');
+  box.innerHTML=rows.map(function(p){var annual=p.balances&&p.balances.annual||{},active=String(p.lineUserId)===String(state.selectedEmployeeId);return '<button type="button" class="leave67-employee-nav '+(active?'active':'')+'" onclick="leave67SelectEmployee(\''+js(p.lineUserId)+'\')"><span class="leave66-avatar">'+esc(initial(p.employeeName))+'</span><span class="leave67-employee-nav-copy"><span class="leave67-employee-nav-name">'+esc(p.employeeName||'未命名員工')+'</span><span>'+esc(p.company||'未填公司')+'・'+(p.isActive===false?'已離職':'在職')+'</span></span><span class="leave67-employee-nav-balance '+balanceClass(annual.remaining,annual.expiringSoon)+'">'+(p.hrStatus&&p.hrStatus!=='approved'?hrChip123(p):(hrState127(p)==='complete'?hrChip123(p)+' ':'')+(p.annualLeaveEnabled===false?'不自動計算':('特休 '+esc(numberText(annual.remaining==null?0:annual.remaining)))))+'</span></button>'}).join('');
   leave67RenderEmployeeWorkspace();
 };
 window.leave66RenderEmployees=renderEmployees;
@@ -19446,7 +19447,7 @@ function leave68EmployeeSectionHtml(mode){
     '<aside class="leave68-employee-sidebar">'+
       '<div class="leave68-sidebar-title"><span>'+(active?'在職清單':'離職清單')+'</span><b id="leave68'+prefix+'Count">0 人</b></div>'+ 
       '<div class="leave68-employee-tools">'+
-        (active?'<label>基本資料<select id="hr123Filter" onchange="leave75ResetEmployeePage(\'active\')"><option value="">全部狀態</option><option value="pending">待填寫</option><option value="submitted">全部待審</option><option value="change">修改待審</option><option value="returned">待補件</option><option value="approved">已核准</option><option value="conflict">待核對</option></select></label>':'')+
+        (active?'<label>基本資料<select id="hr123Filter" onchange="leave75ResetEmployeePage(\'active\')"><option value="">全部狀態</option><option value="pending">待填寫</option><option value="complete">填寫完成</option><option value="submitted">全部待審</option><option value="change">修改待審</option><option value="returned">待補件</option><option value="approved">已核准</option><option value="conflict">待核對</option></select></label>':'')+
         '<label>搜尋<input id="leave68'+prefix+'Search" type="search" placeholder="姓名、公司、電話、身分證" oninput="leave75ResetEmployeePage(\''+mode+'\')"></label>'+ 
         '<label>公司<select id="leave68'+prefix+'Company" onchange="leave75ResetEmployeePage(\''+mode+'\')"><option value="">全部公司</option></select></label>'+ 
       '</div>'+ 
@@ -19564,7 +19565,7 @@ function leave68CompanyValues(){return Array.from(new Set(state.profiles.map(fun
 function leave68FillCompanySelect(id){var select=e(id);if(!select)return;var old=select.value,values=leave68CompanyValues();select.innerHTML='<option value="">全部公司</option><option value="__EMPTY__">未填公司</option>'+values.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>'}).join('');if(old==='__EMPTY__'||values.includes(old))select.value=old}
 function leave68PopulateCompanyFilters(){leave68FillCompanySelect('leave68ActiveCompany');leave68FillCompanySelect('leave68FormerCompany')}
 function leave68ModeParts(mode){var active=mode!=='former',prefix=active?'Active':'Former';return {mode:active?'active':'former',active:active,prefix:prefix,list:e('leave68'+prefix+'List'),workspace:e('leave68'+prefix+'Workspace'),search:e('leave68'+prefix+'Search'),company:e('leave68'+prefix+'Company'),count:e('leave68'+prefix+'Count')}}
-function leave68FilteredProfiles(mode){var part=leave68ModeParts(mode),q=String(part.search&&part.search.value||'').trim().toLowerCase(),company=String(part.company&&part.company.value||'');return state.profiles.filter(function(p){var status=part.active?p.isActive!==false:p.isActive===false;if(!status)return false;const hrFilter=part.active?e('hr123Filter')?.value:'';if(hrFilter&&(hrFilter==='conflict'?p.hrMatch!=='conflict':hrFilter==='change'?!(p.hrHasApproved&&p.hrStatus==='submitted'):p.hrStatus!==hrFilter))return false;var matchesCompany=!company||(company==='__EMPTY__'?!String(p.company||'').trim():String(p.company||'')===company);var text=[p.hrName,p.hrDisplay,p.employeeName,p.company,p.birthDate,p.baseSalary,p.nationalId,p.phone,p.address,p.bankName,p.bankCode,p.bankBranch,p.bankAccountName,p.bankAccountNumber].join(' ').toLowerCase();return matchesCompany&&(!q||text.includes(q))}).sort(function(a,b){return String(a.employeeName||'').localeCompare(String(b.employeeName||''),'zh-Hant')})}
+function leave68FilteredProfiles(mode){var part=leave68ModeParts(mode),q=String(part.search&&part.search.value||'').trim().toLowerCase(),company=String(part.company&&part.company.value||'');return state.profiles.filter(function(p){var status=part.active?p.isActive!==false:p.isActive===false;if(!status)return false;const hrFilter=part.active?e('hr123Filter')?.value:'';if(!hrFilter127(p,hrFilter))return false;var matchesCompany=!company||(company==='__EMPTY__'?!String(p.company||'').trim():String(p.company||'')===company);var text=[p.hrName,p.hrDisplay,p.employeeName,p.company,p.birthDate,p.baseSalary,p.nationalId,p.phone,p.address,p.bankName,p.bankCode,p.bankBranch,p.bankAccountName,p.bankAccountNumber].join(' ').toLowerCase();return matchesCompany&&(!q||text.includes(q))}).sort(function(a,b){return String(a.employeeName||'').localeCompare(String(b.employeeName||''),'zh-Hant')})}
 function leave68SelectedId(mode){return mode==='former'?String(state.selectedFormerEmployeeId||''):String(state.selectedActiveEmployeeId||'')}
 function leave68SetSelectedId(mode,id,forceGlobal){id=String(id||'');if(mode==='former')state.selectedFormerEmployeeId=id;else state.selectedActiveEmployeeId=id;if(forceGlobal||state.view===(mode==='former'?'former':'employees'))state.selectedEmployeeId=id}
 var leave75EmployeePageSize=15;
@@ -19630,7 +19631,24 @@ window.leave74SyncCompanyChangeField=function(){var company=e('leave66Company'),
 function leave68EmploymentPeriods(p){var old=Array.isArray(p&&p.employmentHistory)?p.employmentHistory.slice():[];old=old.map(function(x){return {hireDate:String(x.hireDate||''),exitDate:String(x.exitDate||''),company:String(x.company||''),dailyHours:n(x.dailyHours)||8,current:false}}).filter(function(x){return x.hireDate});old.push({hireDate:String(p.hireDate||''),exitDate:String(p.exitDate||''),company:String(p.company||''),dailyHours:n(p.dailyHours)||8,current:true});return old.sort(function(a,b){return String(b.hireDate).localeCompare(String(a.hireDate))})}
 function leave68EmploymentHistoryHtml(p){var periods=leave68EmploymentPeriods(p);return '<section class="leave68-employment-history"><div class="leave68-block-title"><h3>到／離職紀錄</h3><span>共 '+String(periods.length)+' 段</span></div><div class="leave68-employment-list">'+periods.map(function(x){return '<div class="leave68-employment-row"><span class="leave68-employment-status">'+(x.current?'目前／最近':'歷史')+'</span><div><b>'+esc(x.company||'未填公司')+'</b><span>'+esc(roc(x.hireDate))+' ～ '+esc(x.exitDate?roc(x.exitDate):'在職中')+'</span></div><span>每日 '+esc(numberText(x.dailyHours))+' 小時</span></div>'}).join('')+'</div></section>'}
 // v123. Keep personnel selection within the existing leave workspace.
-const hrState123={pending:'待填寫',submitted:'初次待審',returned:'退回補件',approved:'已核准'};
+// 完成建檔不會代替本人的簽名、送件或人事核准。
+function hrState127(p){
+ if(p.profileComplete127===true&&!p.hrHasApproved&&!p.hrPendingProfile&&p.hrMatch!=='conflict'&&
+    (!p.hrStatus||p.hrStatus==='pending'))return 'complete';
+ return p.hrStatus||'';
+}
+function hrFilter127(p,key){
+ if(!key)return true;
+ if(key==='conflict')return p.hrMatch==='conflict';
+ if(key==='change')return !!p.hrHasApproved&&p.hrStatus==='submitted';
+ return hrState127(p)===key;
+}
+function hrHint127(p){
+ if(hrState127(p)==='complete')return '員工檔已填齊，免重填。';
+ if(p.hrStatus!=='pending'||p.hrMatch==='conflict'||!Array.isArray(p.profileMissing127)||!p.profileMissing127.length)return '';
+ return '尚缺'+p.profileMissing127.join('、')+'。可由人事編輯資料補齊。';
+}
+const hrState123={pending:'待填寫',complete:'填寫完成',submitted:'初次待審',returned:'退回補件',approved:'已核准'};
 function hrLabel123(status,hasApproved){
  if(hasApproved&&status==='submitted')return '修改待審';
  if(hasApproved&&status==='returned')return '修改待補件';
@@ -19638,13 +19656,14 @@ function hrLabel123(status,hasApproved){
 }
 const hrMatch123={id:'以 LINE 帳號連結',name:'備註本名相符',form:'送件姓名相符，請核對本人',display:'LINE 名稱相符，請核對本人',pending:'尚未建檔',conflict:'同名或身分待核對',manual:'已人工連結',unlinked:'已解除連結',approved:'已正式建檔'};
 function hrChip123(p){
- const label=p.hrMatch==='conflict'?'待核對':hrLabel123(p.hrStatus,p.hrHasApproved);
- return !label?'':'<span class="hr123-chip '+(p.hrStatus==='submitted'?'review':p.hrStatus==='approved'?'ok':'')+'">'+esc(label)+'</span>';
+ const label=p.hrMatch==='conflict'?'待核對':hrLabel123(hrState127(p),p.hrHasApproved);
+ return !label?'':'<span class="hr123-chip '+(p.hrStatus==='submitted'?'review':hrState127(p)==='complete'||p.hrStatus==='approved'?'ok':'')+'">'+esc(label)+'</span>';
 }
 function hrPanel123(p){
- if(!p.hrLineId)return '';
+ const hint=hrHint127(p);
+ if(!p.hrLineId)return hrState127(p)==='complete'?'<section class="hr123-panel"><div class="hr123-title"><b>員工基本資料</b>'+hrChip123(p)+'</div><span class="hr123-note">尚未綁定 LINE</span></section>':'';
  const action=p.hrStatus==='submitted'?(p.hrHasApproved?'審核修改':'審核資料'):'查看基本資料';
- return '<section class="hr123-panel"><div><div class="hr123-title"><b>員工基本資料</b>'+hrChip123(p)+'</div><div class="hr123-note">LINE　'+esc(p.hrDisplay||'未填暱稱')+' · '+esc(hrMatch123[p.hrMatch]||'待填寫')+(p.hrEnabled?'':' · 已停用')+'</div></div><button type="button" class="secondary" data-hr-review="'+esc(p.hrLineId)+'">'+action+'</button></section>';
+ return '<section class="hr123-panel"><div><div class="hr123-title"><b>員工基本資料</b>'+hrChip123(p)+'</div><div class="hr123-note">LINE　'+esc(p.hrDisplay||'未填暱稱')+' · '+esc(hrMatch123[p.hrMatch]||'待核對')+(p.hrEnabled?'':' · 已停用')+'</div>'+(hint?'<div class="hr123-note">'+esc(hint)+'</div>':'')+'</div><button type="button" class="secondary" data-hr-review="'+esc(p.hrLineId)+'">'+action+'</button></section>';
 }
 function hrPendingPerson123(p){
  return '<section class="leave68-person-hero"><div><h3>'+esc(p.employeeName)+'</h3><p>待建檔人員</p></div></section>'+hrPanel123(p)+'<p class="hr123-note">已列入員工名單。可在「查看基本資料」核對既有員工或先建檔，待本人填寫後審核。建檔前不計算年資與特休。</p>'+contractPerson123(p);
@@ -19715,7 +19734,7 @@ function hrAfterLoad123(){
  if(e('hr123Filter')){
   for(const opt of e('hr123Filter').options){
    const label=opt.dataset.label||(opt.dataset.label=opt.textContent);
-   const total=state.profiles.filter(p=>p.isActive!==false&&(!opt.value||(opt.value==='conflict'?p.hrMatch==='conflict':opt.value==='change'?p.hrHasApproved&&p.hrStatus==='submitted':p.hrStatus===opt.value))).length;
+   const total=state.profiles.filter(p=>p.isActive!==false&&hrFilter127(p,opt.value)).length;
    opt.textContent=label+'（'+total+'）';
   }
  }
@@ -19816,21 +19835,24 @@ async function hrReview123(id,direct=false,waiting125=false){
   }
   const photos=compare?['front','back'].filter(k=>r.changedPhotos.includes(k)):[];
   const comparison=fields?hrReviewFields123(person,r,compare,photos):{html:'',overwrites:[]};
+  const file127={hrStatus:r.status,hrMatch:r.match,hrHasApproved:r.hasApproved,profileComplete127:r.profileComplete127,profileMissing127:r.profileMissing127};
+  const fileStatus127=hrState127(file127);
+  const noForm127=fileStatus127==='complete'?'人事已填齊基本資料，無須本人重填。尚無本人送出的證件及簽名。':hrHint127(file127)||'本人尚未送出基本資料。';
   const submitted=r.status==='submitted';
   const reviewHint=submitted?'「儲存審核欄」只會保存職務、部門與工資，送件仍待審。':'審核欄僅供後台人員使用。';
-  const syncHint=compare?'核准後僅更新變更的欄位，標示「同步員工檔」的項目會一併更新。':r.hasApproved?'':'首次核准只補入員工檔空白資料。';
+  const syncHint=fileStatus127==='complete'?'':compare?'核准後僅更新變更的欄位，標示「同步員工檔」的項目會一併更新。':r.hasApproved?'':'首次核准只補入員工檔空白資料。';
   const photoButtons=['front','back','signature'].map((key,i)=>{
     const label=['身分證正面','身分證反面','本人簽名'][i],highlight=compare&&photos.includes(key);
     const hint=compare&&key!=='signature'?(highlight?' · 已更換':' · 沿用'):'';
     const previous=highlight?'<button type="button" class="secondary" data-previous-side="'+key+'">'+(key==='front'?'原正面':'原反面')+'</button>':'';
     return '<button type="button" class="secondary'+(highlight?' hr123-replaced':'')+'" data-side="'+key+'">'+label+hint+'</button>'+previous;
   }).join('');
-  main.innerHTML='<div class="hr123-title"><b>'+esc(hrLabel123(r.status,r.hasApproved))+'</b><span>'+esc(hrMatch123[r.match])+'</span></div><p class="hr123-note">LINE　'+esc(person.hrDisplay)+'　·　備註本名　'+esc(person.hrName||'未填寫')+'</p>'+
+  main.innerHTML='<div class="hr123-title"><b>'+esc(hrLabel123(fileStatus127,r.hasApproved))+'</b><span>'+esc(hrMatch123[r.match])+'</span></div><p class="hr123-note">LINE　'+esc(person.hrDisplay)+'　·　備註本名　'+esc(person.hrName||'未填寫')+'</p>'+
    (form?comparison.html+
    '<details><summary>其他應記載事項及簽名版本</summary><p>'+esc(form.terms)+'</p><small>表單 '+esc(form.terms_version)+'</small></details>'+
    '<h3>證件與簽名</h3><p class="hr123-note">限薪資作業查閱原圖。每次查閱均會留下紀錄。</p><div class="hr123-actions">'+
    photoButtons+
-   '<button class="secondary" type="button" data-side="">收起影像</button></div><div id="hr123Image"></div>':'<p class="hr123-note">本人尚未送出基本資料。</p>')+
+   '<button class="secondary" type="button" data-side="">收起影像</button></div><div id="hr123Image"></div>':'<p class="hr123-note">'+esc(noForm127)+'</p>')+
    (canLink?'<details '+(r.match==='conflict'?'open':'')+'><summary>核對及連結既有員工</summary><p class="hr123-note">請先核對姓名和證號，勿僅憑暱稱判斷。變更連結時會清空本頁審核欄，原員工檔與休假紀錄仍保留。</p><div class="hr123-inline"><select aria-label="選擇既有員工" name="employeeId"><option value="">不連結既有檔案</option>'+choices+'</select>'+btn('link','確認連結')+'</div></details>':'')+
    (!r.hasApproved&&!r.employeeId?'<details><summary>另建正式員工檔</summary><p class="hr123-note">僅供確定沒有舊檔的人員使用，建立後可編輯個資。到職日留空，特休預設關閉。</p><div class="hr123-inline">'+input('name','本人姓名',fields?.name||person.hrName||'')+btn('create','確認建檔')+'</div></details>':'')+
    '<h3>人事審核</h3><div class="hr123-inputs">'+input('title','任職職務',r.title)+input('department','所屬部門',r.department)+input('wage','約定工資',r.wage,100,'例　時薪 200 元')+'</div><p class="hr123-note">'+reviewHint+syncHint+'約定工資不會自動更動底薪。</p>'+
@@ -19909,7 +19931,7 @@ function leave68RenderEmployeeView(mode){
   var start=(page-1)*leave75EmployeePageSize,pageRows=rows.slice(start,start+leave75EmployeePageSize),selected=leave68SelectedId(mode);
   if(!pageRows.some(function(p){return String(p.lineUserId)===selected}))selected=pageRows.length?String(pageRows[0].lineUserId):'';
   if(selected)leave68SetSelectedId(mode,selected,false);else if(state.view===(mode==='former'?'former':'employees'))state.selectedEmployeeId='';
-  part.list.innerHTML=pageRows.map(function(p){var annual=p.balances&&p.balances.annual||{},isSelected=String(p.lineUserId)===selected;return '<button type="button" class="leave68-employee-row '+(isSelected?'active':'')+'" onclick="leave68SelectEmployee(\''+mode+'\',\''+js(p.lineUserId)+'\')"><span class="leave74-list-identity">'+leave74CompanyTagHtml(p.company)+'<span class="leave68-list-name">'+esc(p.employeeName||'未命名員工')+'</span></span><span class="leave68-list-balance '+balanceClass(annual.remaining,annual.expiringSoon)+'">'+(p.hrStatus&&p.hrStatus!=='approved'?hrChip123(p):(p.annualLeaveEnabled===false?'不自動計算':('特休 '+esc(numberText(annual.remaining==null?0:annual.remaining)))))+'</span></button>'}).join('');
+  part.list.innerHTML=pageRows.map(function(p){var annual=p.balances&&p.balances.annual||{},isSelected=String(p.lineUserId)===selected;return '<button type="button" class="leave68-employee-row '+(isSelected?'active':'')+'" onclick="leave68SelectEmployee(\''+mode+'\',\''+js(p.lineUserId)+'\')"><span class="leave74-list-identity">'+leave74CompanyTagHtml(p.company)+'<span class="leave68-list-name">'+esc(p.employeeName||'未命名員工')+'</span></span><span class="leave68-list-balance '+balanceClass(annual.remaining,annual.expiringSoon)+'">'+(p.hrStatus&&p.hrStatus!=='approved'?hrChip123(p):(hrState127(p)==='complete'?hrChip123(p)+' ':'')+(p.annualLeaveEnabled===false?'不自動計算':('特休 '+esc(numberText(annual.remaining==null?0:annual.remaining)))))+'</span></button>'}).join('');
   if(pagination)pagination.innerHTML=leave75EmployeePaginationHtml(mode,total,page);
   part.workspace.innerHTML=leave68PersonContent(profileById(selected));
 }
@@ -20015,7 +20037,19 @@ saveEmployee=async function(){
     var returnView788=leave785Edit?.returnView;leave785Lock(false);leave785Accept();closeModal('leave66EmployeeModal');state.loaded=false;
     await hrExitPrompt125(oldProfile,saved,result,offSession125);
     if(!offSession125||offSession125!==hrIdentity123())return;
-    await load(true);if(returnView788!=='personnel')showView(saved&&saved.isActive===false?'former':'employees');if(e('leave66PersonModal')&&e('leave66PersonModal').classList.contains('show'))renderPerson()
+    await load(true);
+    // A finished file can leave the current filter. Keep the saved person visible.
+    const updated127=saved?.lineUserId&&profileById(saved.lineUserId),filter127=e('hr123Filter');
+    if(updated127&&updated127.isActive!==false&&filter127&&['pending','complete'].includes(filter127.value)&&!hrFilter127(updated127,filter127.value)){
+     filter127.value='';
+     const index127=leave68FilteredProfiles('active').findIndex(p=>p.lineUserId===saved.lineUserId);
+     if(index127>=0){
+      leave75EmployeePages.active=Math.floor(index127/leave75EmployeePageSize)+1;
+      leave68SetSelectedId('active',saved.lineUserId,true);
+     }
+     leave68RenderEmployeeView('active');
+    }
+    if(returnView788!=='personnel')showView(saved&&saved.isActive===false?'former':'employees');if(e('leave66PersonModal')&&e('leave66PersonModal').classList.contains('show'))renderPerson()
   }catch(error){leave785Error('員工資料未確認儲存成功：'+String(error&&error.message||error)+'\n已保留畫面內容，請核對後再儲存。')}
   finally{leave785Lock(false);btn.disabled=false;btn.textContent=old;leave785UpdateIndicator()}
 };window.leave66SaveEmployee=saveEmployee;
@@ -20144,7 +20178,7 @@ function leave76NameCompare(a,b){
 leave68FilteredProfiles=function(mode){
   var part=leave68ModeParts(mode),q=String(part.search&&part.search.value||'').trim().toLowerCase(),company=String(part.company&&part.company.value||'');
   return state.profiles.filter(function(p){
-    var status=part.active?p.isActive!==false:p.isActive===false;if(!status)return false;const hrFilter=part.active?e('hr123Filter')?.value:'';if(hrFilter&&(hrFilter==='conflict'?p.hrMatch!=='conflict':hrFilter==='change'?!(p.hrHasApproved&&p.hrStatus==='submitted'):p.hrStatus!==hrFilter))return false;
+    var status=part.active?p.isActive!==false:p.isActive===false;if(!status)return false;const hrFilter=part.active?e('hr123Filter')?.value:'';if(!hrFilter127(p,hrFilter))return false;
     var matchesCompany=!company||(company==='__EMPTY__'?!String(p.company||'').trim():String(p.company||'')===company);
     var text=[p.hrName,p.hrDisplay,p.employeeName,p.company,p.birthDate,p.baseSalary,p.nationalId,p.phone,p.address,p.bankName,p.bankCode,p.bankBranch,p.bankAccountName,p.bankAccountNumber].join(' ').toLowerCase();
     return matchesCompany&&(!q||text.includes(q))
@@ -23901,6 +23935,7 @@ window.StarredOvernight88={build:BUILD,uiBuild:'20261202-posting-month-ui-v1171'
 #lineUserTab .lu1233-person{display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;white-space:nowrap;flex:0 0 auto}
 #lineUserTab [data-lu1233-status]{display:inline-flex;justify-content:center;align-items:center;min-width:72px;padding:4px 7px;border-radius:7px;background:#edf1f4;color:#516779;white-space:nowrap;font-size:14px!important;line-height:1.45;font-weight:500!important}
 #lineUserTab [data-lu1233-status="submitted"]{background:#fff0d9;color:#854c0a}
+#lineUserTab [data-lu1233-status="complete"]{background:#e1f3f0;color:#186258}
 #lineUserTab [data-lu1233-status="approved"]{background:#e5f3ed;color:#246449}
 #lineUserTab [data-lu1233-status="change"]{background:#e7eefb;color:#285693}
 #lineUserTab [data-lu1233-status="returned"]{background:#ffebe8;color:#a1362b}
@@ -26500,7 +26535,9 @@ async function refreshLineProfiles1233(openQueue=false,background=false){
   else if(r.profileStatusUnavailable1233)d.mode='error';
   else{
    for(const u of r.lineUsers){
-    if(u.line_user_id&&Object.prototype.hasOwnProperty.call(luLabels1233,u.profile_status1233))d.statuses.set(String(u.line_user_id),u.profile_status1233);
+    // 僅將尚無申請且員工檔已填齊的帳號改列完成。原送件、補件與核准狀態優先。
+    const key=u.profile_status1233==='pending'&&u.profileComplete127===true?'complete':u.profile_status1233;
+    if(u.line_user_id&&Object.prototype.hasOwnProperty.call(luLabels1233,key))d.statuses.set(String(u.line_user_id),key);
    }
    d.mode='ready';
   }
@@ -28691,7 +28728,7 @@ function submitText(s){return s.intent==='approved'?'送出修改申請':s.inten
 function markup(s){
  const heading=s.intent==='approved'?'申請修改員工資料':s.intent==='returned'?'補正員工資料':'員工基本資料填寫';
  return '<div class="epf-shell"><header class="epf-lead"><div class="epf-editorHeading"><h1>'+heading+'</h1>'+
-  (s.original?'<button id="epf123-exit" type="button" class="secondary">取消編輯</button>':'')+'</div>'+
+  ((s.original||s.optional127)?'<button id="epf123-exit" type="button" class="secondary">取消編輯</button>':'')+'</div>'+
   '<p class="epf-muted">'+(s.original?'已帶入上次送件內容。請核對資料及證件，重新簽名後送出。':'請備妥身分證正反面，依證件填寫。除標示選填的欄位外，其餘皆須填寫。')+'</p></header>'+
   '<p id="epf123-review" class="epf-notice" hidden></p>'+
   '<form id="epf123-form" autocomplete="off" novalidate><fieldset id="epf123-fields">'+
@@ -28981,12 +29018,24 @@ function checkStatus(status){
  if(!status?.success||status.profileBuild1232!==true)throw new Error('員工資料服務尚未更新，請聯絡管理員確認 v123.2 版本。');
  if(!['pending','submitted','approved','returned'].includes(status.status)||!Number.isSafeInteger(status.version)||!dayOK(status.today))throw new Error('無法確認員工資料狀態，請重新載入。');
 }
-function display(s,status){
+// 人事建檔完整只改前台顯示。沒有本人表單時，不載入舊資料，也不能沿用證件。
+function viewStatus127(r){
+ return r?.status==='pending'&&r.profileBuild1232===true&&r.profileComplete127===true&&
+  r.hasForm===false&&!r.hasApproved?'complete':r?.status;
+}
+function display(s,status,fill127=false){
  checkStatus(status);
  destroyContent(s);s.stage=status.status;s.version=status.version;
  const edit=()=>loadExisting(s),hasApproved=status.hasApproved===true;
  const reason=String(status.returnNote||'請重新核對資料與證件後送出。');
- if(status.status==='approved'){
+ const visible=viewStatus127(status);
+ if(visible==='complete'&&!fill127){
+  s.stage='complete';
+  summary('填寫完成','人事已建好您的基本資料，您不需重填。若需本人送件，可另填完整表單、上傳證件並簽名，送出後由人事審核。','另填完整資料',()=>{
+   // 重新確認目前帳號及最新送件狀態，再開啟空白表單。
+   if(live(s)&&s.stage==='complete')open(false,true);
+  });
+ }else if(status.status==='approved'){
   summary('員工資料已核准','此 LINE 帳號已綁定一份員工基本資料。若需更正，請提出修改申請，經人事審核後才會更新。','申請修改',edit);
  }else if(status.status==='returned'){
   summary(hasApproved?'修改申請待補件':'員工資料待補件','補件說明　'+reason+(hasApproved?'\n原核准資料仍生效。':''),'繼續補件',edit);
@@ -28997,7 +29046,7 @@ function display(s,status){
   build(s,status);
  }
  // Navigation needs only the status. Never dispatch personal fields or the return note.
- window.dispatchEvent(new CustomEvent('hr-profile-updated',{detail:{status:status.status}}));
+ window.dispatchEvent(new CustomEvent('hr-profile-updated',{detail:{status:visible}}));
 }
 async function loadExisting(s){
  if(!live(s)||!['approved','returned'].includes(s.stage))return;
@@ -29064,18 +29113,23 @@ async function send(s,event){
 function build(s,status){
  s.stage='form';s.intent=status.status;s.version=status.version;s.today=status.today;
  s.original=s.intent==='pending'?null:status.fields;
+ s.optional127=viewStatus127(status)==='complete';
  page().innerHTML=markup(s);
- const n=String(status.name||'').trim();
+ const n=s.optional127?'':String(status.name||'').trim();
  el('name').value=/^(待填寫|待填|待補|未填寫|代填寫)$/.test(n)?'':n;
  el('hireDate').value=s.today;el('origin').value='台灣';
  if(s.original){
   for(const key of Object.keys(fields))el(key).value=key==='birthDate'?birthROC(s.original[key]):String(s.original[key]??'');
   el('sameAddress').checked=s.original.sameAddress;syncAddress();
+  note(el('review'),'送出後會交由人事審核。核准前仍使用原資料。');
+ }else if(s.optional127){
+  note(el('review'),'人事已有您的基本資料。這是本人首次送件，請核對實際到職日，填妥後由人事審核。取消編輯不會變更原有資料。');
+ }
+ if(s.original||s.optional127){
   el('exit').onclick=()=>{
    if(!live(s)||s.busy||dirty()&&!confirm('取消編輯會清除本次修改，確定取消？'))return;
    reset();open();window.scrollTo(0,0);
   };
-  note(el('review'),'送出後會交由人事審核。核准前仍使用原資料。');
  }
  if(status.status==='returned'){
   el('review').classList.add('epf-problem');
@@ -29105,7 +29159,7 @@ function build(s,status){
  }
  el('sign').onclick=()=>openBoard(s);
 }
-async function open(resume125=false){
+async function open(resume125=false,fill127=false){
  const root=page(),owner=identity();
  if(!root)return;
  if(live(state)&&(state.stage==='loading'||dirty()))return;
@@ -29116,7 +29170,7 @@ async function open(resume125=false){
  try{
   const status=await window.starredApi('hr_self_status',{expectedOwner:s.owner});
   if(!live(s))return;
-  display(s,status);
+  display(s,status,fill127);
   if(resume125===true&&status.status==='returned'&&live(s))await loadExisting(s);
  }catch(error){
   if(!live(s))return;
@@ -29128,7 +29182,7 @@ window.addEventListener('pagehide',reset);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state)live(state)});
 window.addEventListener('focus',()=>{if(state)live(state)});
 window.addEventListener('pageshow',e=>{if(e.persisted&&page()?.classList.contains('active'))open()});
-window.EmployeeForm123=Object.freeze({open,reset,dirty});
+window.EmployeeForm123=Object.freeze({open,reset,dirty,viewStatus127});
 })();
 </script>
 
@@ -29269,7 +29323,8 @@ window.EmployeeForm123=Object.freeze({open,reset,dirty});
  function update(s){
   const title=s==='returned'?'基本資料補件':s==='submitted'?'基本資料進度':'員工基本資料';
   const short=s==='returned'?'資料補件':s==='submitted'?'審核進度':'基本資料';
-  nav.setAttribute('aria-label',title);
+  nav.setAttribute('aria-label',s==='complete'?title+'，填寫完成':title);
+  if(s==='complete')nav.title='填寫完成';else nav.removeAttribute('title');
   nav.innerHTML='<span class="hr123-long">'+title+'</span><span class="hr123-short">'+short+'</span>';
   nav.hidden=!uid();
   nav.dataset.status=s;
@@ -29288,7 +29343,7 @@ window.EmployeeForm123=Object.freeze({open,reset,dirty});
   if(!user)return;
   try{
    const r=await window.starredApi('hr_self_status',{expectedOwner:user});
-   if(seq===ticket&&uid()===user&&r?.success){update(r.status);prompt125(user,r,ticket)}
+   if(seq===ticket&&uid()===user&&r?.success){update(form.viewStatus127(r));prompt125(user,r,ticket)}
   }catch(_){if(ticket===seq&&uid()===user)update('pending')}
  };
  window.addEventListener('hr-profile-updated',ev=>{if(uid()&&currentOwner===uid()){dismiss125();seq++;update(ev.detail?.status||'submitted')}});
@@ -29575,9 +29630,9 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const cards={
  review:['基本資料待審','初次送件與修改','可在這裡直接核准或退回，最早送件的排在前面。'],
  returned:['退回補件','等待員工重送','天數從最近一次退回日算起。可複製提醒文字，由你自行傳達。'],
- pending:['未填寫','尚未送出基本資料','在職或啟用中的 LINE 帳號，尚未送出基本資料。缺到職日期者不計逾期。'],
+ pending:['未填寫','基本資料尚未填齊','在職或啟用的 LINE 帳號中，尚未送件且員工檔未填齊者。補齊姓名、公司、到職日期、出生年月日、身分證字號、電話與地址即可完成。缺到職日期者不計逾期。'],
  late:['逾期未填','到職超過 3 天','依台灣日期計算。到職當日為第 0 天，超過 3 天仍未填寫會標紅。'],
- incomplete:['資料不齊','證件、簽名、薪資等','檢查最新送件的證件和簽名、約定工資或底薪、已簽合約與投保紀錄。未投保但已註記仍可追蹤。'],
+ incomplete:['資料不齊','證件、簽名、薪資等','此處獨立檢查證件、簽名、約定工資或底薪、合約與投保紀錄。缺少這些項目不影響基本資料的填寫完成狀態。'],
  due:['到期與換約','30 天內及逾期','依指定換約日分級。未指定時，依已簽合約的結束日提醒。已有續約草稿可接續填寫。'],
  uninsured:['未投保','勞保或健保未投保','只列已明確登記未投保的人員。尚無投保資料請查看「投保待確認」。'],
  exit:['離職待停用','LINE 帳號仍啟用','最後在職日的隔天起列入。請核對員工與 LINE 綁定，僅系統管理員可確認停用。'],
@@ -29590,7 +29645,7 @@ const cards={
 const main=['review','returned','pending','late','incomplete','due','uninsured','exit'];
 const more=['all','unlinked','unsigned','unknown'],stages={review:['review','submitted','change'],due:['due','dueoverdue','due7','due14','due30']};
 const parent=k=>Object.keys(stages).find(t=>stages[t].includes(k))||k;
-const labels={submitted:'待審核',change:'修改待審',pending:'未填寫',returned:'退回補件',approved:'已核准',unlinked:'未綁定'};
+const labels={submitted:'待審核',change:'修改待審',pending:'未填寫',complete:'填寫完成',returned:'退回補件',approved:'已核准',unlinked:'未綁定'};
 let owner='',serial=0,rows=[],key='',target='',ready=false,last=0,loading=false,listed=[],totals={},shownBefore=false;
 const has=(r,t)=>t==='all'||r.tags.includes(t);
 function message(t){q('feedback').textContent=t}
@@ -29633,7 +29688,7 @@ const context=(r,k)=>{
  if(k==='unlinked')return pill(r.line?'同名待核對':'尚未綁定 LINE')+sub(r.employee?'已有員工檔':'請核對既有員工');
  if(k==='unsigned')return pill(r.unsignedDraft?'已有待簽合約':'無已簽合約')+sub(r.due?'換約提醒 '+r.due:'');
  if(k==='unknown'||k==='uninsured')return pill(formatInsurance(r),k==='uninsured')+sub(r.insuranceNote||(!r.insuranceId?'無合約紀錄':''));
- if(k==='incomplete')return pill(labels[r.status])+sub('缺少 '+r.missing.join('、'));
+ if(k==='incomplete')return pill(r.profileComplete127===true&&['pending','unlinked'].includes(r.status)?'基本資料填寫完成':labels[r.status])+sub('缺少 '+r.missing.join('、'));
  return pill(has(r,'late')?'已到職 '+r.age+' 天':'未填寫',has(r,'late'))+sub(r.hire?'到職日 '+r.hire:'尚無到職日');
 };
 function filter(r){
